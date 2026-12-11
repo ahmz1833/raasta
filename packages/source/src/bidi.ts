@@ -1,10 +1,13 @@
 import { syntaxTree } from "@codemirror/language";
-import { Facet, RangeSetBuilder, type EditorState, type Extension } from "@codemirror/state";
+import { EditorSelection, Facet, Prec, RangeSetBuilder, type EditorState, type Extension, type SelectionRange } from "@codemirror/state";
 import {
   Decoration,
   Direction,
   EditorView,
   ViewPlugin,
+  keymap,
+  type BidiSpan,
+  type Command,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -247,6 +250,76 @@ const bidiPlugin = ViewPlugin.fromClass(
   },
 );
 
+function spanSide(span: BidiSpan, end: boolean, dir: Direction): number {
+  return (span.dir === dir) === end ? span.to : span.from;
+}
+
+function spanForward(span: BidiSpan, forward: boolean, dir: Direction): boolean {
+  return forward === (span.dir === dir);
+}
+
+/**
+ * Single-character visual motion that fixes CodeMirror's asymmetric backward boundary
+ * transition (`nextSpan.level + 1 < span.level`), which skips the outer boundary when
+ * leaving an embedded run in the backward visual direction (e.g. ArrowRight across an
+ * LTR isolate inside an RTL line).
+ */
+export function moveCharVisually(view: EditorView, range: SelectionRange, forward: boolean): SelectionRange {
+  const next = view.moveByChar(range, forward);
+  if (forward || next.bidiLevel == null) return next;
+  const line = view.state.doc.lineAt(range.head);
+  if (next.head < line.from || next.head > line.to) return next;
+  const spans = view.bidiSpans(line);
+  if (spans.length <= 1) return next;
+  const dir = view.textDirectionAt(line.from);
+  const index = next.head - line.from;
+  const spanI = spans.findIndex((s) => s.level === next.bidiLevel && spanSide(s, false, dir) === index);
+  if (spanI <= 0) return next;
+  const span = spans[spanI]!;
+  const prevSpan = spans[spanI - 1]!;
+  if (prevSpan.level >= span.level) return next;
+  return EditorSelection.cursor(
+    spanSide(prevSpan, true, dir) + line.from,
+    spanForward(prevSpan, false, dir) ? 1 : -1,
+    prevSpan.level,
+  );
+}
+
+function ltrAtCursor(view: EditorView): boolean {
+  return view.textDirectionAt(view.state.selection.main.head) === Direction.LTR;
+}
+
+function cursorByChar(view: EditorView, forward: boolean): boolean {
+  const sel = EditorSelection.create(
+    view.state.selection.ranges.map((r) =>
+      r.empty ? moveCharVisually(view, r, forward) : EditorSelection.cursor(forward ? r.to : r.from),
+    ),
+    view.state.selection.mainIndex,
+  );
+  if (sel.eq(view.state.selection, true)) return false;
+  view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
+  return true;
+}
+
+function selectByChar(view: EditorView, forward: boolean): boolean {
+  const sel = EditorSelection.create(
+    view.state.selection.ranges.map((r) => {
+      const range = r.undirectional && r.head >= r.anchor !== forward ? EditorSelection.range(r.head, r.anchor) : r;
+      const head = moveCharVisually(view, range, forward);
+      return EditorSelection.range(range.anchor, head.head, head.goalColumn, head.bidiLevel ?? undefined, head.assoc);
+    }),
+    view.state.selection.mainIndex,
+  );
+  if (sel.eq(view.state.selection)) return false;
+  view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
+  return true;
+}
+
+const cursorCharLeft: Command = (view) => cursorByChar(view, !ltrAtCursor(view));
+const cursorCharRight: Command = (view) => cursorByChar(view, ltrAtCursor(view));
+const selectCharLeft: Command = (view) => selectByChar(view, !ltrAtCursor(view));
+const selectCharRight: Command = (view) => selectByChar(view, ltrAtCursor(view));
+
 /**
  * Per-line `dir` (so CodeMirror's bidi-aware cursor motion uses the right
  * paragraph direction) plus isolated LTR runs registered with
@@ -261,5 +334,11 @@ export function bidiExtension(): Extension {
     // Outer decorations wrap syntax highlighting, so each isolate stays one DOM element.
     EditorView.outerDecorations.of(isolates),
     EditorView.bidiIsolatedRanges.of(isolates),
+    Prec.high(
+      keymap.of([
+        { key: "ArrowLeft", run: cursorCharLeft, shift: selectCharLeft, preventDefault: true },
+        { key: "ArrowRight", run: cursorCharRight, shift: selectCharRight, preventDefault: true },
+      ]),
+    ),
   ];
 }

@@ -29,8 +29,14 @@ export function normalizePaste(state: EditorState, pos: number, text: string, en
 
 interface Placeholder {
   id: string;
+  /** Start of any leading space we inserted before this placeholder (equals `from` when none). */
+  leadFrom: number;
   from: number;
   to: number;
+  /** End of any `\n` separator we inserted after this placeholder in a multi-file batch. */
+  trailTo: number;
+  hasLead: boolean;
+  hasTrail: boolean;
 }
 
 const addPlaceholder = StateEffect.define<Placeholder>();
@@ -41,7 +47,13 @@ export const placeholders = StateField.define<Placeholder[]>({
   create: () => [],
   update(value, tr) {
     let next = tr.docChanged
-      ? value.map((p) => ({ ...p, from: tr.changes.mapPos(p.from, 1), to: tr.changes.mapPos(p.to, -1) }))
+      ? value.map((p) => ({
+          ...p,
+          leadFrom: tr.changes.mapPos(p.leadFrom, 1),
+          from: tr.changes.mapPos(p.from, 1),
+          to: tr.changes.mapPos(p.to, -1),
+          trailTo: tr.changes.mapPos(p.trailTo, -1),
+        }))
       : value;
     for (const e of tr.effects) {
       if (e.is(addPlaceholder)) next = [...next, e.value];
@@ -62,11 +74,24 @@ export function uploadAt(view: EditorView, pos: number, files: File[], env: Past
   const items = files.map((file) => ({ file, id: `u${++seq}`, text: `![${env.t("source.uploading", { name: file.name })}]()` }));
   const doc = view.state.doc;
   const line = doc.lineAt(pos);
+  const replaced = replaceTo > pos ? view.state.sliceDoc(pos, replaceTo) : "";
   const lead = pos > line.from && view.state.sliceDoc(pos - 1, pos) !== " " ? " " : "";
   let offset = pos + lead.length;
-  const effects = items.map((it) => {
-    const p = { id: it.id, from: offset, to: offset + it.text.length };
-    offset = p.to + 1;
+  const effects = items.map((it, i) => {
+    const hasLead = i === 0 && lead.length > 0;
+    const hasTrail = i < items.length - 1;
+    const from = offset;
+    const to = from + it.text.length;
+    const p: Placeholder = {
+      id: it.id,
+      leadFrom: hasLead ? pos : from,
+      from,
+      to,
+      trailTo: hasTrail ? to + 1 : to,
+      hasLead,
+      hasTrail,
+    };
+    offset = to + (hasTrail ? 1 : 0);
     return addPlaceholder.of(p);
   });
   const insert = lead + items.map((i) => i.text).join("\n");
@@ -78,32 +103,78 @@ export function uploadAt(view: EditorView, pos: number, files: File[], env: Past
     scrollIntoView: true,
   });
 
-  const settle = (id: string, replacement: string) => {
+  const settleAll = (replacements: Array<string | null>) => {
     if (!env.alive()) return;
-    const ph = view.state.field(placeholders, false)?.find((p) => p.id === id);
-    if (!ph) return;
-    const current = view.state.sliceDoc(ph.from, ph.to);
-    const expected = items.find((i) => i.id === id)!.text;
-    const changes =
-      current === expected
-        ? { from: ph.from, to: ph.to + (replacement === "" && view.state.sliceDoc(ph.to, ph.to + 1) === "\n" ? 1 : 0), insert: replacement }
-        : undefined;
-    view.dispatch({ changes, effects: dropPlaceholder.of(id), userEvent: "input.paste" });
+    const tracked = view.state.field(placeholders, false) ?? [];
+    const entries = items.map((it, i) => ({
+      item: it,
+      ph: tracked.find((p) => p.id === it.id),
+      replacement: replacements[i] ?? null,
+    }));
+    const anySucceeded = entries.some((e) => e.replacement !== null);
+    let lastSucceeded = -1;
+    for (let i = entries.length - 1; i >= 0; i--) {
+      if (entries[i]!.replacement !== null) {
+        lastSucceeded = i;
+        break;
+      }
+    }
+    const changes: Array<{ from: number; to: number; insert: string }> = [];
+    const dropEffects = items.map((it) => dropPlaceholder.of(it.id));
+
+    for (let i = 0; i < entries.length; i++) {
+      const { item, ph, replacement } = entries[i]!;
+      if (!ph) continue;
+      if (view.state.sliceDoc(ph.from, ph.to) !== item.text) continue;
+
+      if (replacement !== null) {
+        changes.push({ from: ph.from, to: ph.to, insert: replacement });
+        continue;
+      }
+
+      let from = ph.from;
+      let to = ph.to;
+      // Only remove the leading space we inserted when every file in this batch failed.
+      if (!anySucceeded && ph.hasLead && ph.from - ph.leadFrom === 1 && view.state.sliceDoc(ph.leadFrom, ph.from) === " ") {
+        from = ph.leadFrom;
+      }
+      // If this is the first failed item after the last succeeded one, remove the `\n` we inserted before it.
+      if (anySucceeded && i === lastSucceeded + 1) {
+        const prev = entries[lastSucceeded]!.ph;
+        if (
+          prev &&
+          prev.hasTrail &&
+          prev.trailTo - prev.to === 1 &&
+          prev.trailTo === ph.from &&
+          view.state.sliceDoc(prev.to, prev.trailTo) === "\n"
+        ) {
+          from = prev.to;
+        }
+      }
+      // Only remove a `\n` separator that we inserted between batch items, never a pre-existing newline.
+      if (ph.hasTrail && ph.trailTo - ph.to === 1 && view.state.sliceDoc(ph.to, ph.trailTo) === "\n") {
+        to = ph.trailTo;
+      }
+      const restore = !anySucceeded && i === 0 ? replaced : "";
+      changes.push({ from, to, insert: restore });
+    }
+
+    view.dispatch({ changes: changes.length ? changes : undefined, effects: dropEffects, userEvent: "input.paste" });
   };
 
   env.uploadFiles(files).then(
     (refs) => {
-      items.forEach((it, i) => {
+      const replacements = items.map((it, i) => {
         const ref = refs[i];
-        if (!ref) return settle(it.id, "");
+        if (!ref) return null;
         const alt = ref.alt ?? ref.name ?? it.file.name.replace(/\.[^.]+$/, "");
-        const md = isImage(it.file, ref)
+        return isImage(it.file, ref)
           ? imageMarkdown({ src: ref.url, alt, title: ref.title })
           : `[${(ref.name ?? it.file.name).replace(/[[\]]/g, "\\$&")}](${ref.url})`;
-        settle(it.id, md);
       });
+      settleAll(replacements);
     },
-    () => items.forEach((it) => settle(it.id, "")),
+    () => settleAll(items.map(() => null)),
   );
 }
 

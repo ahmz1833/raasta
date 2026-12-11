@@ -1,5 +1,5 @@
 import { ensureSyntaxTree } from "@codemirror/language";
-import { runScopeHandlers, type EditorView } from "@codemirror/view";
+import { EditorView, runScopeHandlers } from "@codemirror/view";
 import {
   createComponentRegistry,
   createPipeline,
@@ -203,18 +203,137 @@ describe("source engine", () => {
     expect(engine.getValue()).toBe("پیش متن ![photo](https://cdn/photo.png)");
   });
 
-  it("removes the placeholder when an upload fails", async () => {
-    const { engine, view, ctx } = mount("a");
-    uploadAt(view, 1, [new File(["x"], "f.png", { type: "image/png" })], {
+  it("renders lint markers immediately on mount and setValue, including newline-end diagnostics", () => {
+    const { engine, parent } = mount("<Callout>\n\nunclosed");
+    expect(parent.querySelector(".cm-lintRange-error")).not.toBeNull();
+    engine.setValue("ok", { addToHistory: false });
+    expect(parent.querySelector(".cm-lintRange-error")).toBeNull();
+    // An unclosed `{` reports its diagnostic at the trailing newline; it must still produce a range mark.
+    engine.setValue("این جمله یک آکولاد { سرگردان دارد.\n\nپاراگراف بعد.\n");
+    expect(parent.querySelector(".cm-lintRange-error")).not.toBeNull();
+    (engine as unknown as { forceLinting(): void }).forceLinting();
+    expect(parent.querySelector(".cm-lintRange-error")).not.toBeNull();
+  });
+
+  it("refreshes lint diagnostics on modeBlocked and unsubscribes on destroy", () => {
+    const listeners = new Set<(p: { requested: string; diagnostics: ReturnType<NonNullable<EditorEngine["getDiagnostics"]>> }) => void>();
+    const options = resolveOptions({ locale: "fa", components });
+    const ctx: EngineContext = {
+      options,
+      pipeline: createPipeline({ ...pipelineOptionsFrom(options), registry: createComponentRegistry(components) }),
+      registry: createComponentRegistry(components),
+      t: createTranslator(getMessages(options.locale)),
+      onChange: () => {},
+      onSelectionChange: () => {},
+      onFocus: () => {},
+      onBlur: () => {},
+      requestMode: () => {},
+      uploadFiles: async () => [],
+      pickAssets: async () => null,
+      editor: {
+        on: (_e: string, fn: (p: never) => void) => {
+          listeners.add(fn as never);
+          return () => listeners.delete(fn as never);
+        },
+      } as unknown as EngineContext["editor"],
+    };
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    const engine = createSourceEngine(parent, "<Callout>\n\nunclosed", ctx);
+    expect(listeners.size).toBe(1);
+    const diags = engine.getDiagnostics!();
+    for (const fn of listeners) fn({ requested: "wysiwyg", diagnostics: diags });
+    expect(parent.querySelector(".cm-lintRange-error")).not.toBeNull();
+    engine.destroy();
+    expect(listeners.size).toBe(0);
+  });
+
+  it("visits every logical offset across LTR islands in both arrow directions", () => {
+    const mixed = "آغاز متن `const x` و واژه React با عدد ۱۴۰۳ و 2024 (پرانتز) پایان";
+    const { view } = mount(`${mixed}\n`);
+    const press = (key: "ArrowLeft" | "ArrowRight") => runScopeHandlers(view, new KeyboardEvent("keydown", { key }), "editor");
+    view.dispatch({ selection: { anchor: 0 } });
+    const left: number[] = [];
+    for (let i = 0; i < mixed.length + 8; i++) {
+      press("ArrowLeft");
+      const pos = view.state.selection.main.head;
+      left.push(pos);
+      if (pos === mixed.length) break;
+    }
+    expect(left.at(-1)).toBe(mixed.length);
+    const seenLeft = new Set([0, ...left]);
+    for (let i = 0; i <= mixed.length; i++) expect(seenLeft.has(i), `left missed ${i}`).toBe(true);
+
+    const right: number[] = [];
+    for (let i = 0; i < mixed.length + 8; i++) {
+      press("ArrowRight");
+      const pos = view.state.selection.main.head;
+      right.push(pos);
+      if (pos === 0) break;
+    }
+    expect(right.at(-1)).toBe(0);
+    const seenRight = new Set([mixed.length, ...right]);
+    for (let i = 0; i <= mixed.length; i++) expect(seenRight.has(i), `right missed ${i}`).toBe(true);
+    // No dead keypresses in either direction.
+    for (const seq of [
+      [0, ...left],
+      [mixed.length, ...right],
+    ]) {
+      expect(seq.every((o, i) => i === 0 || o !== seq[i - 1])).toBe(true);
+    }
+  });
+
+  it("applies options.styleNonce to CodeMirror's cspNonce facet and updates it live", () => {
+    // Remove any previously mounted style-mod tags so we inspect the one created with the nonce.
+    for (const s of [...document.head.querySelectorAll("style")]) s.remove();
+    const { engine, view, ctx } = mount("سلام", { styleNonce: "raasta-wb" });
+    expect(view.state.facet(EditorView.cspNonce)).toBe("raasta-wb");
+    expect([...document.head.querySelectorAll("style")].some((s) => s.getAttribute("nonce") === "raasta-wb")).toBe(true);
+    engine.updateOptions(resolveOptions({ ...ctx.options, styleNonce: "next-nonce", components }));
+    expect(view.state.facet(EditorView.cspNonce)).toBe("next-nonce");
+    engine.updateOptions(resolveOptions({ ...ctx.options, styleNonce: undefined, components }));
+    expect(view.state.facet(EditorView.cspNonce)).toBe("");
+  });
+
+  it("removes the placeholder and restores exact text when an upload fails or is rejected", async () => {
+    const mkEnv = (ctx: EngineContext, uploadFiles: EngineContext["uploadFiles"]) => ({
       features: ctx.options.features,
       pipeline: ctx.pipeline,
       canUpload: true,
-      uploadFiles: () => Promise.reject(new Error("nope")),
+      uploadFiles,
       t: ctx.t,
       alive: () => true,
     });
+    const file = () => new File(["x"], "f.png", { type: "image/png" });
+
+    // End of line: no stray space left behind.
+    const a = mount("a");
+    uploadAt(a.view, 1, [file()], mkEnv(a.ctx, () => Promise.reject(new Error("nope"))));
     await new Promise((r) => setTimeout(r, 0));
-    expect(engine.getValue()).toBe("a ");
+    expect(a.engine.getValue()).toBe("a");
+
+    // Before an existing newline: neither leaves a stray space nor deletes the newline.
+    const b = mount("متن پیش از تصویر\n");
+    uploadAt(b.view, 16, [file()], mkEnv(b.ctx, async () => []));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(b.engine.getValue()).toBe("متن پیش از تصویر\n");
+
+    // Replacing a selection: restores original selected text on failure.
+    const c = mount("xSELy");
+    uploadAt(c.view, 1, [file()], mkEnv(c.ctx, async () => []), 4);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(c.engine.getValue()).toBe("xSELy");
+
+    // Multi-file partial failure: keeps succeeded image without trailing separator newline.
+    const d = mount("a\n");
+    uploadAt(
+      d.view,
+      1,
+      [file(), file(), file()],
+      mkEnv(d.ctx, async () => [{ url: "https://cdn/ok.png", mime: "image/png" }]),
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    expect(d.engine.getValue()).toBe("a ![f](https://cdn/ok.png)\n");
   });
 
   it("exports scoped CSS in the raasta layer", () => {

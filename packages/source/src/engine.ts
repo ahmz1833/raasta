@@ -43,7 +43,7 @@ import { buildCommand, featureAllows, imageMarkdown, inTable, insertZwnj, isTabl
 import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
 import { linkClickExtension } from "./links.js";
-import { DiagnosticsCache, lintExtension } from "./lint.js";
+import { DiagnosticsCache, forceLinting, lintExtension, syncLintDiagnostics } from "./lint.js";
 import { isBlank, parsePrefix, selectedLines } from "./markup.js";
 import { pasteExtension } from "./paste.js";
 import { selectionInfo } from "./selection.js";
@@ -183,6 +183,7 @@ class SourceEngine implements EditorEngine {
   private destroyed = false;
   private diagnostics: DiagnosticsCache;
   private scrollCleanup = new Set<() => void>();
+  private offModeBlocked?: () => void;
   private langKey: string;
 
   private readonly compartments = {
@@ -196,6 +197,7 @@ class SourceEngine implements EditorEngine {
     phrases: new Compartment(),
     direction: new Compartment(),
     lineSeparator: new Compartment(),
+    cspNonce: new Compartment(),
     extra: new Compartment(),
   };
 
@@ -215,6 +217,15 @@ class SourceEngine implements EditorEngine {
     this.syncWrapper();
     parent.appendChild(this.dom);
     this.view = new EditorView({ state: this.createState(value), parent: this.dom });
+    this.syncLint();
+    this.offModeBlocked = ctx.editor?.on?.("modeBlocked", ({ diagnostics }) => {
+      if (this.destroyed) return;
+      this.syncLint();
+      const first = diagnostics.find((d) => d.severity === "error") ?? diagnostics[0];
+      if (!first) return;
+      const pos = Math.max(0, Math.min(first.from, this.view.state.doc.length));
+      this.view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+    });
   }
 
   /* ---------------------------- setup ---------------------------- */
@@ -294,6 +305,14 @@ class SourceEngine implements EditorEngine {
     return sep ? EditorState.lineSeparator.of(sep) : [];
   }
 
+  private cspNonceExt(): Extension {
+    return this.options.styleNonce ? EditorView.cspNonce.of(this.options.styleNonce) : [];
+  }
+
+  private syncLint(): void {
+    syncLintDiagnostics(this.view, this.diagnostics, (k, p) => this.ctx.t(k, p));
+  }
+
   private keymapExt(): Extension {
     const bindings: KeyBinding[] = [];
     const bind = (key: string, run: Command) => bindings.push({ key, run, preventDefault: true });
@@ -328,6 +347,7 @@ class SourceEngine implements EditorEngine {
     const o = this.options;
     const c = this.compartments;
     const extensions: Extension[] = [
+      c.cspNonce.of(this.cspNonceExt()),
       c.lineSeparator.of(this.lineSeparatorExt(value)),
       c.language.of(markdownSupport(this.features)),
       history(),
@@ -417,6 +437,7 @@ class SourceEngine implements EditorEngine {
     }
     this.pristine = value;
     this.diagnostics.reset();
+    this.syncLint();
     this.ctx.onSelectionChange(this.getSelectionInfo());
   }
 
@@ -566,15 +587,23 @@ class SourceEngine implements EditorEngine {
       c.attributes.reconfigure(this.attributesExt()),
       c.phrases.reconfigure(this.phrasesExt()),
       c.direction.reconfigure(baseDirection.of(options.dir)),
+      c.cspNonce.reconfigure(this.cspNonceExt()),
       c.extra.reconfigure((options.extensions.source ?? []) as Extension[]),
     ];
     // Swapping the language reparses the document, so only do it when the grammar changes.
     if (prevLang !== this.langKey) effects.push(c.language.reconfigure(markdownSupport(this.features)));
     this.view.dispatch({ effects });
+    this.syncLint();
   }
 
   getDiagnostics(): Diagnostic[] {
     return this.diagnostics.get(this.view.state.doc);
+  }
+
+  forceLinting(): void {
+    this.diagnostics.reset();
+    this.syncLint();
+    forceLinting(this.view);
   }
 
   onScroll(cb: (topLine: number) => void): () => void {
@@ -602,6 +631,8 @@ class SourceEngine implements EditorEngine {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.offModeBlocked?.();
+    this.offModeBlocked = undefined;
     for (const fn of [...this.scrollCleanup]) fn();
     this.view.destroy();
     this.dom.remove();
