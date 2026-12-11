@@ -16,6 +16,8 @@
   },
   "scripts": {
     "dev": "pnpm --filter @raasta/workbench dev",
+    "site:dev": "pnpm --filter @raasta/site dev",
+    "site:build": "pnpm --filter @raasta/site build",
     "build": "pnpm -r --filter './packages/*' build",
     "typecheck": "tsc -b",
     "test": "vitest run",

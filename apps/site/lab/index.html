@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="i18n-pending">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Raasta Lab — interactive playground</title>
+    <meta
+      name="description"
+      content="Try every Raasta preset, editing mode, feature flag and sample document live in your browser."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0f13" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        var d = document.documentElement;
+        try {
+          var t = localStorage.getItem("raasta.site.theme");
+          if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          d.dataset.theme = t;
+          var q = new URLSearchParams(location.search).get("lang");
+          var l = q === "fa" || q === "en" ? q : localStorage.getItem("raasta.site.locale");
+          if (l === "fa") {
+            d.lang = "fa";
+            d.dir = "rtl";
+          } else d.classList.remove("i18n-pending");
+        } catch (e) {
+          d.classList.remove("i18n-pending");
+        }
+      })();
+    </script>
+    <script type="module" src="/src/lab/main.ts"></script>
+  </head>
+  <body class="lab-body" data-page="lab" data-title-key="meta.labTitle">
+    <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-mark" viewBox="0 0 64 64">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path class="m-base" d="M10 47H54" stroke="currentColor" stroke-width="5" />
+          <path class="m-ltr" d="M10 30H24M18 23l7 7-7 7" stroke="var(--ltr)" stroke-width="5" />
+          <path class="m-rtl" d="M54 30H40M46 23l-7 7 7 7" stroke="var(--rtl)" stroke-width="5" />
+          <path class="m-caret" d="M32 14V47" stroke="currentColor" stroke-width="4" />
+        </g>
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5"/></g></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="var(--paper)"/><circle cx="15" cy="17" r="2.2" fill="var(--paper)"/></g></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.82 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+    </svg>
+
+    <div id="live-region" class="sr-only" aria-live="polite"></div>
+
+    <header class="lab-header">
+      <div class="lab-brand-group">
+        <a class="brand" href="../" data-i18n-attr="aria-label:lab.back,title:lab.back" aria-label="Back to the homepage" title="Back to the homepage">
+          <svg class="brand-mark" aria-hidden="true"><use href="#i-mark" /></svg>
+          <span class="wordmark wordmark-en" aria-hidden="true">raasta</span>
+          <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true">راستا</span>
+        </a>
+        <span class="lab-badge" data-i18n="lab.title"></span>
+      </div>
+
+      <div class="lab-controls">
+        <label class="lab-select-wrap">
+          <span class="sr-only" data-i18n="lab.sample"></span>
+          <select id="lab-sample" class="lab-select" data-i18n-attr="aria-label:lab.sample" aria-label="Sample document"></select>
+        </label>
+
+        <label class="lab-select-wrap">
+          <span class="sr-only" data-i18n="lab.preset"></span>
+          <select id="lab-preset" class="lab-select" data-i18n-attr="aria-label:lab.preset" aria-label="Preset">
+            <option value="cms">CMS</option>
+            <option value="obsidian">Notes (obsidian)</option>
+            <option value="typora">Focus (typora)</option>
+            <option value="compact">Compact</option>
+            <option value="source-only">Source</option>
+          </select>
+        </label>
+
+        <div class="lab-seg" role="radiogroup" id="lab-mode" data-i18n-attr="aria-label:lab.mode" aria-label="Mode">
+          <button type="button" role="radio" aria-checked="true" data-mode="wysiwyg">WYSIWYG</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="source">Source</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="split">Split</button>
+        </div>
+
+        <div class="lab-seg" role="radiogroup" id="lab-format" data-i18n-attr="aria-label:lab.format" aria-label="Format" dir="ltr">
+          <button type="button" role="radio" aria-checked="true" data-format="mdx">.mdx</button>
+          <button type="button" role="radio" aria-checked="false" data-format="md">.md</button>
+        </div>
+      </div>
+
+      <div class="lab-actions">
+        <div class="lab-pane-toggles">
+          <button type="button" class="lab-chip" id="toggle-output" aria-pressed="false" data-i18n="lab.output"></button>
+          <button type="button" class="lab-chip" id="toggle-preview" aria-pressed="true" data-i18n="lab.preview"></button>
+        </div>
+
+        <button type="button" class="lab-icon-btn" id="lab-copy" data-i18n-attr="aria-label:lab.copy,title:lab.copy" aria-label="Copy source" title="Copy source">
+          <svg aria-hidden="true"><use href="#i-copy" /></svg>
+        </button>
+        <button type="button" class="lab-icon-btn" id="lab-download" data-i18n-attr="aria-label:lab.download,title:lab.download" aria-label="Download" title="Download">
+          <svg aria-hidden="true"><use href="#i-download" /></svg>
+        </button>
+        <button type="button" class="lab-chip lab-share-btn" id="lab-share">
+          <svg aria-hidden="true"><use href="#i-share" /></svg>
+          <span class="lab-share-label" data-i18n="lab.share"></span>
+        </button>
+
+        <button type="button" class="lab-icon-btn" id="lab-settings-btn" aria-expanded="false" aria-controls="lab-drawer" data-i18n-attr="aria-label:lab.settings,title:lab.settings" aria-label="Settings" title="Settings">
+          <svg aria-hidden="true"><use href="#i-sliders" /></svg>
+        </button>
+
+        <button type="button" class="lab-chip lab-lang-btn" data-action="lang" data-i18n-attr="aria-label:ui.langLabel" aria-label="Switch language to Persian">
+          <span class="lang-label" data-i18n="ui.lang"></span>
+        </button>
+
+        <button type="button" class="lab-icon-btn theme-toggle" data-action="theme" data-i18n-attr="aria-label:ui.theme,title:ui.theme" aria-label="Switch color theme" title="Switch color theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="theme-icon">
+            <mask id="theme-moon"><rect width="24" height="24" fill="#fff" /><circle class="moon-bite" cx="19" cy="5" r="7" fill="#000" /></mask>
+            <circle class="sun-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#theme-moon)" />
+            <g class="sun-rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
+            </g>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="lab-workspace" id="lab-workspace">
+      <section class="lab-editor-pane" aria-label="Editor">
+        <div class="lab-editor-stage" id="lab-editor-stage">
+          <div class="editor-host lab-editor" id="lab-editor" data-state="idle" lang="fa">
+            <div class="editor-skeleton" aria-hidden="true">
+              <span class="sk sk-bar"></span><span class="sk sk-h"></span><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span><span class="sk sk-block"></span>
+            </div>
+            <p class="sr-only" data-i18n="ui.loading"></p>
+          </div>
+        </div>
+      </section>
+
+      <aside class="lab-side-pane" id="pane-output" hidden>
+        <div class="lab-pane-head">
+          <span data-i18n="lab.output"></span>
+          <span class="lab-pane-meta" id="output-meta" dir="ltr">.mdx</span>
+        </div>
+        <pre class="lab-output-pre" dir="ltr"><code id="lab-output-code"></code></pre>
+      </aside>
+
+      <aside class="lab-side-pane" id="pane-preview">
+        <div class="lab-pane-head">
+          <span data-i18n="lab.preview"></span>
+          <span class="lab-pane-meta" dir="ltr">@raasta/renderer</span>
+        </div>
+        <div class="lab-preview-host" id="lab-preview" lang="fa"></div>
+      </aside>
+    </main>
+
+    <footer class="lab-status">
+      <span id="status-chars">0</span>
+      <span class="lab-dot" aria-hidden="true">·</span>
+      <span id="status-dirty" data-i18n="lab.clean"></span>
+      <span class="lab-dot" aria-hidden="true">·</span>
+      <span id="status-diag">0</span>
+      <span class="lab-status-spacer"></span>
+      <span id="status-width" dir="ltr">Full</span>
+    </footer>
+
+    <div class="lab-backdrop" id="lab-backdrop" hidden></div>
+    <aside class="lab-drawer" id="lab-drawer" aria-hidden="true" aria-labelledby="drawer-title">
+      <div class="lab-drawer-head">
+        <h2 id="drawer-title" data-i18n="lab.settings"></h2>
+        <button type="button" class="lab-icon-btn" id="lab-drawer-close" data-i18n-attr="aria-label:lab.closeSettings" aria-label="Close settings">
+          <svg aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="lab-drawer-body">
+        <section class="drawer-group">
+          <h3 data-i18n="lab.width"></h3>
+          <div class="drawer-pills" id="drawer-width" dir="ltr">
+            <button type="button" class="lab-pill" data-width="full" aria-pressed="true" data-i18n="lab.widthFull"></button>
+            <button type="button" class="lab-pill" data-width="960" aria-pressed="false">960px</button>
+            <button type="button" class="lab-pill" data-width="720" aria-pressed="false">720px</button>
+            <button type="button" class="lab-pill" data-width="480" aria-pressed="false">480px</button>
+            <button type="button" class="lab-pill" data-width="375" aria-pressed="false">375px</button>
+          </div>
+        </section>
+
+        <section class="drawer-group">
+          <h3 data-i18n="lab.panes"></h3>
+          <div class="drawer-toggles" id="drawer-panes">
+            <label class="drawer-check"><input type="checkbox" id="chk-pane-output" /><span data-i18n="lab.output"></span></label>
+            <label class="drawer-check"><input type="checkbox" id="chk-pane-preview" checked /><span data-i18n="lab.preview"></span></label>
+          </div>
+        </section>
+
+        <section class="drawer-group">
+          <h3 data-i18n="lab.features"></h3>
+          <div class="drawer-toggles" id="drawer-features"></div>
+        </section>
+
+        <section class="drawer-group">
+          <h3 data-i18n="lab.chrome"></h3>
+          <div class="drawer-toggles" id="drawer-chrome"></div>
+        </section>
+
+        <div class="drawer-footer">
+          <button type="button" class="lab-reset-btn" id="lab-reset" data-i18n="lab.reset"></button>
+        </div>
+      </div>
+    </aside>
+  </body>
+</html>

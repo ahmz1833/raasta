@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="i18n-pending">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Raasta — Persian-first Markdown &amp; MDX editor</title>
+    <meta
+      name="description"
+      content="A framework-agnostic Markdown &amp; MDX editor built for Persian, RTL and bidirectional text: WYSIWYG, source and split modes, safe MDX components, flawless ZWNJ."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0f13" media="(prefers-color-scheme: dark)" />
+    <link rel="canonical" href="https://ahmz1833.github.io/raasta/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Raasta" />
+    <meta property="og:title" content="Raasta — every direction, perfectly aligned" />
+    <meta property="og:description" content="A Persian-first Markdown &amp; MDX editor for RTL and bidirectional text. WYSIWYG, source and split modes, safe MDX components, flawless ZWNJ." />
+    <meta property="og:url" content="https://ahmz1833.github.io/raasta/" />
+    <meta property="og:image" content="https://ahmz1833.github.io/raasta/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Raasta mark — two arrows meeting at a text caret on a baseline — with the tagline “Every direction, perfectly aligned.”" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="fa_IR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Pre-paint: resolve theme and locale before first render so nothing flashes.
+      (function () {
+        var d = document.documentElement;
+        try {
+          var t = localStorage.getItem("raasta.site.theme");
+          if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          d.dataset.theme = t;
+          var q = new URLSearchParams(location.search).get("lang");
+          var l = q === "fa" || q === "en" ? q : localStorage.getItem("raasta.site.locale");
+          if (l === "fa") {
+            d.lang = "fa";
+            d.dir = "rtl";
+          } else d.classList.remove("i18n-pending");
+        } catch (e) {
+          d.classList.remove("i18n-pending");
+        }
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body data-page="home" data-title-key="meta.title">
+    <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-mark" viewBox="0 0 64 64">
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path class="m-base" d="M10 47H54" stroke="currentColor" stroke-width="5" />
+          <path class="m-ltr" d="M10 30H24M18 23l7 7-7 7" stroke="var(--ltr)" stroke-width="5" />
+          <path class="m-rtl" d="M54 30H40M46 23l-7 7 7 7" stroke="var(--rtl)" stroke-width="5" />
+          <path class="m-caret" d="M32 14V47" stroke="currentColor" stroke-width="4" />
+        </g>
+      </symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.82 1.19 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></g></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 7l10 10M17 7 7 17"/></symbol>
+    </svg>
+
+    <a class="skip-link" href="#main" data-i18n="nav.skip"></a>
+    <div id="live-region" class="sr-only" aria-live="polite"></div>
+
+    <header class="site-header" data-elevated="false">
+      <div class="container header-inner">
+        <a class="brand" href="./" data-i18n-attr="aria-label:nav.home" aria-label="Raasta home">
+          <svg class="brand-mark" aria-hidden="true"><use href="#i-mark" /></svg>
+          <span class="wordmark wordmark-en" aria-hidden="true">raasta</span>
+          <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true">راستا</span>
+        </a>
+        <nav class="site-nav" id="site-nav" data-i18n-attr="aria-label:nav.primary" aria-label="Primary">
+          <a href="#persian" data-i18n="nav.persian"></a>
+          <a href="#features" data-i18n="nav.features"></a>
+          <a href="#presets" data-i18n="nav.presets"></a>
+          <a href="#install" data-i18n="nav.install"></a>
+          <a href="#architecture" data-i18n="nav.architecture"></a>
+          <a href="lab/" class="nav-lab" data-i18n="nav.lab"></a>
+        </nav>
+        <div class="header-actions">
+          <button type="button" class="chip-btn lang-toggle" data-action="lang" data-i18n-attr="aria-label:ui.langLabel" aria-label="Switch language to Persian">
+            <span class="lang-glyph" aria-hidden="true">
+              <span class="lang-a">A</span><span class="lang-b" lang="fa">ا</span>
+            </span>
+            <span class="lang-label" data-i18n="ui.lang"></span>
+          </button>
+          <button type="button" class="icon-btn theme-toggle" data-action="theme" data-i18n-attr="aria-label:ui.theme,title:ui.theme" aria-label="Switch color theme" title="Switch color theme">
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="theme-icon">
+              <mask id="theme-moon"><rect width="24" height="24" fill="#fff" /><circle class="moon-bite" cx="19" cy="5" r="7" fill="#000" /></mask>
+              <circle class="sun-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#theme-moon)" />
+              <g class="sun-rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M4.6 19.4 6 18M18 6l1.4-1.4" />
+              </g>
+            </svg>
+          </button>
+          <a class="icon-btn" href="https://github.com/ahmz1833/raasta" data-i18n-attr="aria-label:nav.github,title:nav.github" aria-label="GitHub" title="GitHub">
+            <svg aria-hidden="true"><use href="#i-github" /></svg>
+          </a>
+          <button type="button" class="icon-btn menu-toggle" aria-expanded="false" aria-controls="site-nav" data-i18n-attr="aria-label:nav.menu" aria-label="Menu">
+            <span class="burger" aria-hidden="true"><span></span><span></span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <!-- HERO -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-bg" aria-hidden="true">
+          <div class="hero-rules"></div>
+          <div class="hero-glow hero-glow-ltr"></div>
+          <div class="hero-glow hero-glow-rtl"></div>
+        </div>
+        <div class="container">
+          <div class="hero-copy">
+            <p class="eyebrow hero-enter" style="--i: 0"><span class="eyebrow-dot" aria-hidden="true"></span><span data-i18n="hero.eyebrow"></span></p>
+            <h1 id="hero-title" class="hero-title">
+              <span class="hero-line" style="--i: 1"><span data-i18n="hero.title1"></span></span>
+              <span class="hero-line hero-line-accent" style="--i: 2"><span data-i18n="hero.title2"></span></span>
+            </h1>
+            <div class="hero-baseline" dir="ltr" aria-hidden="true">
+              <span class="hb-run hb-ltr"></span>
+              <span class="hb-caret"></span>
+              <span class="hb-run hb-rtl"></span>
+              <span class="hb-tip hb-ltr-tip"></span>
+              <span class="hb-tip hb-rtl-tip"></span>
+            </div>
+            <div class="hero-sub">
+              <p class="hero-lede hero-enter" style="--i: 3" data-i18n="hero.lede"></p>
+              <div class="hero-actions hero-enter" style="--i: 4">
+                <div class="hero-ctas">
+                  <a class="btn btn-primary" href="lab/">
+                    <span data-i18n="hero.ctaLab"></span>
+                    <svg class="btn-arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+                  </a>
+                  <a class="btn btn-ghost" href="https://github.com/ahmz1833/raasta">
+                    <svg class="btn-icon" aria-hidden="true"><use href="#i-github" /></svg>
+                    <span data-i18n="hero.ctaGithub"></span>
+                  </a>
+                </div>
+                <div class="install-pill" dir="ltr">
+                  <span class="install-prompt" aria-hidden="true">$</span>
+                  <code id="npm-cmd">npm i @raasta/editor</code>
+                  <button type="button" class="copy-btn" data-copy-from="npm-cmd">
+                    <span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span>
+                    <span class="copy-label" data-i18n="ui.copy"></span>
+                  </button>
+                </div>
+                <p class="hero-meaning" data-i18n="hero.meaning"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-demo hero-enter" style="--i: 5">
+            <figure class="bidi-strip" id="hero-strip">
+              <div class="strip-head">
+                <div class="strip-states" aria-hidden="true">
+                  <span class="strip-state" data-state="memory" data-i18n="hero.stripLogical"></span>
+                  <span class="strip-arrow">
+                    <svg viewBox="0 0 40 12"><path d="M1 6h36M32 1.5 37 6l-5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                  </span>
+                  <span class="strip-state" data-state="screen" data-i18n="hero.stripVisual"></span>
+                </div>
+                <button type="button" class="strip-replay" data-i18n-attr="aria-label:hero.stripReplay,title:hero.stripReplay" aria-label="Replay" title="Replay">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                </button>
+              </div>
+              <div class="strip-stage" id="hero-strip-stage" lang="fa"></div>
+              <figcaption class="strip-caption" data-i18n="hero.stripCaption"></figcaption>
+            </figure>
+
+            <div class="editor-window">
+              <div class="window-bar">
+                <span class="window-tab" dir="ltr"><span class="file-dot" aria-hidden="true"></span><span data-i18n="hero.editorFile"></span></span>
+                <div class="autotype" id="autotype" hidden>
+                  <span class="autotype-status"><span class="pulse" aria-hidden="true"></span><span data-i18n="hero.autoTyping"></span></span>
+                  <span class="keycaps" id="autotype-keys" dir="ltr" aria-live="off"></span>
+                  <button type="button" class="autotype-stop" id="autotype-stop" data-i18n="hero.autoStop"></button>
+                </div>
+              </div>
+              <div class="editor-host hero-editor" id="hero-editor" data-state="idle" lang="fa">
+                <div class="editor-skeleton" aria-hidden="true">
+                  <span class="sk sk-bar"></span><span class="sk sk-h"></span><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span><span class="sk sk-block"></span><span class="sk sk-l"></span>
+                </div>
+                <p class="sr-only" data-i18n="ui.loading"></p>
+              </div>
+            </div>
+            <p class="editor-hint" data-i18n="hero.editorHint"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATS -->
+      <section class="stats" aria-label="Raasta at a glance">
+        <div class="container">
+          <dl class="stats-grid reveal">
+            <div class="stat"><dt data-i18n="stats.modes"></dt><dd data-num="3">3</dd></div>
+            <div class="stat"><dt data-i18n="stats.presets"></dt><dd data-num="5">5</dd></div>
+            <div class="stat"><dt data-i18n="stats.formats"></dt><dd dir="ltr"><span class="stat-small">.md</span><span class="stat-sep">+</span><span class="stat-small">.mdx</span></dd></div>
+            <div class="stat"><dt data-i18n="stats.eval"></dt><dd data-num="0">0</dd></div>
+            <div class="stat"><dt data-i18n="stats.frameworks"></dt><dd data-num="0">0</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- PERSIAN -->
+      <section class="section persian" id="persian" aria-labelledby="persian-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">01</span><span data-i18n="persian.kicker"></span></p>
+            <h2 id="persian-title" data-i18n="persian.title"></h2>
+            <p class="lede" data-i18n="persian.lede"></p>
+          </header>
+
+          <div class="bug-lab reveal">
+            <div class="bug-tabs" role="tablist" data-i18n-attr="aria-label:persian.tabs" aria-label="Bidirectional text problems" id="bug-tabs">
+              <button type="button" role="tab" id="bug-tab-parens" data-bug="parens" aria-selected="true" aria-controls="bug-panel"><span class="tab-num">01</span><span data-i18n="persian.tab.parens"></span></button>
+              <button type="button" role="tab" id="bug-tab-cursor" data-bug="cursor" aria-selected="false" aria-controls="bug-panel" tabindex="-1"><span class="tab-num">02</span><span data-i18n="persian.tab.cursor"></span></button>
+              <button type="button" role="tab" id="bug-tab-newline" data-bug="newline" aria-selected="false" aria-controls="bug-panel" tabindex="-1"><span class="tab-num">03</span><span data-i18n="persian.tab.newline"></span></button>
+              <button type="button" role="tab" id="bug-tab-zwnj" data-bug="zwnj" aria-selected="false" aria-controls="bug-panel" tabindex="-1"><span class="tab-num">04</span><span data-i18n="persian.tab.zwnj"></span></button>
+              <button type="button" role="tab" id="bug-tab-paste" data-bug="paste" aria-selected="false" aria-controls="bug-panel" tabindex="-1"><span class="tab-num">05</span><span data-i18n="persian.tab.paste"></span></button>
+              <button type="button" role="tab" id="bug-tab-prefix" data-bug="prefix" aria-selected="false" aria-controls="bug-panel" tabindex="-1"><span class="tab-num">06</span><span data-i18n="persian.tab.prefix"></span></button>
+              <span class="tab-ink" aria-hidden="true"></span>
+            </div>
+            <div class="bug-panel" role="tabpanel" id="bug-panel" aria-labelledby="bug-tab-parens">
+              <div class="bug-copy">
+                <h3 id="bug-title" data-i18n="persian.parens.title"></h3>
+                <p id="bug-body" data-i18n="persian.parens.body"></p>
+                <div class="bug-actions" id="bug-actions" hidden>
+                  <button type="button" class="btn btn-small btn-primary" id="bug-paste" data-i18n="persian.pasteButton"></button>
+                  <button type="button" class="btn btn-small btn-ghost" id="bug-copy-sample" data-copy=""><span class="copy-label" data-i18n="persian.copySample"></span></button>
+                </div>
+              </div>
+              <div class="compare">
+                <figure class="compare-side is-bad">
+                  <figcaption>
+                    <span class="verdict verdict-bad" aria-hidden="true"><svg><use href="#i-x" /></svg></span>
+                    <span class="cmp-title" data-i18n="persian.baseline"></span>
+                    <span class="cmp-sub" data-i18n="persian.baselineSub"></span>
+                  </figcaption>
+                  <div class="baseline-host" id="baseline-host" lang="fa"></div>
+                </figure>
+                <figure class="compare-side is-good">
+                  <figcaption>
+                    <span class="verdict verdict-good" aria-hidden="true"><svg><use href="#i-check" /></svg></span>
+                    <span class="cmp-title" data-i18n="persian.raasta"></span>
+                    <span class="cmp-sub" data-i18n="persian.raastaSub"></span>
+                  </figcaption>
+                  <div class="editor-host bug-editor" id="bug-editor" data-state="idle" lang="fa">
+                    <div class="editor-skeleton" aria-hidden="true"><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span><span class="sk sk-l"></span></div>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </div>
+
+          <div class="xray reveal" id="xray" aria-labelledby="xray-title">
+            <div class="xray-head">
+              <p class="kicker kicker-sm" data-i18n="xray.kicker"></p>
+              <h3 id="xray-title" data-i18n="xray.title"></h3>
+              <p class="lede-sm" data-i18n="xray.lede"></p>
+            </div>
+            <div class="xray-controls">
+              <label class="field-label" for="xray-input" data-i18n="xray.input"></label>
+              <textarea id="xray-input" class="xray-input" dir="auto" rows="2" lang="fa" spellcheck="false"></textarea>
+              <div class="xray-samples" id="xray-samples">
+                <button type="button" class="pill" data-sample="0" data-i18n="xray.sample1"></button>
+                <button type="button" class="pill" data-sample="1" data-i18n="xray.sample2"></button>
+                <button type="button" class="pill" data-sample="2" data-i18n="xray.sample3"></button>
+                <button type="button" class="pill" data-sample="3" data-i18n="xray.sample4"></button>
+              </div>
+              <div class="segmented" role="radiogroup" id="xray-order" data-i18n-attr="aria-label:xray.kicker" aria-label="BiDi X-ray">
+                <button type="button" role="radio" aria-checked="false" data-order="memory" data-i18n="xray.memory"></button>
+                <button type="button" role="radio" aria-checked="true" data-order="screen" data-i18n="xray.screen"></button>
+                <span class="segmented-thumb" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="xray-rows">
+              <div class="xray-row is-bad">
+                <span class="xray-row-label"><svg aria-hidden="true"><use href="#i-x" /></svg><span data-i18n="xray.plain"></span></span>
+                <div class="xray-stage" id="xray-plain" lang="fa"></div>
+              </div>
+              <div class="xray-row is-good">
+                <span class="xray-row-label"><svg aria-hidden="true"><use href="#i-check" /></svg><span data-i18n="xray.raasta"></span></span>
+                <div class="xray-stage" id="xray-raasta" lang="fa"></div>
+              </div>
+            </div>
+            <ul class="legend" aria-label="Legend">
+              <li data-kind="rtl" data-i18n="xray.rtl"></li>
+              <li data-kind="ltr" data-i18n="xray.ltr"></li>
+              <li data-kind="num" data-i18n="xray.num"></li>
+              <li data-kind="neutral" data-i18n="xray.neutral"></li>
+              <li data-kind="invisible" data-i18n="xray.invisible"></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TOUR -->
+      <section class="section tour" id="features" aria-labelledby="tour-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">02</span><span data-i18n="tour.kicker"></span></p>
+            <h2 id="tour-title" data-i18n="tour.title"></h2>
+            <p class="lede" data-i18n="tour.lede"></p>
+          </header>
+          <div class="tour-grid">
+            <div class="tour-steps reveal" role="tablist" aria-orientation="vertical" data-i18n-attr="aria-label:tour.steps" aria-label="Capabilities" id="tour-steps">
+              <button type="button" role="tab" class="tour-step" data-step="modes" aria-selected="true" aria-controls="tour-stage" id="tour-tab-modes"><span class="step-num">01</span><span class="step-text"><span class="step-title" data-i18n="tour.modes.title"></span><span class="step-body" data-i18n="tour.modes.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="input" aria-selected="false" aria-controls="tour-stage" id="tour-tab-input" tabindex="-1"><span class="step-num">02</span><span class="step-text"><span class="step-title" data-i18n="tour.input.title"></span><span class="step-body" data-i18n="tour.input.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="tables" aria-selected="false" aria-controls="tour-stage" id="tour-tab-tables" tabindex="-1"><span class="step-num">03</span><span class="step-text"><span class="step-title" data-i18n="tour.tables.title"></span><span class="step-body" data-i18n="tour.tables.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="math" aria-selected="false" aria-controls="tour-stage" id="tour-tab-math" tabindex="-1"><span class="step-num">04</span><span class="step-text"><span class="step-title" data-i18n="tour.math.title"></span><span class="step-body" data-i18n="tour.math.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="mdx" aria-selected="false" aria-controls="tour-stage" id="tour-tab-mdx" tabindex="-1"><span class="step-num">05</span><span class="step-text"><span class="step-title" data-i18n="tour.mdx.title"></span><span class="step-body" data-i18n="tour.mdx.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="security" aria-selected="false" aria-controls="tour-stage" id="tour-tab-security" tabindex="-1"><span class="step-num">06</span><span class="step-text"><span class="step-title" data-i18n="tour.security.title"></span><span class="step-body" data-i18n="tour.security.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="assets" aria-selected="false" aria-controls="tour-stage" id="tour-tab-assets" tabindex="-1"><span class="step-num">07</span><span class="step-text"><span class="step-title" data-i18n="tour.assets.title"></span><span class="step-body" data-i18n="tour.assets.body"></span></span></button>
+              <button type="button" role="tab" class="tour-step" data-step="formats" aria-selected="false" aria-controls="tour-stage" id="tour-tab-formats" tabindex="-1"><span class="step-num">08</span><span class="step-text"><span class="step-title" data-i18n="tour.formats.title"></span><span class="step-body" data-i18n="tour.formats.body"></span></span></button>
+            </div>
+            <div class="tour-stage reveal" id="tour-stage" role="tabpanel" aria-labelledby="tour-tab-modes">
+              <div class="stage-bar" id="tour-bar"></div>
+              <div class="editor-host tour-editor" id="tour-editor" data-state="idle" lang="fa">
+                <div class="editor-skeleton" aria-hidden="true"><span class="sk sk-bar"></span><span class="sk sk-h"></span><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span><span class="sk sk-block"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRESETS -->
+      <section class="section presets" id="presets" aria-labelledby="presets-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">03</span><span data-i18n="presets.kicker"></span></p>
+            <h2 id="presets-title" data-i18n="presets.title"></h2>
+            <p class="lede" data-i18n="presets.lede"></p>
+          </header>
+          <div class="preset-layout">
+            <div class="preset-cards reveal" role="radiogroup" aria-labelledby="presets-title" id="preset-cards"></div>
+            <div class="preset-stage reveal" id="preset-stage">
+              <div class="editor-host preset-editor" id="preset-editor" data-state="idle" lang="fa">
+                <div class="editor-skeleton" aria-hidden="true"><span class="sk sk-bar"></span><span class="sk sk-h"></span><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FIT: container responsiveness + theming -->
+      <section class="section fit" id="fit" aria-labelledby="fit-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">04</span><span data-i18n="fit.kicker"></span></p>
+            <h2 id="fit-title" data-i18n="fit.title"></h2>
+            <p class="lede" data-i18n="fit.lede"></p>
+          </header>
+          <div class="fit-stage reveal" id="fit-stage" dir="ltr">
+            <div class="fit-ruler" aria-hidden="true">
+              <span class="fit-mark" id="fit-mark"><span data-i18n="fit.collapse"></span> · 720px</span>
+            </div>
+            <div class="fit-frame" id="fit-frame">
+              <div class="editor-host fit-editor" id="fit-editor" data-state="idle" lang="fa">
+                <div class="editor-skeleton" aria-hidden="true"><span class="sk sk-bar"></span><span class="sk sk-h"></span><span class="sk sk-l"></span><span class="sk sk-l sk-short"></span></div>
+              </div>
+              <div class="fit-handle" id="fit-handle" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="320" aria-valuemax="1200" aria-valuenow="1200" data-i18n-attr="aria-label:fit.handle" aria-label="Resize the editor">
+                <span class="grip" aria-hidden="true"></span>
+              </div>
+            </div>
+            <output class="fit-readout" id="fit-readout" for="fit-handle">—</output>
+          </div>
+
+          <div class="theme-lab reveal" id="theme-lab">
+            <div class="theme-copy">
+              <h3 data-i18n="fit.themeTitle"></h3>
+              <p data-i18n="fit.themeBody"></p>
+              <div class="theme-controls">
+                <label class="range"><span data-i18n="fit.hue"></span><input type="range" id="th-hue" min="0" max="359" value="176" /><span class="range-swatch" id="th-swatch" aria-hidden="true"></span></label>
+                <label class="range"><span data-i18n="fit.radius"></span><input type="range" id="th-radius" min="0" max="22" value="10" /><output id="th-radius-out">10px</output></label>
+                <label class="range"><span data-i18n="fit.size"></span><input type="range" id="th-size" min="14" max="20" value="16" /><output id="th-size-out">16px</output></label>
+                <div class="range"><span data-i18n="fit.surface"></span>
+                  <div class="segmented segmented-sm" role="radiogroup" id="th-surface" data-i18n-attr="aria-label:fit.surface" aria-label="Surface">
+                    <button type="button" role="radio" aria-checked="true" data-surface="paper" data-i18n="fit.paper"></button>
+                    <button type="button" role="radio" aria-checked="false" data-surface="sepia" data-i18n="fit.sepia"></button>
+                    <button type="button" role="radio" aria-checked="false" data-surface="ink" data-i18n="fit.ink"></button>
+                    <span class="segmented-thumb" aria-hidden="true"></span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-small btn-ghost" id="th-reset" data-i18n="fit.reset"></button>
+              </div>
+            </div>
+            <div class="code-card theme-css">
+              <div class="code-head"><span data-i18n="fit.css"></span>
+                <button type="button" class="copy-btn copy-btn-sm" data-copy-from="th-css-code"><span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span><span class="copy-label" data-i18n="ui.copy"></span></button>
+              </div>
+              <pre dir="ltr"><code id="th-css-code"></code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSTALL -->
+      <section class="section install" id="install" aria-labelledby="install-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">05</span><span data-i18n="install.kicker"></span></p>
+            <h2 id="install-title" data-i18n="install.title"></h2>
+            <p class="lede" data-i18n="install.lede"></p>
+          </header>
+          <div class="code-tabs reveal" id="code-tabs">
+            <div class="code-tablist" role="tablist" data-i18n-attr="aria-label:install.tabs" aria-label="Usage examples">
+              <button type="button" role="tab" data-snippet="install" aria-selected="true" aria-controls="code-panel" id="snip-install" data-i18n="install.tab.install"></button>
+              <button type="button" role="tab" data-snippet="vanilla" aria-selected="false" aria-controls="code-panel" id="snip-vanilla" tabindex="-1" data-i18n="install.tab.vanilla"></button>
+              <button type="button" role="tab" data-snippet="element" aria-selected="false" aria-controls="code-panel" id="snip-element" tabindex="-1" data-i18n="install.tab.element"></button>
+              <button type="button" role="tab" data-snippet="react" aria-selected="false" aria-controls="code-panel" id="snip-react" tabindex="-1" data-i18n="install.tab.react"></button>
+              <button type="button" role="tab" data-snippet="component" aria-selected="false" aria-controls="code-panel" id="snip-component" tabindex="-1" data-i18n="install.tab.component"></button>
+              <button type="button" role="tab" data-snippet="assets" aria-selected="false" aria-controls="code-panel" id="snip-assets" tabindex="-1" data-i18n="install.tab.assets"></button>
+            </div>
+            <div class="code-card code-panel" role="tabpanel" id="code-panel" aria-labelledby="snip-install" tabindex="0">
+              <div class="code-head">
+                <span class="code-file" id="code-file">terminal</span>
+                <button type="button" class="copy-btn copy-btn-sm" data-copy-from="code-body"><span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span><span class="copy-label" data-i18n="ui.copy"></span></button>
+              </div>
+              <pre dir="ltr"><code id="code-body">pnpm add @raasta/editor</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE -->
+      <section class="section arch" id="architecture" aria-labelledby="arch-title">
+        <div class="container">
+          <header class="section-head reveal">
+            <p class="kicker"><span class="kicker-index">06</span><span data-i18n="arch.kicker"></span></p>
+            <h2 id="arch-title" data-i18n="arch.title"></h2>
+            <p class="lede" data-i18n="arch.lede"></p>
+          </header>
+          <div class="arch-layout">
+            <figure class="arch-diagram reveal" dir="ltr">
+              <svg viewBox="0 0 560 520" role="img" aria-labelledby="arch-svg-title" class="arch-svg">
+                <title id="arch-svg-title" data-i18n="arch.diagram"></title>
+                <defs>
+                  <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M1 1 9 5 1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  </marker>
+                </defs>
+                <g class="arch-edges" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arr)">
+                  <path d="M130 420V357" />
+                  <path d="M280 420V357" />
+                  <path d="M430 420V357" />
+                  <path d="M150 290V251" />
+                  <path d="M280 290V251" />
+                  <path d="M410 290V251" />
+                  <path d="M200 170V117" />
+                  <path d="M360 170V117" />
+                </g>
+                <g class="arch-packets" aria-hidden="true">
+                  <circle r="3.5" class="packet" style="offset-path: path('M130 420V357'); --d: 0s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M280 420V357'); --d: .2s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M430 420V357'); --d: .4s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M150 290V251'); --d: 1.1s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M280 290V251'); --d: 1.3s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M410 290V251'); --d: 1.5s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M200 170V117'); --d: 2.2s" />
+                  <circle r="3.5" class="packet" style="offset-path: path('M360 170V117'); --d: 2.4s" />
+                </g>
+                <g class="arch-node node-wrap">
+                  <rect x="60" y="50" width="200" height="62" rx="14" />
+                  <text x="160" y="77" class="n-name">@raasta/react</text>
+                  <text x="160" y="98" class="n-desc">&lt;RaastaEditor&gt; · hooks</text>
+                </g>
+                <g class="arch-node node-wrap">
+                  <rect x="300" y="50" width="200" height="62" rx="14" />
+                  <text x="400" y="77" class="n-name">&lt;raasta-editor&gt;</text>
+                  <text x="400" y="98" class="n-desc">Web Component · forms</text>
+                </g>
+                <g class="arch-node node-editor">
+                  <rect x="120" y="170" width="320" height="76" rx="16" />
+                  <text x="280" y="202" class="n-name">@raasta/editor</text>
+                  <text x="280" y="225" class="n-desc">controller · toolbar · split · themes</text>
+                </g>
+                <g class="arch-node node-engine">
+                  <rect x="60" y="290" width="140" height="62" rx="14" />
+                  <text x="130" y="317" class="n-name">wysiwyg</text>
+                  <text x="130" y="338" class="n-desc">ProseMirror</text>
+                </g>
+                <g class="arch-node node-engine">
+                  <rect x="210" y="290" width="140" height="62" rx="14" />
+                  <text x="280" y="317" class="n-name">source</text>
+                  <text x="280" y="338" class="n-desc">CodeMirror 6</text>
+                </g>
+                <g class="arch-node node-engine">
+                  <rect x="360" y="290" width="140" height="62" rx="14" />
+                  <text x="430" y="317" class="n-name">renderer</text>
+                  <text x="430" y="338" class="n-desc">hast · KaTeX</text>
+                </g>
+                <g class="arch-node node-core">
+                  <rect x="40" y="420" width="480" height="70" rx="18" />
+                  <text x="280" y="450" class="n-name">@raasta/core</text>
+                  <text x="280" y="473" class="n-desc">types · presets · mdast pipeline · BiDi &amp; ZWNJ</text>
+                </g>
+              </svg>
+            </figure>
+            <div class="arch-story">
+              <div class="roundtrip reveal" aria-hidden="true">
+                <svg viewBox="0 0 220 220" class="ring">
+                  <circle cx="110" cy="110" r="84" class="ring-track" />
+                  <circle cx="110" cy="110" r="84" class="ring-arc" pathLength="100" />
+                  <g class="ring-dot"><circle cx="110" cy="26" r="6" /></g>
+                </svg>
+                <span class="ring-hub" dir="ltr">mdast</span>
+              </div>
+              <ol class="arch-steps">
+                <li class="reveal"><span class="as-num">1</span><div><h3 data-i18n="arch.step1.title"></h3><p data-i18n="arch.step1.body"></p></div></li>
+                <li class="reveal"><span class="as-num">2</span><div><h3 data-i18n="arch.step2.title"></h3><p data-i18n="arch.step2.body"></p></div></li>
+                <li class="reveal"><span class="as-num">3</span><div><h3 data-i18n="arch.step3.title"></h3><p data-i18n="arch.step3.body"></p></div></li>
+                <li class="reveal"><span class="as-num">4</span><div><h3 data-i18n="arch.step4.title"></h3><p data-i18n="arch.step4.body"></p></div></li>
+              </ol>
+              <p class="roundtrip-badge reveal"><svg aria-hidden="true"><use href="#i-check" /></svg><span data-i18n="arch.roundtrip"></span></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VS CODE -->
+      <section class="section vscode" aria-labelledby="vscode-title">
+        <div class="container">
+          <div class="vscode-card reveal">
+            <div class="vscode-copy">
+              <p class="kicker kicker-sm"><span class="badge-planned" data-i18n="vscode.badge"></span></p>
+              <h2 id="vscode-title" data-i18n="vscode.title"></h2>
+              <p data-i18n="vscode.body"></p>
+            </div>
+            <div class="vscode-art" aria-hidden="true" dir="ltr">
+              <div class="vs-window">
+                <div class="vs-side"><span></span><span></span><span></span><span></span></div>
+                <div class="vs-main">
+                  <div class="vs-tabs"><span class="vs-tab is-on">notes.mdx</span><span class="vs-tab">README.md</span></div>
+                  <div class="vs-doc" dir="rtl" lang="fa">
+                    <span class="vs-h">یادداشت‌های پروژه</span>
+                    <span class="vs-p"></span><span class="vs-p vs-p-short"></span>
+                    <span class="vs-code" dir="ltr">pnpm add @raasta/editor</span>
+                    <span class="vs-p"></span><span class="vs-p vs-p-mid"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="cta" aria-labelledby="cta-title">
+        <div class="container cta-inner reveal">
+          <svg class="cta-mark" aria-hidden="true"><use href="#i-mark" /></svg>
+          <h2 id="cta-title" data-i18n="cta.title"></h2>
+          <p data-i18n="cta.body"></p>
+          <a class="btn btn-primary btn-large" href="lab/"><span data-i18n="cta.button"></span><svg class="btn-arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./" data-i18n-attr="aria-label:nav.home" aria-label="Raasta home">
+            <svg class="brand-mark" aria-hidden="true"><use href="#i-mark" /></svg>
+            <span class="wordmark wordmark-en" aria-hidden="true">raasta</span>
+            <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true">راستا</span>
+          </a>
+          <p data-i18n="footer.tagline"></p>
+        </div>
+        <nav class="footer-col" aria-labelledby="f-project">
+          <h2 id="f-project" data-i18n="footer.project"></h2>
+          <a href="https://github.com/ahmz1833/raasta" data-i18n="footer.source"></a>
+          <a href="https://www.npmjs.com/package/@raasta/editor" data-i18n="footer.npm"></a>
+          <a href="https://github.com/ahmz1833/raasta/issues" data-i18n="footer.issues"></a>
+          <a href="https://github.com/ahmz1833/raasta/blob/main/LICENSE" data-i18n="footer.license"></a>
+        </nav>
+        <nav class="footer-col" aria-labelledby="f-docs">
+          <h2 id="f-docs" data-i18n="footer.docs"></h2>
+          <a href="https://github.com/ahmz1833/raasta#readme" data-i18n="footer.readme"></a>
+          <a href="https://github.com/ahmz1833/raasta/blob/main/packages/core/src/presets.ts" data-i18n="footer.presets"></a>
+          <a href="https://github.com/ahmz1833/raasta/blob/main/docs/CONTRACTS.md" data-i18n="footer.contracts"></a>
+        </nav>
+        <nav class="footer-col" aria-labelledby="f-explore">
+          <h2 id="f-explore" data-i18n="footer.explore"></h2>
+          <a href="lab/" data-i18n="footer.lab"></a>
+          <a href="workbench/" data-i18n="footer.workbench"></a>
+          <a href="#main" data-i18n="footer.top"></a>
+        </nav>
+      </div>
+      <div class="container footer-base">
+        <p data-i18n="footer.legal"></p>
+        <p class="footer-baseline" aria-hidden="true"><span class="fb-ltr">→</span><span class="fb-caret"></span><span class="fb-rtl">←</span></p>
+      </div>
+    </footer>
+  </body>
+</html>

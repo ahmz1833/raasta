@@ -1,4 +1,4 @@
-name: Deploy Workbench to GitHub Pages
+name: Deploy Site and Workbench to GitHub Pages
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    name: Build workbench
+    name: Build site and workbench
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,19 +35,28 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build packages
+        run: pnpm build
+
       - name: Setup GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Build workbench
+      - name: Build site and workbench
         env:
           BASE_PATH: ${{ vars.PAGES_BASE_PATH || steps.pages.outputs.base_path }}
-        run: pnpm --filter @raasta/workbench build --base "${BASE_PATH%/}/"
+        run: |
+          SITE_BASE="${BASE_PATH%/}/" pnpm --filter @raasta/site build
+          pnpm --filter @raasta/workbench build --base "${BASE_PATH%/}/workbench/"
+          rm -rf dist-pages
+          mkdir -p dist-pages/workbench
+          cp -r apps/site/dist/. dist-pages/
+          cp -r apps/workbench/dist/. dist-pages/workbench/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/workbench/dist
+          path: dist-pages
 
   deploy:
     name: Deploy to GitHub Pages

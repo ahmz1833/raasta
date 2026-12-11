@@ -239,9 +239,6 @@ importers:
       '@raasta/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
-      katex:
-        specifier: ^0.19.1
-        version: 0.19.1
     devDependencies:
       vite:
         specifier: ^8.4.2

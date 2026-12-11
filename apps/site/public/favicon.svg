@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .bg { fill: #f6f3ec; }
+    .ink { stroke: #15191f; }
+    .ltr { stroke: #c7660a; }
+    .rtl { stroke: #0b7d78; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0c0f13; }
+      .ink { stroke: #edeae3; }
+      .ltr { stroke: #f5b24c; }
+      .rtl { stroke: #4fd3c4; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="16" />
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path class="ink" d="M10 47H54" stroke-width="5" />
+    <path class="ltr" d="M10 30H24M18 23l7 7-7 7" stroke-width="5" />
+    <path class="rtl" d="M54 30H40M46 23l-7 7 7 7" stroke-width="5" />
+    <path class="ink" d="M32 14V47" stroke-width="4" />
+  </g>
+</svg>

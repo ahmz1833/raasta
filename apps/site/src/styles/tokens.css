@@ -1,0 +1,182 @@
+/*
+ * Raasta site design tokens.
+ * Identity: two directions meeting on a baseline. Turquoise (firuzeh) carries right-to-left,
+ * saffron carries left-to-right; ink and paper do the rest.
+ */
+
+/* Metric-matched fallbacks keep the layout still while web fonts swap in. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Bricolage Fallback";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans");
+  size-adjust: 103%;
+  ascent-override: 92%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Vazirmatn Fallback";
+  src: local("Tahoma"), local("Noto Sans Arabic"), local("DejaVu Sans");
+  size-adjust: 104%;
+  ascent-override: 102%;
+  descent-override: 52%;
+  line-gap-override: 0%;
+}
+
+:root {
+  /* Type families */
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Fallback", "Vazirmatn Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter Fallback", "Vazirmatn Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-fa: "Vazirmatn Variable", "Vazirmatn Fallback", "Inter Variable", Tahoma, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Fluid type scale (1.25 → 1.333 between 360px and 1440px) */
+  --step--2: clamp(0.72rem, 0.7rem + 0.08vw, 0.78rem);
+  --step--1: clamp(0.84rem, 0.82rem + 0.1vw, 0.9rem);
+  --step-0: clamp(1rem, 0.97rem + 0.14vw, 1.0625rem);
+  --step-1: clamp(1.15rem, 1.08rem + 0.3vw, 1.33rem);
+  --step-2: clamp(1.35rem, 1.18rem + 0.7vw, 1.8rem);
+  --step-3: clamp(1.8rem, 1.4rem + 1.8vw, 2.9rem);
+  --step-4: clamp(2.5rem, 1.6rem + 4.2vw, 5.4rem);
+
+  --lh-body: 1.62;
+  --lh-tight: 1.04;
+  --lh-heading: 1.12;
+  --tracking-display: -0.035em;
+
+  /* Space (4px grid) */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
+  --section-pad: clamp(4.5rem, 3rem + 7vw, 9rem);
+  --gutter: clamp(1.1rem, 0.6rem + 2.4vw, 2.5rem);
+  --container: 76rem;
+
+  /* Shape */
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017 19.4%, 1.067, 1.087 24.6%, 1.085 27.6%, 1.035 35.3%, 1.004 41.9%, 0.995 49.1%, 1.001 62.3%, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 420ms;
+  --dur-4: 800ms;
+
+  /* Light palette — paper & ink */
+  --paper: #f6f3ec;
+  --paper-2: #efeadf;
+  --card: #fffdf9;
+  --card-2: #f9f6ef;
+  --ink: #15191f;
+  --ink-2: #3f4651;
+  --ink-3: #636a75;
+  --line: #e3ddd0;
+  --line-2: #d3ccbc;
+  --rtl: #0b7d78;
+  --rtl-strong: #086561;
+  --rtl-soft: rgb(11 125 120 / 0.1);
+  --rtl-glow: rgb(19 160 150 / 0.26);
+  --ltr: #c7660a;
+  --ltr-strong: #a75407;
+  --ltr-soft: rgb(220 130 20 / 0.12);
+  --ltr-glow: rgb(242 165 59 / 0.3);
+  --num: #7a4cc0;
+  --num-soft: rgb(122 76 192 / 0.12);
+  --neutral-soft: rgb(99 106 117 / 0.12);
+  --bad: #c2372b;
+  --bad-soft: rgb(194 55 43 / 0.09);
+  --good: #11806b;
+  --good-soft: rgb(17 128 107 / 0.1);
+  --accent: var(--rtl);
+  --accent-ink: #fffdf9;
+  --focus: 0 0 0 2px var(--paper), 0 0 0 4px var(--rtl);
+  --shadow-1: 0 1px 1px rgb(40 30 10 / 0.04), 0 2px 6px rgb(40 30 10 / 0.05);
+  --shadow-2: 0 1px 2px rgb(40 30 10 / 0.05), 0 12px 32px -8px rgb(40 30 10 / 0.16);
+  --shadow-3: 0 2px 4px rgb(40 30 10 / 0.04), 0 30px 80px -24px rgb(40 30 10 / 0.3);
+  --rule: rgb(21 25 31 / 0.055);
+  --code-bg: #f3efe6;
+  --tok-kw: #9a3412;
+  --tok-str: #0f766e;
+  --tok-fn: #6d28d9;
+  --tok-tag: #b45309;
+  --tok-attr: #1d4ed8;
+  --tok-num: #a21caf;
+  --tok-com: #8a8f98;
+  --tok-type: #0e7490;
+  --tok-punc: #6b7280;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #0c0f13;
+  --paper-2: #11151b;
+  --card: #141920;
+  --card-2: #181e26;
+  --ink: #edeae3;
+  --ink-2: #bfc3c9;
+  --ink-3: #8f959e;
+  --line: #232a33;
+  --line-2: #2f3843;
+  --rtl: #4fd3c4;
+  --rtl-strong: #7ee5d8;
+  --rtl-soft: rgb(79 211 196 / 0.12);
+  --rtl-glow: rgb(40 190 175 / 0.2);
+  --ltr: #f5b24c;
+  --ltr-strong: #ffc979;
+  --ltr-soft: rgb(245 178 76 / 0.13);
+  --ltr-glow: rgb(245 165 60 / 0.16);
+  --num: #b799f2;
+  --num-soft: rgb(183 153 242 / 0.14);
+  --neutral-soft: rgb(160 166 176 / 0.14);
+  --bad: #ff7b6e;
+  --bad-soft: rgb(255 123 110 / 0.1);
+  --good: #5ad6b4;
+  --good-soft: rgb(90 214 180 / 0.11);
+  --accent-ink: #06201e;
+  --focus: 0 0 0 2px var(--paper), 0 0 0 4px var(--rtl);
+  --shadow-1: 0 1px 1px rgb(0 0 0 / 0.3), 0 2px 6px rgb(0 0 0 / 0.25);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 36px -10px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 2px 4px rgb(0 0 0 / 0.3), 0 36px 90px -24px rgb(0 0 0 / 0.75);
+  --rule: rgb(237 234 227 / 0.05);
+  --code-bg: #10141a;
+  --tok-kw: #ff9e64;
+  --tok-str: #6ee7c8;
+  --tok-fn: #c4a7ff;
+  --tok-tag: #f5b24c;
+  --tok-attr: #8ab4ff;
+  --tok-num: #f0a6f8;
+  --tok-com: #6b7380;
+  --tok-type: #67e8f9;
+  --tok-punc: #9aa3ad;
+  color-scheme: dark;
+}
+
+:root[lang="fa"] {
+  --font-display: "Vazirmatn Variable", "Vazirmatn Fallback", "Bricolage Grotesque Variable", Tahoma, sans-serif;
+  --font-sans: var(--font-fa);
+  --lh-body: 1.95;
+  --lh-tight: 1.38;
+  --lh-heading: 1.5;
+  --tracking-display: 0;
+}
