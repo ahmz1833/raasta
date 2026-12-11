@@ -3,7 +3,8 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createPipeline } from "../src/index.js";
-import { compactTree, pipeline, roundTrip } from "./helpers.js";
+import type { Nodes, Root } from "mdast";
+import { compactTree, pipeline, registry, roundTrip } from "./helpers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtureDir = join(here, "fixtures");
@@ -109,23 +110,80 @@ describe("broken fixtures", () => {
 });
 
 // Shared fixtures are owned by the QA track and may be empty or change, so
-// only invariants are checked here (no snapshots).
+// only invariants are checked here (no snapshots). Format and error
+// expectations come from `fixtures/index.ts` when present, else the extension.
+interface RepoFixtureMeta {
+  id: string;
+  format?: "mdx" | "md";
+  expectsErrors?: boolean;
+}
+
+async function loadRepoMeta(): Promise<Map<string, RepoFixtureMeta>> {
+  const indexFile = join(repoFixtures, "index.ts");
+  if (!existsSync(indexFile)) return new Map();
+  try {
+    const mod = (await import(/* @vite-ignore */ indexFile)) as { fixtures?: RepoFixtureMeta[] };
+    return new Map((mod.fixtures ?? []).map((f) => [f.id, f]));
+  } catch {
+    return new Map();
+  }
+}
+
+const repoMeta = await loadRepoMeta();
+const pipelines = { mdx: pipeline, md: createPipeline({ format: "md", registry }) };
+
+function taskItems(tree: Root | null): Array<boolean | null> {
+  const out: Array<boolean | null> = [];
+  const walk = (n: Nodes) => {
+    if (n.type === "listItem") out.push(n.checked ?? null);
+    if ("children" in n) for (const c of n.children as Nodes[]) walk(c);
+  };
+  if (tree) walk(tree);
+  return out;
+}
+
 describe("repo fixtures", () => {
   const files = mdxFiles(repoFixtures);
   if (files.length === 0) {
     it.skip("no repo-root fixtures yet", () => {});
     return;
   }
-  it.each(files.map((f) => [basename(f), f]))("%s parses without throwing and serializes idempotently", (_n, file) => {
+
+  describe.each(files.map((f) => [basename(f), f]))("%s", (name, file) => {
+    const id = name.replace(/\.mdx?$/, "");
+    const meta = repoMeta.get(id);
+    const format = meta?.format ?? (name.endsWith(".md") ? "md" : "mdx");
+    const p = pipelines[format];
     const source = readFileSync(file, "utf8");
-    const r = pipeline.parse(source);
-    if (!r.tree) {
-      expect(r.diagnostics.some((d) => d.code === "mdx-syntax")).toBe(true);
-      return;
+    const parsed = p.parse(source);
+
+    it(`parses as ${format} without throwing and serializes idempotently`, () => {
+      if (!parsed.tree) {
+        expect(parsed.diagnostics.some((d) => d.code === "mdx-syntax")).toBe(true);
+        return;
+      }
+      const once = p.serialize(parsed.tree);
+      const again = p.parse(once);
+      expect(again.tree).not.toBeNull();
+      expect(p.serialize(again.tree!)).toBe(once);
+    });
+
+    if (!meta?.expectsErrors) {
+      it("has no error diagnostics", () => {
+        expect(parsed.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+        expect(parsed.ok).toBe(true);
+      });
     }
-    const once = pipeline.serialize(r.tree);
-    const again = pipeline.parse(once);
-    expect(again.tree).not.toBeNull();
-    expect(pipeline.serialize(again.tree!)).toBe(once);
+
+    if (/^[ \t>]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\]/m.test(source)) {
+      it("keeps task-list checkboxes through serialize(parse(x))", () => {
+        const before = taskItems(parsed.tree);
+        expect(before.some((c) => c !== null)).toBe(true);
+        const out = p.serialize(parsed.tree!);
+        expect(taskItems(p.parse(out).tree)).toEqual(before);
+        const boxes = out.match(/^[ \t>]*(?:[-*+]|\d{1,9}[.)]) \[[ x]\]/gm) ?? [];
+        expect(boxes.length).toBe(before.filter((c) => c !== null).length);
+      });
+    }
   });
 });
