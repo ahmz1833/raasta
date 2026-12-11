@@ -1,0 +1,44 @@
+{
+  "name": "raasta-monorepo",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/raasta.git"
+  },
+  "homepage": "https://github.com/OWNER/raasta#readme",
+  "bugs": {
+    "url": "https://github.com/OWNER/raasta/issues"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @raasta/workbench dev",
+    "build": "pnpm -r --filter './packages/*' build",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:update": "vitest run -u",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "lint": "prettier --check .",
+    "format": "prettier --write .",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0",
+    "@playwright/test": "^1.65.2",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.1.0",
+    "prettier": "^3.10.2",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

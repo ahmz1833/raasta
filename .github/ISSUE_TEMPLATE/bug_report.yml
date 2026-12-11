@@ -1,0 +1,70 @@
+name: Bug Report
+description: Report a bug in Raasta packages or editor behavior
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include enough detail to reproduce the issue, including a live workbench link when possible.
+
+  - type: checkboxes
+    id: packages
+    attributes:
+      label: Affected package(s)
+      options:
+        - label: "@raasta/core"
+        - label: "@raasta/renderer"
+        - label: "@raasta/source"
+        - label: "@raasta/wysiwyg"
+        - label: "@raasta/editor"
+        - label: "@raasta/react"
+
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: "e.g. 0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: workbench-repro
+    attributes:
+      label: Workbench reproduction link
+      description: Link to the Raasta Workbench with URL params reproducing the issue (e.g. `?preset=cms&mode=wysiwyg&fixture=...&locale=fa`).
+      placeholder: "https://OWNER.github.io/raasta/?preset=cms&mode=wysiwyg&locale=fa"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear and concise description of what happened vs. what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro-steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal MDX/Markdown input and actions required to trigger the bug.
+      placeholder: |
+        1. Open the editor in `wysiwyg` mode with `locale: "fa"`
+        2. Paste or type ...
+        3. Switch to `source` mode
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser, OS, framework (if any), and Node/bundler versions.
+      placeholder: |
+        - Browser: Firefox 135 / Chrome 134
+        - OS: Linux / macOS / Windows
+        - Framework: Vanilla / React 19
+    validations:
+      required: false
