@@ -1,4 +1,4 @@
-import { TextSelection, type Command } from "prosemirror-state";
+import { Selection, TextSelection, type Command } from "prosemirror-state";
 import { chainCommands, exitCode, lift } from "prosemirror-commands";
 import { undoInputRule } from "prosemirror-inputrules";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
@@ -109,6 +109,27 @@ export function buildKeymap(ctx: WysiwygPluginContext, runtime: UxRuntime): Reco
   bind("Shift-Tab", (state, dispatch) => {
     if (!inList(state)) return false;
     liftListItem(types(state.schema).list_item)(state, dispatch);
+    return true;
+  });
+
+  // Move synchronously through PM state so DOMObserver's post-focus guard never snaps Home/Ctrl+Home back.
+  bind("Mod-Home", (state, dispatch) => {
+    if (dispatch) dispatch(state.tr.setSelection(Selection.atStart(state.doc)).scrollIntoView());
+    return true;
+  });
+  bind("Mod-End", (state, dispatch) => {
+    if (dispatch) dispatch(state.tr.setSelection(Selection.atEnd(state.doc)).scrollIntoView());
+    return true;
+  });
+  bind("Home", (state, dispatch, view) => {
+    const sel = state.selection;
+    if (!(sel instanceof TextSelection) || !sel.$cursor || sel.$cursor.parentOffset === 0) return false;
+    const start = sel.$cursor.start();
+    if (Selection.atStart(state.doc).from !== start) return false;
+    if (view && typeof Range !== "undefined" && typeof Range.prototype.getClientRects === "function") {
+      if (!view.endOfTextblock("up")) return false;
+    }
+    if (dispatch) dispatch(state.tr.setSelection(TextSelection.create(state.doc, start)).scrollIntoView());
     return true;
   });
 

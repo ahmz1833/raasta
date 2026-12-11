@@ -129,6 +129,20 @@ describe("keymap", () => {
     v.press("Backspace");
     expect(v.view.state.doc.firstChild!.type.name).toBe("paragraph");
   });
+
+  it("Mod-Home, Mod-End and Home on the first block jump cleanly", () => {
+    const v = open(doc(p("first"), p("second")), { cursor: 3 });
+    expect(v.press("End", { ctrl: true })).toBe(true);
+    expect(v.view.state.selection.from).toBe(v.view.state.doc.content.size - 1);
+    // Home on a later block defers to native line-start movement.
+    expect(v.press("Home")).toBe(false);
+    expect(v.press("Home", { ctrl: true })).toBe(true);
+    expect(v.view.state.selection.from).toBe(1);
+    // Home on the first block moves synchronously to pos 1.
+    v.view.dispatch(v.view.state.tr.setSelection(TextSelection.create(v.view.state.doc, 6)));
+    expect(v.press("Home")).toBe(true);
+    expect(v.view.state.selection.from).toBe(1);
+  });
 });
 
 function liTask(text: string) {

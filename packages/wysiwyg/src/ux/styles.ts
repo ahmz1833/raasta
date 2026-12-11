@@ -176,6 +176,7 @@ export const uxCss = /* css */ `
   /* LTR islands never reorder surrounding RTL punctuation. */
   .ProseMirror code,
   .ProseMirror .rst-math-inline,
+  .ProseMirror .rst-ltr-isolate,
   .ProseMirror [data-math-inline],
   .ProseMirror [data-raw-inline] {
     unicode-bidi: isolate;
