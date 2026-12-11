@@ -97,11 +97,7 @@ for (const engine of ENGINES) {
       expect(back).toEqual(Array.from({ length: PURE_RTL.length }, (_, i) => PURE_RTL.length - i - 1));
     });
 
-    test("arrows cross LTR islands (code, English, digits) predictably in both directions", async ({ page, browserName }) => {
-      test.fixme(
-        engine === "wysiwyg" && browserName === "firefox",
-        "Firefox's native visual caret movement skips one logical offset at each LTR-island boundary inside ProseMirror (Chromium moves logically here). Needs engine-side logical arrow handling.",
-      );
+    test("arrows cross LTR islands (code, English, digits) predictably in both directions", async ({ page }) => {
       await loadText(page, `${MIXED}\n`);
       await caretToDocStart(page, engine, "آغاز");
       const text = rendered(engine, MIXED);

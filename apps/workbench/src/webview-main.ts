@@ -110,12 +110,15 @@ const format = (params.get("format") as EditorOptions["format"]) ?? fixtureForma
   .then((mod) => {
     const createEditor = (mod as { createEditor?: (t: HTMLElement, o?: EditorOptions) => EditorController }).createEditor;
     if (typeof createEditor !== "function") throw new Error("@raasta/editor does not export createEditor yet");
+    const nonceMeta = document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]');
+    const styleNonce = nonceMeta?.nonce || nonceMeta?.getAttribute("nonce") || "raasta-wb";
     const editor = createEditor(document.getElementById("wb-webview-host")!, {
       preset: (params.get("preset") as EditorOptions["preset"]) ?? "cms",
       format,
       mode: (params.get("mode") as EditorOptions["mode"]) ?? undefined,
       value,
       theme: "dark",
+      styleNonce,
       components: sampleComponents,
       assets: createMockAssets().adapter,
     });
