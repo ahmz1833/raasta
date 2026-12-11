@@ -1,0 +1,85 @@
+{
+  "name": "@raasta/editor",
+  "version": "0.1.0",
+  "description": "Framework-agnostic Persian/BiDi MDX editor (controller, UI shell, Web Component)",
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/raasta.git",
+    "directory": "packages/editor"
+  },
+  "keywords": [
+    "persian",
+    "rtl",
+    "bidi",
+    "markdown",
+    "mdx",
+    "editor",
+    "wysiwyg",
+    "prosemirror",
+    "codemirror"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/element.ts",
+    "./dist/element.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./element": {
+      "types": "./src/element.ts",
+      "import": "./src/element.ts"
+    },
+    "./style.css": "./src/styles/raasta.css"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./element": {
+        "types": "./dist/element.d.ts",
+        "import": "./dist/element.js"
+      },
+      "./style.css": "./dist/raasta.css"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run --project editor"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@raasta/core": "workspace:*",
+    "@raasta/renderer": "workspace:*",
+    "@raasta/source": "workspace:*",
+    "@raasta/wysiwyg": "workspace:*",
+    "@types/mdast": "^4.0.4",
+    "katex": "^0.19.1",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.44.3"
+  }
+}

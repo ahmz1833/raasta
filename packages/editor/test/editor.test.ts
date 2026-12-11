@@ -1,0 +1,506 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditorController, EditorOptions } from "@raasta/core";
+import { createEditor as createInternal, getInternals } from "../src/controller.js";
+import { computeOverflow } from "../src/toolbar.js";
+import { editorCss, injectStyles, themeFromCssVariables, buildEditorCss } from "../src/index.js";
+import { extractHeadings } from "../src/outline.js";
+import { fakeEngines, nextFrame, type FakeFactories } from "./fake-engine.js";
+
+let host: HTMLElement;
+let engines: FakeFactories;
+const editors: EditorController[] = [];
+
+function create(opts: EditorOptions = {}, reserialize?: (v: string) => string) {
+  engines = fakeEngines({ reserialize });
+  const ed = createInternal(host, { injectStyles: false, ...opts, engines });
+  editors.push(ed);
+  return ed;
+}
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.append(host);
+});
+afterEach(() => {
+  for (const e of editors.splice(0)) e.destroy();
+  host.remove();
+});
+
+const $ = (sel: string) => host.querySelector<HTMLElement>(sel);
+const $$ = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)];
+
+describe("shell per preset", () => {
+  it("cms: full toolbar, mode switcher, status bar", () => {
+    const ed = create({ value: "# سلام\n\nمتن" });
+    const root = ed.root;
+    expect(root.matches(".rst-editor[data-mode='wysiwyg'][data-preset='cms'][data-dir='rtl']")).toBe(true);
+    expect(root.getAttribute("dir")).toBe("rtl");
+    expect(root.lang).toBe("fa");
+    expect(root.dataset.theme).toBe("auto");
+    expect($(".rst-toolbar[role=toolbar]")).not.toBeNull();
+    expect($("button[data-command='bold']")).not.toBeNull();
+    expect($("button[data-command='heading']")?.getAttribute("aria-haspopup")).toBe("menu");
+    expect($$(".rst-mode-switch button[data-mode]").map((b) => b.dataset.mode)).toEqual(["wysiwyg", "source", "split"]);
+    expect($(".rst-mode-switch button[data-mode='wysiwyg']")?.getAttribute("aria-pressed")).toBe("true");
+    expect($$(".rst-statusbar [data-status]").map((b) => b.dataset.status).sort()).toEqual(
+      ["chars", "diagnostics", "dir", "mode", "words", "zwnj"].sort(),
+    );
+    expect($(".rst-wysiwyg")).not.toBeNull();
+    // Exactly one roving tab stop.
+    expect($$(".rst-toolbar button").filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    expect($("button[data-command='bold']")?.title).toMatch(/Ctrl\+B|⌘B/);
+  });
+
+  it("obsidian: no top bar, minimal status", () => {
+    create({ preset: "obsidian" });
+    expect($(".rst-toolbar")).toBeNull();
+    expect($(".rst-mode-switch")).toBeNull();
+    expect($$(".rst-statusbar [data-status]").map((b) => b.dataset.status).sort()).toEqual(["chars", "diagnostics", "mode", "words"]);
+  });
+
+  it("typora: chrome-less with outline", () => {
+    create({ preset: "typora", value: "# یک\n\n## دو\n\n```\n# not\n```\n" });
+    expect($(".rst-toolbar")).toBeNull();
+    expect($(".rst-statusbar")).toBeNull();
+    expect($$(".rst-outline-item").map((b) => b.textContent)).toEqual(["یک", "دو"]);
+  });
+
+  it("compact: single-row compact toolbar without mode switcher", () => {
+    create({ preset: "compact" });
+    expect($(".rst-toolbar")?.dataset.variant).toBe("compact");
+    expect($(".rst-mode-switch")).toBeNull();
+    expect($(".rst-statusbar")).toBeNull();
+    expect($("button[data-command='component']")).toBeNull();
+  });
+
+  it("source-only: source mode with source/split switcher", () => {
+    const ed = create({ preset: "source-only" });
+    expect(ed.getMode()).toBe("source");
+    expect($$(".rst-mode-switch button[data-mode]").map((b) => b.dataset.mode)).toEqual(["source", "split"]);
+  });
+
+  it("toolbar 'none' with a mode switcher parks it in the status bar", () => {
+    create({ chrome: { toolbar: "none" } });
+    expect($(".rst-statusbar .rst-mode-switch button[data-mode='source']")).not.toBeNull();
+  });
+
+  it("extension toolbar items render and run", () => {
+    const run = vi.fn();
+    create({ chrome: { toolbar: ["bold", "|", "myItem"] }, extensions: { toolbarItems: [{ id: "myItem", label: { fa: "مورد", en: "Item" }, run }] } });
+    const b = $("button[data-command='myItem']")!;
+    expect(b.getAttribute("aria-label")).toBe("مورد");
+    b.click();
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("updateOptions switches preset live", () => {
+    const ed = create();
+    ed.updateOptions({ preset: "compact" });
+    expect(ed.root.dataset.preset).toBe("compact");
+    expect($(".rst-toolbar")?.dataset.variant).toBe("compact");
+    expect(ed.getMode()).toBe("wysiwyg");
+    ed.updateOptions({ preset: "source-only" });
+    expect(ed.getMode()).toBe("source");
+    ed.updateOptions({ theme: "dark", locale: "en" });
+    expect(ed.root.dataset.theme).toBe("dark");
+    expect(ed.root.getAttribute("dir")).toBe("ltr");
+  });
+});
+
+describe("modes", () => {
+  it("never re-serializes untouched content across switches", () => {
+    const src = "# عنوان\n\n*  item with odd spacing\n\n<Note>hi</Note>\n";
+    const ed = create({ value: src }, (v) => v.replace(/\s+$/, "") + "\n\n<!-- reserialized -->");
+    ed.setMode("source");
+    expect(engines.last().kind).toBe("source");
+    expect(engines.last().initial).toBe(src);
+    ed.setMode("wysiwyg");
+    expect(engines.last().initial).toBe(src);
+    ed.setMode("split");
+    expect(engines.last().initial).toBe(src);
+    expect(ed.getValue()).toBe(src);
+    expect(ed.isDirty()).toBe(false);
+  });
+
+  it("source ⇄ split keeps the same engine instance", () => {
+    const ed = create({ mode: "source", value: "a" });
+    const first = ed.getEngine();
+    ed.setMode("split");
+    expect(ed.getEngine()).toBe(first);
+    expect($(".rst-split .rst-split-source .rst-source")).not.toBeNull();
+    expect($(".rst-split .rst-preview .rst-content")).not.toBeNull();
+    ed.setMode("source");
+    expect(ed.getEngine()).toBe(first);
+    expect($(".rst-split")).toBeNull();
+  });
+
+  it("blocks switching to WYSIWYG with broken MDX, offers force", () => {
+    const broken = "سلام\n\n<Callout title=\"x\">\n\nunclosed\n";
+    const ed = create({ mode: "source", value: broken });
+    const blocked = vi.fn();
+    const changed = vi.fn();
+    ed.on("modeBlocked", blocked);
+    ed.on("modeChange", changed);
+    const res = ed.setMode("wysiwyg");
+    expect(res.ok).toBe(false);
+    expect(res.diagnostics.length).toBeGreaterThan(0);
+    expect(ed.getMode()).toBe("source");
+    expect(blocked).toHaveBeenCalledWith(expect.objectContaining({ requested: "wysiwyg" }));
+    const notice = $(".rst-notice[data-kind='mode-blocked']")!;
+    expect(notice).not.toBeNull();
+    // Diagnostics jump to their line.
+    const engine = engines.last();
+    notice.querySelector<HTMLElement>(".rst-notice-diag")!.click();
+    expect(engine.calls.some((c) => c[0] === "setCursorLine")).toBe(true);
+    notice.querySelector<HTMLElement>("button[data-action='force']")!.click();
+    expect(ed.getMode()).toBe("wysiwyg");
+    expect(changed).toHaveBeenCalledWith({ mode: "wysiwyg", previous: "source" });
+    expect(engines.last().initial).toBe(broken);
+    expect($(".rst-notice[data-kind='mode-blocked']")).toBeNull();
+  });
+
+  it("opens broken documents in source instead of WYSIWYG", () => {
+    const ed = create({ value: "<Foo\n" });
+    expect(ed.getMode()).toBe("source");
+    expect($(".rst-notice[data-kind='mode-blocked']")).not.toBeNull();
+  });
+
+  it("preserves the top line and cursor line across switches", () => {
+    const ed = create({ value: "a\n\nb\n\nc" });
+    engines.last().topLine = 5;
+    ed.setMode("source");
+    const calls = engines.last().calls;
+    expect(calls).toContainEqual(["setCursorLine", 3]);
+    expect(calls).toContainEqual(["scrollToLine", 5]);
+  });
+
+  it("requestMode from the engine toggles and respects allowed modes", () => {
+    const ed = create({ preset: "obsidian" });
+    engines.last().ctx.requestMode("source");
+    expect(ed.getMode()).toBe("source");
+    engines.last().ctx.requestMode("split");
+    expect(ed.getMode()).toBe("source");
+    engines.last().ctx.requestMode("toggle-source" as never);
+    expect(ed.getMode()).toBe("wysiwyg");
+  });
+
+  it("mode switcher buttons switch modes", () => {
+    const ed = create();
+    $(".rst-mode-switch button[data-mode='split']")!.click();
+    expect(ed.getMode()).toBe("split");
+    expect($(".rst-mode-switch button[data-mode='split']")!.getAttribute("aria-pressed")).toBe("true");
+    expect(ed.root.dataset.mode).toBe("split");
+  });
+
+  it("split collapses into tabs in narrow containers", () => {
+    const ed = create({ mode: "split", value: "# یک\n\nمتن" });
+    const internals = getInternals(ed);
+    internals.setContainerWidth(400);
+    expect(ed.root.dataset.container).toBe("narrow");
+    const split = $(".rst-split")!;
+    expect(split.dataset.collapsed).toBe("true");
+    const engine = engines.last();
+    $("button[data-split-tab='preview']")!.click();
+    expect(split.dataset.tab).toBe("preview");
+    expect($("button[data-split-tab='preview']")!.getAttribute("aria-selected")).toBe("true");
+    $("button[data-split-tab='source']")!.click();
+    expect(split.dataset.tab).toBe("source");
+    expect(ed.getEngine()).toBe(engine);
+    internals.setContainerWidth(1000);
+    expect(split.dataset.collapsed).toBe("false");
+    expect(ed.root.dataset.container).toBe("wide");
+  });
+
+  it("split preview renders the canonical value and follows edits", async () => {
+    const ed = create({ mode: "split", value: "# سلام" });
+    expect($(".rst-preview h1")?.textContent).toBe("سلام");
+    engines.last().type("# خداحافظ");
+    getInternals(ed).flush();
+    getInternals(ed).split()!.preview.flush();
+    expect($(".rst-preview h1")?.textContent).toBe("خداحافظ");
+  });
+});
+
+describe("value, dirty state and events", () => {
+  it("debounces engine changes into one change event", async () => {
+    const onChange = vi.fn();
+    const ed = create({ value: "x", onChange });
+    const handler = vi.fn();
+    ed.on("change", handler);
+    const e = engines.last();
+    e.type("xy");
+    e.type("xyz");
+    e.type("xyzw");
+    expect(handler).not.toHaveBeenCalled();
+    await nextFrame();
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith({ value: "xyzw", dirty: true });
+    expect(onChange).toHaveBeenCalledWith("xyzw", ed);
+    expect(ed.isDirty()).toBe(true);
+    ed.markClean();
+    expect(ed.isDirty()).toBe(false);
+    e.type("x");
+    expect(ed.getValue()).toBe("x");
+  });
+
+  it("emits ready asynchronously and destroy on teardown", async () => {
+    const ed = create();
+    const ready = vi.fn();
+    const destroyed = vi.fn();
+    ed.on("ready", ready);
+    ed.on("destroy", destroyed);
+    await Promise.resolve();
+    expect(ready).toHaveBeenCalledOnce();
+    ed.destroy();
+    expect(destroyed).toHaveBeenCalledOnce();
+    expect(host.querySelector(".rst-editor")).toBeNull();
+  });
+
+  it("setValue uses the engine's minimal-diff path and keeps dirty semantics", async () => {
+    const ed = create({ value: "a" });
+    const handler = vi.fn();
+    ed.on("change", handler);
+    ed.setValue("b");
+    expect(engines.last().calls).toContainEqual(["setValue", "b", { addToHistory: true }]);
+    expect(ed.getValue()).toBe("b");
+    expect(ed.isDirty()).toBe(true);
+    await nextFrame();
+    expect(handler).not.toHaveBeenCalled();
+    ed.setValue("c", { markClean: true });
+    expect(ed.isDirty()).toBe(false);
+    ed.setValue("d", { emit: true });
+    expect(handler).toHaveBeenCalledWith({ value: "d", dirty: true });
+  });
+
+  it("forwards selection, focus and blur", () => {
+    const ed = create();
+    const sel = vi.fn();
+    const focus = vi.fn();
+    ed.on("selectionChange", sel);
+    ed.on("focus", focus);
+    const e = engines.last();
+    e.ctx.onFocus();
+    e.type("t");
+    expect(focus).toHaveBeenCalled();
+    expect(sel).toHaveBeenCalledWith(expect.objectContaining({ line: 3, nearZwnj: true }));
+    getInternals(ed).idle();
+    expect($("button[data-command='bold']")!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-status='zwnj']")!.dataset.active).toBe("true");
+    expect($("button[data-command='redo']")!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("ignores callbacks from destroyed engines", async () => {
+    const ed = create({ value: "a" });
+    const old = engines.last();
+    ed.setMode("source");
+    old.type("zzz");
+    await nextFrame();
+    expect(ed.getValue()).toBe("a");
+  });
+
+  it("formats status counts with Persian digits", () => {
+    const ed = create({ value: "سلام دنیا و همه" });
+    getInternals(ed).idle();
+    expect($("[data-status='words']")!.textContent).toContain("۴");
+    expect($("[data-status='mode']")!.textContent).toBeTruthy();
+  });
+
+  it("diagnostics item jumps to the first error in source", () => {
+    const ed = create({ mode: "source", value: "ok\n\n<Foo\n" });
+    getInternals(ed).idle();
+    const item = $("[data-status='diagnostics']")!;
+    expect(item.dataset.severity).toBe("error");
+    item.click();
+    expect(engines.last().calls.some((c) => c[0] === "setCursorLine")).toBe(true);
+    void ed;
+  });
+});
+
+describe("commands, dialogs and assets", () => {
+  it("runs engine commands from toolbar buttons", () => {
+    create();
+    $("button[data-command='bold']")!.click();
+    expect(engines.last().calls).toContainEqual(["exec", "bold", undefined]);
+  });
+
+  it("heading dropdown offers paragraph + H1–H6", () => {
+    create();
+    $("button[data-command='heading']")!.click();
+    const menu = $(".rst-menu[data-menu='heading']")!;
+    expect(menu.querySelectorAll("[role=menuitem]")).toHaveLength(7);
+    menu.querySelector<HTMLElement>("[data-level='3']")!.click();
+    expect(engines.last().calls).toContainEqual(["exec", "heading", { level: 3 }]);
+    expect($(".rst-menu")).toBeNull();
+  });
+
+  it("image without args opens a dialog with upload / library when available", async () => {
+    const upload = vi.fn(async (f: File, ctx: { onProgress(n: number): void }) => {
+      ctx.onProgress(0.5);
+      return { url: `https://cdn.test/${f.name}`, alt: "" };
+    });
+    const openPicker = vi.fn(async () => [{ url: "https://lib.test/a.png", alt: "از کتابخانه" }]);
+    const ed = create({ assets: { upload, openPicker } });
+    ed.exec("image");
+    const dlg = $(".rst-dialog[data-dialog='image']")!;
+    expect(dlg.querySelector("[data-action='upload']")).not.toBeNull();
+    dlg.querySelector<HTMLElement>("[data-action='library']")!.click();
+    await nextFrame();
+    expect(engines.last().calls).toContainEqual(["exec", "image", { src: "https://lib.test/a.png", alt: "از کتابخانه", title: undefined }]);
+    expect($(".rst-dialog")).toBeNull();
+
+    ed.exec("image");
+    const form = $(".rst-dialog[data-dialog='image'] form") as HTMLFormElement;
+    (form.querySelector("input[name='src']") as HTMLInputElement).value = "https://x.test/p.png";
+    (form.querySelector("input[name='alt']") as HTMLInputElement).value = "عکس";
+    form.requestSubmit();
+    expect(engines.last().calls).toContainEqual(["exec", "image", { src: "https://x.test/p.png", alt: "عکس" }]);
+  });
+
+  it("uploadFiles validates, reports progress and returns refs", async () => {
+    const upload = vi.fn(async (f: File, ctx: { onProgress(n: number): void }) => {
+      ctx.onProgress(1);
+      return { url: `u/${f.name}` };
+    });
+    const ed = create({ assets: { upload, maxSize: 10, accept: "image/*" } });
+    const events: string[] = [];
+    ed.on("uploadStart", () => events.push("start"));
+    ed.on("uploadProgress", () => events.push("progress"));
+    ed.on("uploadEnd", (e) => events.push(e.ref ? "end" : "error"));
+    const small = new File(["abc"], "a.png", { type: "image/png" });
+    const big = new File(["x".repeat(50)], "b.png", { type: "image/png" });
+    const pdf = new File(["x"], "c.pdf", { type: "application/pdf" });
+    const refs = await engines.last().ctx.uploadFiles([small, big, pdf]);
+    expect(refs).toEqual([{ url: "u/a.png" }]);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(events).toEqual(["start", "progress", "end"]);
+    expect($(".rst-notice[data-kind='upload-error']")).not.toBeNull();
+  });
+
+  it("component without args opens a picker from the registry", () => {
+    const ed = create({
+      components: [{ name: "Note", kind: "flow", hasChildren: true, label: { fa: "یادداشت" }, props: { tone: { type: "enum", options: ["a", "b"], default: "a" } } }],
+    });
+    ed.exec("component");
+    const opt = $(".rst-dialog[data-dialog='component'] [data-component='Note']")!;
+    expect(opt.textContent).toContain("یادداشت");
+    opt.click();
+    expect(engines.last().calls).toContainEqual(["exec", "component", { name: "Note", props: { tone: "a" } }]);
+  });
+
+  it("help dialog and fullscreen toggle", () => {
+    const ed = create();
+    $("button[data-command='fullscreen']")!.click();
+    expect(ed.root.dataset.fullscreen).toBe("true");
+    expect($("button[data-command='fullscreen']")!.getAttribute("aria-pressed")).toBe("true");
+    ed.root.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(ed.root.dataset.fullscreen).toBeUndefined();
+    ed.root.dispatchEvent(new KeyboardEvent("keydown", { key: "/", code: "Slash", ctrlKey: true, shiftKey: true, bubbles: true }));
+    expect($(".rst-dialog[data-dialog='help'] kbd")).not.toBeNull();
+  });
+
+  it("preview link clicks go through onOpenLink", () => {
+    const onOpenLink = vi.fn();
+    create({ mode: "split", value: "[پیوند](https://example.com)", onOpenLink });
+    $(".rst-preview a")!.click();
+    expect(onOpenLink).toHaveBeenCalledWith("https://example.com");
+  });
+
+  it("read-only disables editing commands", () => {
+    const ed = create({ readOnly: true });
+    expect(ed.exec("bold")).toBe(false);
+    getInternals(ed).idle();
+    expect($("button[data-command='bold']")!.hasAttribute("disabled")).toBe(true);
+    expect($("button[data-command='fullscreen']")!.hasAttribute("disabled")).toBe(false);
+  });
+});
+
+describe("toolbar overflow", () => {
+  it("computeOverflow fits leading items and reserves the More button only when needed", () => {
+    expect(computeOverflow([30, 30, 30], 100, 30)).toBe(3);
+    expect(computeOverflow([30, 30, 30, 30], 100, 30)).toBe(2);
+    expect(computeOverflow([30, 30, 30, 30], 20, 30)).toBe(0);
+  });
+
+  it("folds trailing items into an accessible overflow menu", () => {
+    const ed = create();
+    const tb = getInternals(ed).toolbar()!;
+    const count = $$(".rst-toolbar-items > *").length;
+    tb.measure = () => ({ widths: Array(count).fill(34), available: 34 * 6, more: 34 });
+    tb.layout();
+    const more = $("button.rst-toolbar-more")!;
+    expect(more.hidden).toBe(false);
+    expect(tb.hiddenCount()).toBeGreaterThan(0);
+    more.click();
+    const menu = $(".rst-menu[data-menu='overflow']")!;
+    expect(menu).not.toBeNull();
+    expect(menu.getAttribute("role")).toBe("menu");
+    const items = [...menu.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    expect(items.length).toBe(tb.hiddenCount());
+    expect(document.activeElement).toBe(items[0]);
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(document.activeElement).toBe(items[1]);
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect($(".rst-menu")).toBeNull();
+    expect(document.activeElement).toBe(more);
+    tb.measure = () => ({ widths: Array(count).fill(34), available: 10_000, more: 34 });
+    tb.layout();
+    expect(more.hidden).toBe(true);
+  });
+
+  it("roving tabindex follows arrow keys in RTL", () => {
+    create();
+    const buttons = $$(".rst-toolbar button").filter((b) => !b.hidden && !(b as HTMLButtonElement).disabled);
+    buttons[0]!.focus();
+    buttons[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons[1]!.tabIndex).toBe(0);
+    expect(buttons[0]!.tabIndex).toBe(-1);
+  });
+});
+
+describe("styles", () => {
+  it("editorCss is layered, container-responsive and has no viewport size queries", () => {
+    expect(editorCss).toContain("@layer raasta");
+    expect(editorCss).toContain("container: rst-editor / inline-size");
+    expect(editorCss).toContain("@container rst-editor");
+    expect(editorCss).not.toMatch(/@media[^{]*(width|height)/);
+    expect(editorCss).toContain(".katex");
+  });
+
+  it("injectStyles is idempotent and honours the nonce", () => {
+    const shadowHost = document.createElement("div");
+    document.body.append(shadowHost);
+    const shadow = shadowHost.attachShadow({ mode: "open" });
+    injectStyles(shadow, { nonce: "abc" });
+    injectStyles(shadow, { nonce: "abc" });
+    const adopted = (shadow as unknown as { adoptedStyleSheets?: CSSStyleSheet[] }).adoptedStyleSheets;
+    const styles = shadow.querySelectorAll("style[data-raasta]");
+    if (styles.length) {
+      expect(styles).toHaveLength(1);
+      expect((styles[0] as HTMLStyleElement).nonce).toBe("abc");
+    } else expect(adopted?.length).toBe(1);
+    shadowHost.remove();
+  });
+
+  it("KaTeX fonts are configurable or omittable", () => {
+    expect(buildEditorCss({ katexFontsUrl: "vscode-resource://fonts/" })).toContain("url(vscode-resource://fonts/KaTeX_Main-Regular.woff2)");
+    expect(buildEditorCss({ katexFontsUrl: false })).not.toContain("KaTeX_Main-Regular.woff2");
+  });
+
+  it("themeFromCssVariables maps host variables", () => {
+    expect(themeFromCssVariables({ bg: "--vscode-editor-background", "--rst-fg": "#fff" })).toEqual({
+      "--rst-bg": "var(--vscode-editor-background)",
+      "--rst-fg": "#fff",
+    });
+  });
+});
+
+describe("outline extraction", () => {
+  it("skips fences and front matter, supports setext", () => {
+    const src = "---\ntitle: x\n# no\n---\n# یک\n\n```\n# no\n```\nدو\n---\n";
+    expect(extractHeadings(src)).toEqual([
+      { level: 1, text: "یک", line: 5 },
+      { level: 2, text: "دو", line: 10 },
+    ]);
+  });
+});

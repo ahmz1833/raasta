@@ -1,0 +1,61 @@
+{
+  "name": "@raasta/react",
+  "version": "0.1.0",
+  "description": "React wrapper for the Raasta editor",
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/raasta.git",
+    "directory": "packages/react"
+  },
+  "keywords": [
+    "persian",
+    "rtl",
+    "bidi",
+    "markdown",
+    "mdx",
+    "editor",
+    "wysiwyg",
+    "react"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run --project react"
+  },
+  "dependencies": {
+    "@raasta/core": "workspace:*",
+    "@raasta/editor": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  }
+}
