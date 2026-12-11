@@ -1,0 +1,151 @@
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import type { Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
+
+const sans = "var(--rst-font-sans, system-ui, -apple-system, 'Segoe UI', Vazirmatn, Tahoma, sans-serif)";
+const mono = "var(--rst-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)";
+const muted = "var(--rst-fg-muted, #6b7280)";
+const accent = "var(--rst-accent, #2563eb)";
+
+export const sourceTheme = EditorView.theme({
+  "&": {
+    color: "var(--rst-fg, #111827)",
+    backgroundColor: "var(--rst-bg, #fff)",
+    fontSize: "var(--rst-font-size, 1rem)",
+    height: "100%",
+  },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": {
+    fontFamily: sans,
+    lineHeight: "var(--rst-line-height, 1.75)",
+  },
+  ".cm-content": {
+    padding: "1rem 0",
+    caretColor: "var(--rst-fg, #111827)",
+  },
+  ".cm-line": { padding: "0 1rem" },
+  // Prose in a monospace font reads badly in Persian; only verbatim lines use mono.
+  ".cm-line.rst-line-code": { fontFamily: mono, fontSize: "0.9em" },
+  ".cm-line.rst-line-h1": { fontSize: "1.6em", fontWeight: "700" },
+  ".cm-line.rst-line-h2": { fontSize: "1.4em", fontWeight: "700" },
+  ".cm-line.rst-line-h3": { fontSize: "1.2em", fontWeight: "650" },
+  ".cm-line.rst-line-h4": { fontSize: "1.1em", fontWeight: "650" },
+  ".cm-line.rst-line-h5, .cm-line.rst-line-h6": { fontWeight: "650" },
+  ".rst-isolate": { unicodeBidi: "isolate", direction: "ltr" },
+  ".cm-cursor, .cm-dropCursor": { borderInlineStartColor: "var(--rst-fg, #111827)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
+    backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
+  },
+  ".cm-gutters": {
+    backgroundColor: "var(--rst-surface, #f9fafb)",
+    color: muted,
+    border: "none",
+  },
+  ".cm-activeLine": { backgroundColor: "transparent" },
+  ".cm-placeholder": { color: muted },
+  ".rst-invisible": { position: "relative" },
+  ".rst-invisible::after": {
+    position: "absolute",
+    insetInlineStart: "0",
+    top: "0.1em",
+    fontSize: "0.6em",
+    lineHeight: "1",
+    color: "var(--rst-invisible, #e11d48)",
+    pointerEvents: "none",
+    fontFamily: mono,
+    transform: "translateX(-50%)",
+  },
+  '.rst-invisible[data-char="zwnj"]::after': { content: '"|"', fontWeight: "700" },
+  '.rst-invisible[data-char="zwj"]::after': { content: '"+"' },
+  '.rst-invisible[data-char="lrm"]::after': { content: '"›"' },
+  '.rst-invisible[data-char="rlm"]::after': { content: '"‹"' },
+  '.rst-invisible[data-char="alm"]::after': { content: '"‹"' },
+  '.rst-invisible[data-char="nbsp"]': {
+    backgroundColor: "color-mix(in srgb, var(--rst-invisible, #e11d48) 18%, transparent)",
+  },
+  '.rst-invisible[data-char="lre"]::after, .rst-invisible[data-char="rle"]::after, .rst-invisible[data-char="pdf"]::after, .rst-invisible[data-char="lro"]::after, .rst-invisible[data-char="rlo"]::after, .rst-invisible[data-char="lri"]::after, .rst-invisible[data-char="rli"]::after, .rst-invisible[data-char="fsi"]::after, .rst-invisible[data-char="pdi"]::after':
+    { content: '"¶"' },
+  ".cm-tooltip": {
+    backgroundColor: "var(--rst-surface, #fff)",
+    color: "var(--rst-fg, #111827)",
+    border: "1px solid var(--rst-border, #e5e7eb)",
+    borderRadius: "var(--rst-radius, 6px)",
+    boxShadow: "var(--rst-shadow, 0 4px 16px rgba(0,0,0,.12))",
+  },
+  ".cm-tooltip-autocomplete > ul > li[aria-selected]": {
+    backgroundColor: accent,
+    color: "var(--rst-accent-fg, #fff)",
+  },
+  ".cm-diagnostic-error": { borderInlineStartColor: "var(--rst-danger, #dc2626)" },
+  ".cm-diagnostic-warning": { borderInlineStartColor: "var(--rst-warning, #d97706)" },
+  ".cm-lintRange-error": {
+    backgroundImage: "none",
+    textDecoration: "underline wavy var(--rst-danger, #dc2626)",
+    textUnderlineOffset: "3px",
+  },
+  ".cm-lintRange-warning": {
+    backgroundImage: "none",
+    textDecoration: "underline wavy var(--rst-warning, #d97706)",
+    textUnderlineOffset: "3px",
+  },
+  ".cm-panels": {
+    backgroundColor: "var(--rst-surface, #f9fafb)",
+    color: "var(--rst-fg, #111827)",
+  },
+  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--rst-warning, #d97706) 30%, transparent)" },
+});
+
+export const sourceHighlight = HighlightStyle.define([
+  { tag: t.heading, fontWeight: "700" },
+  { tag: t.strong, fontWeight: "700" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: [t.processingInstruction, t.contentSeparator, t.quote], color: muted },
+  { tag: t.monospace, fontFamily: mono, fontSize: "0.9em", color: "var(--rst-code-fg, inherit)" },
+  { tag: [t.link, t.url], color: accent },
+  { tag: t.labelName, color: muted },
+  { tag: t.meta, color: muted, fontFamily: mono },
+  { tag: t.special(t.string), fontFamily: mono, color: "var(--rst-math-fg, #7c3aed)" },
+  { tag: [t.tagName, t.angleBracket], color: "var(--rst-tag-fg, #0e7490)" },
+  { tag: t.attributeName, color: "var(--rst-attr-fg, #b45309)" },
+  { tag: [t.attributeValue, t.string], color: "var(--rst-string-fg, #15803d)" },
+  { tag: t.special(t.brace), color: "var(--rst-expr-fg, #a21caf)", fontFamily: mono },
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--rst-keyword-fg, #7c3aed)" },
+  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--rst-number-fg, #c2410c)" },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: muted, fontStyle: "italic" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--rst-fn-fg, #1d4ed8)" },
+  { tag: t.typeName, color: "var(--rst-tag-fg, #0e7490)" },
+  { tag: t.invalid, color: "var(--rst-danger, #dc2626)" },
+]);
+
+export function themeExtension(): Extension {
+  return [sourceTheme, syntaxHighlighting(sourceHighlight)];
+}
+
+/** Wrapper chrome; CodeMirror's own theme is injected by the view at runtime. */
+export const sourceCss = `@layer raasta {
+  .rst-source {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    background: var(--rst-bg, #fff);
+    color: var(--rst-fg, #111827);
+  }
+  .rst-source > .cm-editor {
+    flex: 1 1 auto;
+    min-height: inherit;
+  }
+  .rst-source .cm-editor.cm-focused {
+    outline: none;
+  }
+  .rst-source:focus-within {
+    box-shadow: var(--rst-focus-ring, none);
+  }
+  .rst-source[data-readonly="true"] .cm-cursor {
+    display: none;
+  }
+}
+`;

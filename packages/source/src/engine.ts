@@ -1,0 +1,614 @@
+import { closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentMore,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from "@codemirror/commands";
+import { deleteMarkupBackward, insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
+import { indentUnit } from "@codemirror/language";
+import { lintKeymap } from "@codemirror/lint";
+import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { Compartment, EditorSelection, EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
+import {
+  EditorView,
+  drawSelection,
+  dropCursor,
+  keymap,
+  placeholder as placeholderExt,
+  type Command,
+  type KeyBinding,
+} from "@codemirror/view";
+import {
+  COMMAND_KEYS,
+  HEADING_KEY_PREFIX,
+  MODE_KEYS,
+  type CommandArg,
+  type CommandId,
+  type Diagnostic,
+  type EditorEngine,
+  type EngineContext,
+  type EngineFactory,
+  type FeatureFlags,
+  type ResolvedEditorOptions,
+  type SelectionInfo,
+} from "@raasta/core";
+import { autocompleteExtension } from "./autocomplete.js";
+import { baseDirection, bidiExtension } from "./bidi.js";
+import { buildCommand, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, type CommandEnv } from "./commands.js";
+import { invisiblesExtension } from "./invisibles.js";
+import { markdownSupport, type LanguageFeatures } from "./language.js";
+import { DiagnosticsCache, lintExtension } from "./lint.js";
+import { isBlank, parsePrefix, selectedLines } from "./markup.js";
+import { pasteExtension } from "./paste.js";
+import { selectionInfo } from "./selection.js";
+import { enclosing, inVerbatimContext, treeUpTo } from "./syntax.js";
+import { themeExtension } from "./theme.js";
+
+const PAIR_CHARS = new Set(["(", "[", "{", '"', "«", "`", "$"]);
+
+const CM_PHRASES: Record<string, string> = {
+  Find: "cm.find",
+  Replace: "cm.replace",
+  next: "cm.next",
+  previous: "cm.previous",
+  all: "cm.all",
+  "match case": "cm.matchCase",
+  regexp: "cm.regexp",
+  "by word": "cm.byWord",
+  replace: "cm.replaceOne",
+  "replace all": "cm.replaceAll",
+  close: "cm.close",
+  "Go to line": "cm.goToLine",
+  go: "cm.go",
+  Diagnostics: "cm.diagnostics",
+  "No diagnostics": "cm.noDiagnostics",
+};
+
+/** `format` is read structurally so this works before and after core adds the option. */
+export function documentFormat(options: ResolvedEditorOptions): "md" | "mdx" {
+  return (options as { format?: string }).format === "md" ? "md" : "mdx";
+}
+
+export function effectiveFeatures(options: ResolvedEditorOptions): FeatureFlags {
+  const f = options.features;
+  return documentFormat(options) === "md" ? { ...f, customJsx: false } : f;
+}
+
+/** Smallest single replacement turning `a` into `b`; never splits a surrogate pair. */
+export function minimalChange(a: string, b: string): { from: number; to: number; insert: string } | null {
+  if (a === b) return null;
+  const max = Math.min(a.length, b.length);
+  let start = 0;
+  while (start < max && a.charCodeAt(start) === b.charCodeAt(start)) start++;
+  if (start > 0 && isHighSurrogate(a.charCodeAt(start - 1))) start--;
+  let endA = a.length;
+  let endB = b.length;
+  while (endA > start && endB > start && a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)) {
+    endA--;
+    endB--;
+  }
+  if (endA < a.length && isLowSurrogate(a.charCodeAt(endA))) {
+    endA++;
+    endB++;
+  }
+  return { from: start, to: endA, insert: b.slice(start, endB) };
+}
+
+function isHighSurrogate(c: number): boolean {
+  return c >= 0xd800 && c <= 0xdbff;
+}
+
+function isLowSurrogate(c: number): boolean {
+  return c >= 0xdc00 && c <= 0xdfff;
+}
+
+function languageKey(f: LanguageFeatures): string {
+  return [f.gfmTables, f.taskLists, f.strikethrough, f.autolinks, f.math, f.frontmatter, f.customJsx, f.rawHtml].join();
+}
+
+/** CRLF documents keep CRLF on edit; mixed endings are preserved only while unedited. */
+function lineSeparatorFor(value: string): string | undefined {
+  if (!value.includes("\r\n")) return undefined;
+  return /\r(?!\n)|(?<!\r)\n/.test(value) ? undefined : "\r\n";
+}
+
+/** Tab/Shift-Tab on list items nest/unnest them by the parent marker width. */
+function indentList(dir: 1 | -1): Command {
+  return (view) => {
+    const { state } = view;
+    const lines = selectedLines(state).filter((l) => !isBlank(l.text));
+    if (!lines.length || !lines.every((l) => parsePrefix(l.text).list)) return false;
+    if (state.readOnly) return true;
+    const changes: ChangeSpec[] = [];
+    for (const line of lines) {
+      const p = parsePrefix(line.text);
+      const indent = p.indent.length;
+      let width = p.list.length;
+      if (dir > 0) {
+        for (let n = line.number - 1; n >= 1; n--) {
+          const q = parsePrefix(state.doc.line(n).text);
+          if (!q.list) {
+            if (isBlank(state.doc.line(n).text)) continue;
+            break;
+          }
+          if (q.indent.length === indent) {
+            width = q.list.length;
+            break;
+          }
+          if (q.indent.length < indent) break;
+        }
+        changes.push({ from: line.from, insert: " ".repeat(width) });
+      } else {
+        if (!indent) continue;
+        let remove = Math.min(indent, 2);
+        for (let n = line.number - 1; n >= 1; n--) {
+          const q = parsePrefix(state.doc.line(n).text);
+          if (q.list && q.indent.length < indent) {
+            remove = indent - q.indent.length;
+            break;
+          }
+        }
+        changes.push({ from: line.from, to: line.from + Math.min(remove, indent) });
+      }
+    }
+    if (changes.length) view.dispatch({ changes, userEvent: dir > 0 ? "indent" : "delete.dedent" });
+    return true;
+  };
+}
+
+const codeIndent: Command = (view) => {
+  const { state } = view;
+  const head = state.selection.main.head;
+  if (!enclosing(treeUpTo(state, head), head, head, "FencedCode")) return false;
+  return indentMore(view);
+};
+
+class SourceEngine implements EditorEngine {
+  readonly kind = "source" as const;
+  readonly dom: HTMLElement;
+  private view: EditorView;
+  private options: ResolvedEditorOptions;
+  /** Features adjusted for the document format (plain `.md` has no JSX). */
+  private features: FeatureFlags;
+  private showInvisibles: boolean;
+  /** The exact input while unedited, so `getValue()` is byte-identical even for mixed line endings. */
+  private pristine: string | null;
+  private silent = false;
+  private destroyed = false;
+  private diagnostics: DiagnosticsCache;
+  private scrollCleanup = new Set<() => void>();
+  private langKey: string;
+
+  private readonly compartments = {
+    language: new Compartment(),
+    readOnly: new Compartment(),
+    invisibles: new Compartment(),
+    smartPairs: new Compartment(),
+    zwnj: new Compartment(),
+    placeholder: new Compartment(),
+    attributes: new Compartment(),
+    phrases: new Compartment(),
+    direction: new Compartment(),
+    lineSeparator: new Compartment(),
+    extra: new Compartment(),
+  };
+
+  constructor(
+    parent: HTMLElement,
+    value: string,
+    private ctx: EngineContext,
+  ) {
+    this.options = ctx.options;
+    this.features = effectiveFeatures(ctx.options);
+    this.showInvisibles = ctx.options.features.showInvisibles;
+    this.pristine = value;
+    this.langKey = languageKey(this.features);
+    this.diagnostics = new DiagnosticsCache(() => this.ctx.pipeline);
+    this.dom = parent.ownerDocument.createElement("div");
+    this.dom.className = "rst-source";
+    this.syncWrapper();
+    parent.appendChild(this.dom);
+    this.view = new EditorView({ state: this.createState(value), parent: this.dom });
+  }
+
+  /* ---------------------------- setup ---------------------------- */
+
+  private commandEnv(): CommandEnv {
+    return { t: (k, p) => this.ctx.t(k, p), features: this.features, registry: this.ctx.registry };
+  }
+
+  private syncWrapper(): void {
+    this.dom.dataset.readonly = String(this.options.readOnly);
+    this.dom.dataset.invisibles = String(this.showInvisibles);
+  }
+
+  private readOnlyExt(): Extension {
+    const ro = this.options.readOnly;
+    return [EditorState.readOnly.of(ro), EditorView.editable.of(!ro)];
+  }
+
+  private smartPairsExt(): Extension {
+    if (!this.features.smartPairs) return [];
+    const brackets = ["(", "[", "{", '"', "«", "`"];
+    if (this.features.math) brackets.push("$");
+    return [
+      Prec.highest(EditorState.languageData.of(() => [{ closeBrackets: { brackets } }])),
+      // Runs before closeBrackets' handler: inside code/math every character is literal.
+      Prec.highest(
+        EditorView.inputHandler.of((view, from, to, text) => {
+          if (text.length !== 1 || !PAIR_CHARS.has(text) || !inVerbatimContext(view.state, from)) return false;
+          view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + 1 }, userEvent: "input.type" });
+          return true;
+        }),
+      ),
+      closeBrackets(),
+      keymap.of(closeBracketsKeymap),
+    ];
+  }
+
+  private zwnjExt(): Extension {
+    if (!this.features.zwnjShortcuts) return [];
+    const run: Command = (view) => {
+      if (view.state.readOnly) return true;
+      view.dispatch(insertZwnj(view.state));
+      return true;
+    };
+    return Prec.highest(keymap.of((COMMAND_KEYS.insertZwnj ?? []).map((key) => ({ key, run, preventDefault: true }))));
+  }
+
+  private placeholderExt(): Extension {
+    const text = this.options.placeholder || this.ctx.t("placeholder");
+    return text ? placeholderExt(text) : [];
+  }
+
+  private attributesExt(): Extension {
+    return [
+      EditorView.contentAttributes.of({
+        spellcheck: String(this.features.spellcheck),
+        autocorrect: "off",
+        autocapitalize: "off",
+        lang: this.options.locale,
+        "aria-label": this.ctx.t("editor.label"),
+      }),
+      EditorView.editorAttributes.of({ dir: this.options.dir }),
+    ];
+  }
+
+  private phrasesExt(): Extension {
+    const phrases: Record<string, string> = {};
+    for (const [phrase, key] of Object.entries(CM_PHRASES)) {
+      const v = this.ctx.t(key);
+      if (v !== key) phrases[phrase] = v;
+    }
+    return EditorState.phrases.of(phrases);
+  }
+
+  private lineSeparatorExt(value: string): Extension {
+    const sep = lineSeparatorFor(value);
+    return sep ? EditorState.lineSeparator.of(sep) : [];
+  }
+
+  private keymapExt(): Extension {
+    const bindings: KeyBinding[] = [];
+    const bind = (key: string, run: Command) => bindings.push({ key, run, preventDefault: true });
+    for (const [command, keys] of Object.entries(COMMAND_KEYS) as Array<[CommandId, string[]]>) {
+      if (command === "insertZwnj") continue;
+      for (const key of keys) bind(key, () => this.exec(command));
+    }
+    for (let level = 1; level <= 6; level++) {
+      bind(HEADING_KEY_PREFIX + level, () => this.exec("heading", { level: level as 1 }));
+    }
+    for (const [key, mode] of Object.entries(MODE_KEYS)) {
+      bind(key, () => {
+        this.ctx.requestMode(mode === "toggle-source" ? "wysiwyg" : mode);
+        return true;
+      });
+    }
+    return [
+      Prec.high(keymap.of(bindings)),
+      Prec.high(
+        keymap.of([
+          { key: "Enter", run: insertNewlineContinueMarkup },
+          { key: "Backspace", run: deleteMarkupBackward },
+          { key: "Tab", run: (v) => indentList(1)(v) || codeIndent(v) },
+          { key: "Shift-Tab", run: indentList(-1) },
+        ]),
+      ),
+      keymap.of([...completionKeymap, ...searchKeymap, ...historyKeymap, ...lintKeymap, ...defaultKeymap]),
+    ];
+  }
+
+  private createState(value: string): EditorState {
+    const o = this.options;
+    const c = this.compartments;
+    const extensions: Extension[] = [
+      c.lineSeparator.of(this.lineSeparatorExt(value)),
+      c.language.of(markdownSupport(this.features)),
+      history(),
+      drawSelection(),
+      dropCursor(),
+      EditorView.lineWrapping,
+      indentUnit.of("  "),
+      search({ top: true }),
+      highlightSelectionMatches(),
+      c.zwnj.of(this.zwnjExt()),
+      this.keymapExt(),
+      c.smartPairs.of(this.smartPairsExt()),
+      c.readOnly.of(this.readOnlyExt()),
+      c.placeholder.of(this.placeholderExt()),
+      c.attributes.of(this.attributesExt()),
+      c.phrases.of(this.phrasesExt()),
+      c.direction.of(baseDirection.of(o.dir)),
+      bidiExtension(),
+      c.invisibles.of(this.showInvisibles ? invisiblesExtension() : []),
+      themeExtension(),
+      lintExtension(this.diagnostics, () => (k, p) => this.ctx.t(k, p)),
+      autocompleteExtension(() => ({
+        registry: this.ctx.registry,
+        locale: this.options.locale,
+        jsx: this.features.customJsx,
+        callouts: this.features.callouts,
+        t: (k) => this.ctx.t(k),
+      })),
+      pasteExtension(() => ({
+        features: this.features,
+        pipeline: this.ctx.pipeline,
+        canUpload: !!this.options.assets?.upload,
+        uploadFiles: (files) => this.ctx.uploadFiles(files),
+        t: (k, p) => this.ctx.t(k, p),
+        alive: () => !this.destroyed,
+      })),
+      EditorView.updateListener.of((u) => {
+        if (u.docChanged && !this.silent) {
+          this.pristine = null;
+          this.ctx.onChange();
+        }
+        if (u.docChanged || u.selectionSet) this.ctx.onSelectionChange(this.getSelectionInfo(u.state));
+        if (u.focusChanged) {
+          if (u.view.hasFocus) this.ctx.onFocus();
+          else this.ctx.onBlur();
+        }
+      }),
+      c.extra.of((o.extensions.source ?? []) as Extension[]),
+    ];
+    return EditorState.create({ doc: value, extensions });
+  }
+
+  /* ---------------------------- engine API ---------------------------- */
+
+  getValue(): string {
+    // `sliceDoc` honours the configured line separator (CRLF documents stay CRLF).
+    return this.pristine ?? this.view.state.sliceDoc();
+  }
+
+  setValue(value: string, opts?: { addToHistory?: boolean }): void {
+    this.silent = true;
+    try {
+      if (opts?.addToHistory === false) {
+        this.view.setState(this.createState(value));
+      } else {
+        // External edits (e.g. a VS Code document sync) arrive here: apply only the differing
+        // span so selection, scroll anchor and undo history stay meaningful.
+        const state = this.view.state;
+        const sepEffects =
+          (lineSeparatorFor(value) ?? null) !== (state.facet(EditorState.lineSeparator) ?? null)
+            ? [this.compartments.lineSeparator.reconfigure(this.lineSeparatorExt(value))]
+            : [];
+        // Positions count every line break as one character, so diff on `\n`-joined text.
+        const current = state.doc.sliceString(0, state.doc.length, "\n");
+        const change = minimalChange(current, value.replace(/\r\n?/g, "\n"));
+        if (change || sepEffects.length) {
+          this.view.dispatch({
+            changes: change ? { from: change.from, to: change.to, insert: Text.of(change.insert.split("\n")) } : undefined,
+            effects: sepEffects,
+            userEvent: "input.external",
+          });
+        }
+      }
+    } finally {
+      this.silent = false;
+    }
+    this.pristine = value;
+    this.diagnostics.reset();
+    this.ctx.onSelectionChange(this.getSelectionInfo());
+  }
+
+  focus(): void {
+    this.view.focus();
+  }
+
+  hasFocus(): boolean {
+    return this.view.hasFocus;
+  }
+
+  can(command: CommandId): boolean {
+    const state = this.view.state;
+    if (command === "toggleInvisibles") return true;
+    if (command === "toggleDir") return false;
+    if (state.readOnly) return false;
+    if (!featureAllows(command, this.features)) return false;
+    switch (command) {
+      case "undo":
+        return undoDepth(state) > 0;
+      case "redo":
+        return redoDepth(state) > 0;
+      case "bold":
+      case "italic":
+      case "strike":
+      case "link":
+      case "inlineMath": {
+        const head = state.selection.main.head;
+        const block = enclosing(treeUpTo(state, head), head, head, new Set(["FencedCode", "MathBlock", "FrontMatter", "Esm"]));
+        return !block;
+      }
+      default:
+        if (isTableOp(command)) return inTable(state);
+        return true;
+    }
+  }
+
+  exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean {
+    const view = this.view;
+    if (command === "toggleInvisibles") {
+      this.showInvisibles = !this.showInvisibles;
+      this.syncWrapper();
+      view.dispatch({ effects: this.compartments.invisibles.reconfigure(this.showInvisibles ? invisiblesExtension() : []) });
+      this.ctx.onSelectionChange(this.getSelectionInfo());
+      return true;
+    }
+    if (command === "toggleDir") return false;
+    if (view.state.readOnly) return false;
+    if (!featureAllows(command, this.features)) return false;
+    switch (command) {
+      case "undo":
+        return undo(view);
+      case "redo":
+        return redo(view);
+      case "image": {
+        const a = args as CommandArg<"image">;
+        if (!a?.src && this.options.assets?.openPicker) {
+          void this.ctx.pickAssets("image").then((refs) => {
+            if (!refs?.length || this.destroyed) return;
+            const insert = refs.map((r) => imageMarkdown({ src: r.url, alt: r.alt ?? r.name ?? "", title: r.title })).join("\n");
+            this.view.dispatch(this.view.state.update(this.view.state.replaceSelection(insert), { userEvent: "input", scrollIntoView: true }));
+          });
+          return true;
+        }
+        break;
+      }
+    }
+    const spec = buildCommand(view.state, command, args, this.commandEnv());
+    if (!spec) return false;
+    view.dispatch(spec);
+    return true;
+  }
+
+  getSelectionInfo(state: EditorState = this.view.state): SelectionInfo {
+    return selectionInfo(state, this.showInvisibles);
+  }
+
+  getTopLine(): number {
+    const view = this.view;
+    const rect = view.scrollDOM.getBoundingClientRect();
+    const visibleTop = Math.max(rect.top, 0);
+    const height = Math.max(0, visibleTop - view.documentTop);
+    const block = view.lineBlockAtHeight(height);
+    return view.state.doc.lineAt(block.from).number;
+  }
+
+  scrollToLine(line: number): void {
+    const doc = this.view.state.doc;
+    const pos = doc.line(Math.max(1, Math.min(line, doc.lines))).from;
+    this.view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "start" }) });
+  }
+
+  setCursorLine(line: number): void {
+    const doc = this.view.state.doc;
+    const pos = doc.line(Math.max(1, Math.min(line, doc.lines))).from;
+    this.view.dispatch({ selection: EditorSelection.cursor(pos), effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+  }
+
+  insertText(text: string): void {
+    if (this.view.state.readOnly) return;
+    this.view.dispatch(this.view.state.update(this.view.state.replaceSelection(text), { userEvent: "input", scrollIntoView: true }));
+  }
+
+  insertMarkdown(markdown: string): void {
+    if (this.view.state.readOnly) return;
+    const md = markdown.replace(/\n+$/, "");
+    const blockish = md.includes("\n") || /^(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|```|~~~|\$\$|\||<[A-Za-z]|---)/.test(md);
+    if (!blockish) return this.insertText(md);
+    const state = this.view.state;
+    const line = state.doc.lineAt(state.selection.main.from);
+    const { from } = state.selection.main;
+    const atLineStart = isBlank(state.sliceDoc(line.from, from));
+    if (atLineStart && isBlank(line.text)) {
+      this.view.dispatch({
+        changes: { from: line.from, to: line.to, insert: md },
+        selection: EditorSelection.cursor(line.from + md.length),
+        userEvent: "input",
+        scrollIntoView: true,
+      });
+      return;
+    }
+    const insert = `\n\n${md}\n`;
+    const at = line.to;
+    this.view.dispatch({
+      changes: { from: at, insert },
+      selection: EditorSelection.cursor(at + insert.length - 1),
+      userEvent: "input",
+      scrollIntoView: true,
+    });
+  }
+
+  updateOptions(options: ResolvedEditorOptions): void {
+    const prevLang = this.langKey;
+    this.options = options;
+    this.features = effectiveFeatures(options);
+    this.showInvisibles = options.features.showInvisibles;
+    this.langKey = languageKey(this.features);
+    this.syncWrapper();
+    this.diagnostics.reset();
+    const c = this.compartments;
+    const effects = [
+      c.readOnly.reconfigure(this.readOnlyExt()),
+      c.invisibles.reconfigure(this.showInvisibles ? invisiblesExtension() : []),
+      c.smartPairs.reconfigure(this.smartPairsExt()),
+      c.zwnj.reconfigure(this.zwnjExt()),
+      c.placeholder.reconfigure(this.placeholderExt()),
+      c.attributes.reconfigure(this.attributesExt()),
+      c.phrases.reconfigure(this.phrasesExt()),
+      c.direction.reconfigure(baseDirection.of(options.dir)),
+      c.extra.reconfigure((options.extensions.source ?? []) as Extension[]),
+    ];
+    // Swapping the language reparses the document, so only do it when the grammar changes.
+    if (prevLang !== this.langKey) effects.push(c.language.reconfigure(markdownSupport(this.features)));
+    this.view.dispatch({ effects });
+  }
+
+  getDiagnostics(): Diagnostic[] {
+    return this.diagnostics.get(this.view.state.doc);
+  }
+
+  onScroll(cb: (topLine: number) => void): () => void {
+    let frame = 0;
+    const win = this.dom.ownerDocument.defaultView;
+    const raf = (fn: () => void) => (win ? win.requestAnimationFrame(fn) : (fn(), 0));
+    const handler = () => {
+      if (frame) return;
+      frame = raf(() => {
+        frame = 0;
+        if (!this.destroyed) cb(this.getTopLine());
+      });
+    };
+    const target = this.view.scrollDOM;
+    target.addEventListener("scroll", handler, { passive: true });
+    const cleanup = () => {
+      target.removeEventListener("scroll", handler);
+      if (frame) win?.cancelAnimationFrame(frame);
+      this.scrollCleanup.delete(cleanup);
+    };
+    this.scrollCleanup.add(cleanup);
+    return cleanup;
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (const fn of [...this.scrollCleanup]) fn();
+    this.view.destroy();
+    this.dom.remove();
+  }
+
+  /** Escape hatch for tests and advanced hosts. */
+  get editorView(): EditorView {
+    return this.view;
+  }
+}
+
+export const createSourceEngine: EngineFactory = (parent, value, ctx) => new SourceEngine(parent, value, ctx);
