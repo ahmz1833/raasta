@@ -1,0 +1,238 @@
+import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
+
+/** Default font location: the jsDelivr copy of the KaTeX version we were built against. */
+export const KATEX_FONTS_CDN = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/fonts`;
+
+/**
+ * KaTeX's stylesheet with font URLs pointing at `fontBaseUrl` (no trailing slash needed).
+ * Hosts that self-host fonts (CSP / offline) copy `katex/dist/fonts` somewhere and inject
+ * `katexCss("/assets/katex-fonts")` after `rendererCss`; the later `@font-face` rules win.
+ */
+export function katexCss(fontBaseUrl: string | false = KATEX_FONTS_CDN): string {
+  // `false`: the host ships KaTeX's @font-face rules itself (or relies on installed fonts).
+  if (fontBaseUrl === false) return KATEX_CSS_TEMPLATE.replace(/@font-face\{[^}]*\}/g, "");
+  return KATEX_CSS_TEMPLATE.replace(/__KATEX_FONTS__/g, fontBaseUrl.replace(/\/+$/, ""));
+}
+
+const CONTENT_CSS = /* css */ `
+.rst-content {
+  --_fg: var(--rst-fg, #1f2328);
+  --_muted: var(--rst-fg-muted, #656d76);
+  --_border: var(--rst-border, #d8dee4);
+  --_surface: var(--rst-surface, #f6f8fa);
+  --_accent: var(--rst-accent, #0b7285);
+  --_code-bg: var(--rst-code-bg, rgba(127, 127, 127, 0.12));
+  --_radius: var(--rst-radius, 8px);
+  color: var(--_fg);
+  font-family: var(--rst-font-sans, "Vazirmatn", "Vazir", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif);
+  font-size: var(--rst-font-size, 1rem);
+  line-height: var(--rst-line-height, 1.9);
+  overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  max-width: var(--rst-content-max-width, none);
+  margin-inline: auto;
+}
+.rst-content > :first-child { margin-block-start: 0; }
+.rst-content > :last-child { margin-block-end: 0; }
+.rst-content p, .rst-content ul, .rst-content ol, .rst-content dl,
+.rst-content table, .rst-content pre, .rst-content blockquote,
+.rst-content .rst-callout, .rst-content figure, .rst-content details,
+.rst-content .rst-math-display, .rst-content .rst-component { margin-block: 0 1em; }
+.rst-content [dir] { unicode-bidi: isolate; }
+.rst-content p, .rst-content li, .rst-content td, .rst-content th,
+.rst-content h1, .rst-content h2, .rst-content h3, .rst-content h4, .rst-content h5, .rst-content h6 {
+  text-align: start;
+}
+
+/* headings */
+.rst-content h1, .rst-content h2, .rst-content h3,
+.rst-content h4, .rst-content h5, .rst-content h6 {
+  font-weight: 700;
+  line-height: 1.45;
+  margin-block: 1.6em 0.6em;
+  letter-spacing: 0;
+  scroll-margin-block-start: 1rem;
+}
+.rst-content h1 { font-size: 1.9em; font-weight: 800; }
+.rst-content h2 { font-size: 1.5em; padding-block-end: 0.25em; border-block-end: 1px solid var(--_border); }
+.rst-content h3 { font-size: 1.25em; }
+.rst-content h4 { font-size: 1.1em; }
+.rst-content h5 { font-size: 1em; }
+.rst-content h6 { font-size: 0.92em; color: var(--_muted); }
+.rst-content :is(h1, h2, h3, h4, h5, h6)[dir="ltr"] { letter-spacing: -0.01em; }
+
+/* inline */
+.rst-content a { color: var(--_accent); text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.25em; }
+.rst-content a:hover { text-decoration-thickness: 0.12em; }
+.rst-content strong, .rst-content b { font-weight: 700; }
+.rst-content em, .rst-content i { font-style: italic; }
+.rst-content :is(em, i):lang(fa), .rst-content[lang="fa"] :is(em, i) { font-style: normal; font-weight: 500; color: color-mix(in srgb, var(--_fg) 80%, var(--_accent)); }
+.rst-content del, .rst-content s { text-decoration-thickness: 0.08em; color: var(--_muted); }
+.rst-content mark { background: color-mix(in srgb, var(--rst-warning, #f59f00) 30%, transparent); color: inherit; padding-inline: 0.15em; border-radius: 3px; }
+.rst-content kbd {
+  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-size: 0.8em; padding: 0.1em 0.4em; border: 1px solid var(--_border);
+  border-block-end-width: 2px; border-radius: 4px; background: var(--_surface);
+}
+.rst-content code {
+  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-size: 0.86em;
+  background: var(--_code-bg);
+  padding: 0.12em 0.38em;
+  border-radius: 5px;
+  unicode-bidi: isolate;
+  direction: ltr;
+  overflow-wrap: anywhere;
+}
+.rst-content a[dir="ltr"] { unicode-bidi: isolate; }
+.rst-content sup, .rst-content sub { line-height: 0; }
+.rst-content img { max-width: 100%; height: auto; border-radius: var(--_radius); vertical-align: middle; }
+.rst-content p > img:only-child { display: block; margin-inline: auto; }
+.rst-content hr { border: 0; height: 1px; background: var(--_border); margin-block: 2em; }
+
+/* lists */
+.rst-content ul, .rst-content ol { padding-inline-start: 1.6em; }
+.rst-content li { margin-block: 0.25em; }
+.rst-content li > p { margin-block: 0.25em; }
+.rst-content li::marker { color: var(--_muted); }
+.rst-content ol:lang(fa), .rst-content[lang="fa"] ol { list-style-type: persian; }
+.rst-content ul ul, .rst-content ol ol, .rst-content ul ol, .rst-content ol ul { margin-block: 0.25em; }
+.rst-content .contains-task-list { list-style: none; padding-inline-start: 0.4em; }
+.rst-content .task-list-item { list-style: none; }
+.rst-content .task-list-item input[type="checkbox"] {
+  inline-size: 1.05em; block-size: 1.05em; margin: 0; margin-inline-end: 0.5em;
+  vertical-align: -0.15em; accent-color: var(--_accent);
+}
+.rst-content .task-list-item .contains-task-list { padding-inline-start: 1.6em; }
+
+/* blockquote */
+.rst-content blockquote {
+  margin-inline: 0;
+  padding: 0.2em 1em;
+  border-inline-start: 4px solid var(--_border);
+  color: var(--_muted);
+}
+.rst-content blockquote > :last-child { margin-block-end: 0; }
+
+/* callouts */
+.rst-content .rst-callout {
+  --_c: var(--rst-accent, #1c7ed6);
+  border: 1px solid color-mix(in srgb, var(--_c) 35%, transparent);
+  border-inline-start: 4px solid var(--_c);
+  background: color-mix(in srgb, var(--_c) 8%, transparent);
+  border-radius: var(--_radius);
+  padding: 0.7em 1em;
+}
+.rst-content .rst-callout-title { font-weight: 700; color: var(--_c); display: flex; align-items: center; gap: 0.45em; margin-block-end: 0.3em; }
+.rst-content .rst-callout-title::before {
+  content: ""; inline-size: 1.05em; block-size: 1.05em; flex: none;
+  background: currentColor;
+  -webkit-mask: var(--_icon) center / contain no-repeat; mask: var(--_icon) center / contain no-repeat;
+  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
+}
+.rst-content summary.rst-callout-title { cursor: pointer; list-style: none; }
+.rst-content summary.rst-callout-title::-webkit-details-marker { display: none; }
+.rst-content .rst-callout-body > :last-child { margin-block-end: 0; }
+.rst-content .rst-callout:is([data-callout="tip"], [data-callout="hint"], [data-callout="success"], [data-callout="check"], [data-callout="done"]) { --_c: var(--rst-success, #2f9e44); }
+.rst-content .rst-callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"]) { --_c: var(--rst-warning, #e8590c); }
+.rst-content .rst-callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"]) { --_c: var(--rst-danger, #e03131); }
+.rst-content .rst-callout:is([data-callout="important"], [data-callout="abstract"], [data-callout="summary"], [data-callout="example"]) { --_c: #7048e8; }
+.rst-content .rst-callout:is([data-callout="quote"], [data-callout="cite"]) { --_c: var(--rst-fg-muted, #868e96); }
+.rst-content .rst-callout:is([data-callout="question"], [data-callout="faq"], [data-callout="help"]) { --_c: #f08c00; }
+.rst-content .rst-callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="danger"], [data-callout="error"]) .rst-callout-title::before {
+  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20L12 3z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E");
+}
+.rst-content .rst-callout:is([data-callout="tip"], [data-callout="hint"]) .rst-callout-title::before {
+  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z'/%3E%3C/svg%3E");
+}
+
+/* code */
+.rst-content pre {
+  direction: ltr;
+  text-align: left;
+  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-size: 0.875em;
+  line-height: 1.6;
+  background: var(--_code-bg);
+  border: 1px solid color-mix(in srgb, var(--_border) 60%, transparent);
+  border-radius: var(--_radius);
+  padding: 0.85em 1em;
+  overflow: auto;
+  tab-size: 2;
+}
+.rst-content pre code { background: none; padding: 0; font-size: inherit; border-radius: 0; overflow-wrap: normal; white-space: pre; }
+
+/* tables */
+.rst-content table {
+  display: block;
+  max-inline-size: 100%;
+  inline-size: max-content;
+  overflow: auto;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 0.95em;
+  line-height: 1.7;
+}
+.rst-content th, .rst-content td { border: 1px solid var(--_border); padding: 0.4em 0.75em; vertical-align: top; }
+.rst-content th { background: var(--_surface); font-weight: 700; }
+.rst-content tbody tr:nth-child(2n) { background: color-mix(in srgb, var(--_surface) 55%, transparent); }
+.rst-content :is(td, th)[dir="ltr"]:not([align]) { text-align: left; }
+.rst-content :is(td, th)[dir="rtl"]:not([align]) { text-align: right; }
+.rst-content :is(td, th)[align="center"] { text-align: center; }
+.rst-content :is(td, th)[align="left"] { text-align: left; }
+.rst-content :is(td, th)[align="right"] { text-align: right; }
+
+/* math */
+.rst-content .rst-math-display { direction: ltr; overflow-x: auto; overflow-y: hidden; padding-block: 0.25em; }
+.rst-content .rst-math-display .katex-display { margin: 0; }
+.rst-content .rst-math-inline { unicode-bidi: isolate; direction: ltr; }
+.rst-content .katex { font-size: 1.12em; direction: ltr; unicode-bidi: isolate; }
+.rst-content .katex-display > .katex { font-size: 1.18em; }
+.rst-content .katex .katex-mathml { position: absolute; clip: rect(1px, 1px, 1px, 1px); }
+.rst-content .katex-error, .rst-content .rst-math-error { color: var(--rst-danger, #e03131); font-family: var(--rst-font-mono, ui-monospace, monospace); font-size: 0.86em; }
+
+/* components & islands */
+.rst-content .rst-component { display: block; }
+.rst-content span.rst-component { display: inline; }
+.rst-content .rst-component-error { outline: 1px dashed var(--rst-danger, #e03131); outline-offset: 2px; }
+.rst-content .rst-component-unknown {
+  display: block;
+  border: 1px dashed var(--_border);
+  border-radius: var(--_radius);
+  padding: 0.5em 0.8em;
+  margin-block: 0 1em;
+}
+.rst-content span.rst-component-unknown { display: inline; padding: 0.05em 0.3em; margin: 0; }
+.rst-content .rst-component-unknown-label {
+  display: block; font-family: var(--rst-font-mono, ui-monospace, monospace); font-size: 0.75em; color: var(--_muted); margin-block-end: 0.25em;
+}
+.rst-content span.rst-component-unknown > .rst-component-unknown-label { display: inline; margin-inline-end: 0.35em; }
+.rst-content .rst-expression { color: var(--_muted); background: transparent; border: 1px dashed var(--_border); }
+.rst-content .rst-expression-block { margin-block: 0 1em; }
+
+/* footnotes */
+.rst-content .footnotes { margin-block-start: 2.5em; padding-block-start: 1em; border-block-start: 1px solid var(--_border); font-size: 0.9em; color: var(--_muted); }
+.rst-content .footnotes h2 { font-size: 1em; border: 0; margin-block: 0 0.5em; }
+.rst-content .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rst-content details > summary { cursor: pointer; }
+.rst-content figure { margin-inline: 0; }
+.rst-content figcaption { color: var(--_muted); font-size: 0.9em; text-align: center; }
+
+/* preview scroller */
+.rst-preview { overflow: auto; overscroll-behavior: contain; position: relative; }
+.rst-preview:focus-visible { outline: 2px solid var(--rst-focus-ring, var(--rst-accent, #0b7285)); outline-offset: -2px; }
+.rst-preview > .rst-content { padding: 1rem 1.25rem 3rem; }
+`;
+
+/** Scoped CSS for `.rst-content` (and `.rst-preview`) including KaTeX with CDN fonts. */
+/**
+ * Renderer stylesheet with KaTeX fonts loaded from `fontBaseUrl`: a URL / relative path to a copy of
+ * `katex/dist/fonts` (e.g. a VS Code `asWebviewUri`), or `false` to omit the `@font-face` rules.
+ */
+export function buildRendererCss(fontBaseUrl: string | false = KATEX_FONTS_CDN): string {
+  return `@layer raasta {\n${katexCss(fontBaseUrl)}\n${CONTENT_CSS}}\n`;
+}
+
+/** Default stylesheet; KaTeX fonts come from {@link KATEX_FONTS_CDN}. Use `buildRendererCss` to self-host. */
+export const rendererCss = buildRendererCss();

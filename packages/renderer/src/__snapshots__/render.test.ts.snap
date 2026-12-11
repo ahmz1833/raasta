@@ -1,0 +1,69 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`snapshots > renders MDX components and unknown components > editor target 1`] = `
+"<div class="rst-content" dir="rtl"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+<p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
+<div class="rst-component-unknown" data-component-unknown="Unknown" dir="rtl"><span class="rst-component-unknown-label" dir="ltr">&#x3C;Unknown></span><p dir="rtl">فرزند</p></div></div>"
+`;
+
+exports[`snapshots > renders MDX components and unknown components > render target 1`] = `
+"<div class="rst-content" dir="rtl"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+<p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
+<p dir="rtl">فرزند</p></div>"
+`;
+
+exports[`snapshots > renders a representative Persian article 1`] = `
+"<div class="rst-content" dir="rtl" lang="fa"><h1 data-source-line="5" data-source-end-line="5" dir="rtl">راهنمای نصب Raasta</h1>
+<p data-source-line="7" data-source-end-line="7" dir="rtl">برای نصب، دستور <code dir="ltr">pnpm add @raasta/editor</code> را اجرا کنید. نسخهٔ ۱٫۲ از ویرایشگر WYSIWYG پشتیبانی می‌کند.</p>
+<h2 data-source-line="9" data-source-end-line="9" dir="rtl">فهرست کارها</h2>
+<ul class="contains-task-list" data-source-line="11" data-source-end-line="13">
+<li class="task-list-item" data-source-line="11" data-source-end-line="11" dir="rtl"><input type="checkbox" checked="" disabled=""> نصب بسته</li>
+<li class="task-list-item" data-source-line="12" data-source-end-line="12" dir="rtl"><input type="checkbox" disabled=""> پیکربندی <code dir="ltr">preset</code></li>
+<li data-source-line="13" data-source-end-line="13" dir="ltr">Configure the <strong>toolbar</strong></li>
+</ul>
+<ol data-source-line="15" data-source-end-line="16">
+<li data-source-line="15" data-source-end-line="15" dir="rtl">مرحلهٔ اول</li>
+<li data-source-line="16" data-source-end-line="16" dir="rtl">مرحلهٔ دوم</li>
+</ol>
+<blockquote data-source-line="18" data-source-end-line="18" dir="rtl">
+<p dir="rtl">نقل‌قول فارسی با English words در میانه.</p>
+</blockquote>
+<div class="rst-callout" data-callout="tip" data-source-line="20" data-source-end-line="21" dir="rtl"><div class="rst-callout-title" dir="rtl">نکته</div><div class="rst-callout-body">
+<p dir="rtl">از میان‌بر <kbd>Ctrl</kbd>+<kbd>/</kbd> استفاده کنید.</p>
+</div></div>
+<table data-source-line="23" data-source-end-line="26">
+<thead>
+<tr data-source-line="23" data-source-end-line="23">
+<th align="left" dir="rtl">ویژگی</th>
+<th align="center" dir="ltr">Status</th>
+<th align="right" dir="rtl">توضیح</th>
+</tr>
+</thead>
+<tbody>
+<tr data-source-line="25" data-source-end-line="25">
+<td align="left" dir="rtl">ریاضی</td>
+<td align="center" dir="rtl">✓</td>
+<td align="right" dir="ltr">KaTeX</td>
+</tr>
+<tr data-source-line="26" data-source-end-line="26">
+<td align="left" dir="ltr">123</td>
+<td align="center" dir="ltr">done</td>
+<td align="right" dir="ltr">—</td>
+</tr>
+</tbody>
+</table>
+<p data-source-line="28" data-source-end-line="28" dir="rtl">فرمول <span class="rst-math rst-math-inline" dir="ltr">[katex E = mc^2]</span> مشهور است.</p>
+<div class="rst-math rst-math-display" dir="ltr" data-source-line="30" data-source-end-line="32"><span class="katex-display">[katex \\int_0^1 x\\,dx = \\tfrac{1}{2}]</span></div>
+<pre data-source-line="34" data-source-end-line="36" dir="ltr"><code class="language-js">console.log("سلام");
+</code></pre>
+<hr data-source-line="38" data-source-end-line="38">
+<p data-source-line="40" data-source-end-line="40" dir="rtl">پیوند به <a href="https://example.com/path?q=1" rel="noopener noreferrer nofollow" dir="ltr">https://example.com/path?q=1</a> و <a href="https://raasta.dev" rel="noopener noreferrer nofollow">مستندات</a>.</p></div>"
+`;
+
+exports[`snapshots > renders an English doc in ltr 1`] = `
+"<div class="rst-content" dir="ltr" lang="en"><h1 dir="ltr">Hello</h1>
+<p dir="ltr">Some text with فارسی inside.</p>
+<div class="rst-callout" data-callout="warning" dir="ltr"><div class="rst-callout-title" dir="ltr">Warning</div><div class="rst-callout-body">
+<p dir="ltr">Careful</p>
+</div></div></div>"
+`;

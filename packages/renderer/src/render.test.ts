@@ -1,0 +1,258 @@
+import { describe, expect, it, vi } from "vitest";
+import type { MdxComponentSpec } from "@raasta/core";
+import { createPipeline } from "@raasta/core";
+import { katexCss, KATEX_FONTS_CDN, rendererCss, renderToDom, renderToHtml, toHast } from "./index.js";
+
+/** Collapse KaTeX markup so snapshots stay readable and stable across KaTeX patch releases. */
+function stripKatex(html: string): string {
+  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
+  for (const k of doc.querySelectorAll(".katex")) {
+    const tex = k.querySelector("annotation")?.textContent ?? "";
+    k.replaceWith(doc.createTextNode(`[katex ${tex.trim()}]`));
+  }
+  return doc.body.innerHTML;
+}
+
+const ARTICLE = `---
+title: آزمایش
+---
+
+# راهنمای نصب Raasta
+
+برای نصب، دستور \`pnpm add @raasta/editor\` را اجرا کنید. نسخهٔ ۱٫۲ از ویرایشگر WYSIWYG پشتیبانی می‌کند.
+
+## فهرست کارها
+
+- [x] نصب بسته
+- [ ] پیکربندی \`preset\`
+- Configure the **toolbar**
+
+1. مرحلهٔ اول
+2. مرحلهٔ دوم
+
+> نقل‌قول فارسی با English words در میانه.
+
+> [!tip] نکته
+> از میان‌بر <kbd>Ctrl</kbd>+<kbd>/</kbd> استفاده کنید.
+
+| ویژگی | Status | توضیح |
+| :--- | :---: | ---: |
+| ریاضی | ✓ | KaTeX |
+| 123 | done | — |
+
+فرمول $E = mc^2$ مشهور است.
+
+$$
+\\int_0^1 x\\,dx = \\tfrac{1}{2}
+$$
+
+\`\`\`js
+console.log("سلام");
+\`\`\`
+
+***
+
+پیوند به https://example.com/path?q=1 و [مستندات](https://raasta.dev).
+`;
+
+describe("snapshots", () => {
+  it("renders a representative Persian article", () => {
+    expect(stripKatex(renderToHtml(ARTICLE, { sourceLines: true, locale: "fa" }))).toMatchSnapshot();
+  });
+
+  it("renders an English doc in ltr", () => {
+    expect(renderToHtml("# Hello\n\nSome text with فارسی inside.\n\n> [!warning]\n> Careful", { locale: "en" })).toMatchSnapshot();
+  });
+
+  it("renders MDX components and unknown components", () => {
+    const components: MdxComponentSpec[] = [
+      { name: "Note", kind: "flow", hasChildren: true },
+      { name: "Badge", kind: "text", hasChildren: false, render: (ctx) => `<span class="rst-badge">${String(ctx.props.label)}</span>` },
+    ];
+    const src = `<Note type="info">\n  یادداشت **مهم**\n</Note>\n\nمتن <Badge label="جدید" /> ادامه\n\n<Unknown>\n  فرزند\n</Unknown>\n`;
+    expect(renderToHtml(src, { components })).toMatchSnapshot("render target");
+    expect(renderToHtml(src, { components, target: "editor" })).toMatchSnapshot("editor target");
+  });
+});
+
+describe("bidi", () => {
+  it("gives blocks dir from their first strong character, ignoring code and math", () => {
+    const html = renderToHtml("`code` فارسی\n\n$x$ English\n\n# Title\n\n- مورد\n- item\n\n| a | ب |\n|---|---|\n| ۱ | x |");
+    expect(html).toContain('<p dir="rtl"><code dir="ltr">code</code> فارسی</p>');
+    expect(html).toMatch(/<p dir="ltr"><span class="rst-math rst-math-inline" dir="ltr">/);
+    expect(html).toContain('<h1 dir="ltr">Title</h1>');
+    expect(html).toContain('<li dir="rtl">مورد</li>');
+    expect(html).toContain('<li dir="ltr">item</li>');
+    expect(html).toContain('<th dir="ltr">a</th>');
+    expect(html).toContain('<th dir="rtl">ب</th>');
+    // neutral cell inherits from the previous block
+    expect(html).toContain('<td dir="rtl">۱</td>');
+  });
+
+  it("falls back to options.dir for neutral leading blocks", () => {
+    expect(renderToHtml("123", { dir: "ltr" })).toContain('<p dir="ltr">123</p>');
+    expect(renderToHtml("123")).toContain('<p dir="rtl">123</p>');
+  });
+
+  it("isolates URLs-as-text and keeps code/math blocks ltr", () => {
+    const html = renderToHtml("سلام https://example.com\n\n```\nx\n```\n\n$$\na\n$$");
+    expect(html).toContain('dir="ltr">https://example.com</a>');
+    expect(html).toContain('<pre dir="ltr"><code>');
+    expect(html).toContain('class="rst-math rst-math-display" dir="ltr"');
+  });
+
+  it("respects explicit dir on raw HTML", () => {
+    expect(renderToHtml('<p dir="ltr">سلام</p>')).toContain('<p dir="ltr">سلام</p>');
+  });
+
+  it("wrapper carries dir and lang", () => {
+    expect(renderToHtml("x", { locale: "en" })).toMatch(/^<div class="rst-content" dir="ltr" lang="en">/);
+    expect(renderToHtml("x", { wrapper: false })).toBe('<p dir="ltr">x</p>');
+  });
+});
+
+describe("source lines", () => {
+  it("annotates top-level blocks, list items and table rows", () => {
+    const html = renderToHtml("# a\n\npara\nline2\n\n- x\n- y\n\n| h |\n|---|\n| 1 |\n| 2 |", { sourceLines: true });
+    expect(html).toContain('<h1 data-source-line="1" data-source-end-line="1"');
+    expect(html).toContain('<p data-source-line="3" data-source-end-line="4"');
+    expect(html).toContain('<li data-source-line="7" data-source-end-line="7"');
+    expect(html).toContain('<table data-source-line="9" data-source-end-line="12">');
+    expect(html).toContain('<tr data-source-line="12" data-source-end-line="12">');
+  });
+  it("is off by default", () => {
+    expect(renderToHtml("# a")).not.toContain("data-source-line");
+  });
+});
+
+describe("content handling", () => {
+  it("drops frontmatter", () => {
+    expect(renderToHtml("---\na: 1\n---\n\nx")).not.toContain("a: 1");
+  });
+
+  it("lifts callouts with localized default titles and foldable variant", () => {
+    const html = renderToHtml("> [!warning]\n> متن\n\n> [!note]- بسته\n> body");
+    expect(html).toContain('<div class="rst-callout" data-callout="warning" dir="rtl"><div class="rst-callout-title" dir="rtl">');
+    expect(html).toMatch(/<details class="rst-callout" data-callout="note" data-callout-fold="-"[^>]*><summary class="rst-callout-title" dir="rtl">بسته<\/summary>/);
+  });
+
+  it("leaves math as escaped TeX when math is off", () => {
+    const html = renderToHtml("$a<b$\n\n$$\nx\n$$", { math: false });
+    expect(html).toContain('<code class="language-math" dir="ltr">a&#x3C;b</code>');
+    expect(html).not.toContain("katex");
+  });
+
+  it("renders KaTeX errors without throwing", () => {
+    expect(renderToHtml("$\\frac{$")).toContain("katex");
+  });
+
+  it("drops raw HTML when rawHtml is false", () => {
+    const html = renderToHtml("<b>x</b> y\n\n<div>z</div>", { rawHtml: false, pipeline: { mdx: false } });
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("<div>z");
+  });
+
+  it("previews broken MDX as plain markdown instead of failing", () => {
+    expect(renderToHtml("<Note>\n\n**پررنگ**")).toContain("<strong>پررنگ</strong>");
+  });
+
+  it("accepts an mdast root and a pre-built pipeline", () => {
+    const pipeline = createPipeline({ math: false });
+    const tree = pipeline.parse("# سلام").tree!;
+    expect(renderToHtml(tree, { pipeline })).toContain("<h1");
+    expect(toHast(tree).type).toBe("root");
+  });
+
+  it("rewrites image URLs with sync resolveUrl", () => {
+    const html = renderToHtml("![a](s3://bucket/a.png)", { resolveUrl: (u) => u.replace("s3://bucket/", "https://cdn.example/") });
+    expect(html).toContain('src="https://cdn.example/a.png"');
+  });
+
+  it("localizes the footnote label", () => {
+    expect(renderToHtml("متن[^1]\n\n[^1]: پانوشت")).toContain("پانوشت‌ها");
+    const html = renderToHtml("a[^1]\n\n[^1]: b");
+    expect(html).toMatch(/href="#user-content-fn-1"/);
+    expect(html).toMatch(/id="user-content-fn-1"/);
+  });
+});
+
+describe("renderToDom components", () => {
+  it("mounts with mount(), placing children into the slot (innermost first)", () => {
+    const order: string[] = [];
+    const destroy = vi.fn();
+    const spec = (name: string): MdxComponentSpec => ({
+      name,
+      kind: "flow",
+      hasChildren: true,
+      mount(el, ctx) {
+        order.push(name);
+        const box = document.createElement("section");
+        box.className = `rst-${name.toLowerCase()}`;
+        box.dataset.dir = ctx.dir;
+        const slot = document.createElement("div");
+        slot.setAttribute("data-rst-slot", "children");
+        box.append(slot);
+        el.append(box);
+        return { destroy };
+      },
+    });
+    const frag = renderToDom("<Outer>\n<Inner>\nسلام\n</Inner>\n</Outer>", { components: [spec("Outer"), spec("Inner")] });
+    const host = document.createElement("div");
+    host.append(frag);
+    expect(order).toEqual(["Inner", "Outer"]);
+    const outer = host.querySelector('.rst-component[data-component="Outer"]')!;
+    expect(outer.querySelector(".rst-outer > [data-rst-slot] > .rst-component[data-component=Inner] .rst-inner [data-rst-slot] p")?.textContent).toBe("سلام");
+    expect(outer.querySelector(".rst-outer")!.getAttribute("data-dir")).toBe("rtl");
+    expect(host.querySelector("[data-rst-ph]")).toBeNull();
+  });
+
+  it("uses render() returning an element (trusted) or a string (sanitized)", () => {
+    const components: MdxComponentSpec[] = [
+      {
+        name: "Box",
+        kind: "flow",
+        hasChildren: true,
+        render: (ctx) => {
+          const el = document.createElement("aside");
+          el.title = String(ctx.props.title);
+          return el;
+        },
+      },
+      { name: "Str", kind: "flow", hasChildren: true, render: () => `<div class="rst-str"><div data-rst-slot="children"></div></div><img src=x onerror="alert(1)">` },
+    ];
+    const host = document.createElement("div");
+    host.append(renderToDom(`<Box title="t">\nداخل\n</Box>\n\n<Str>\nفرزند\n</Str>`, { components }));
+    const box = host.querySelector('[data-component="Box"]')!;
+    expect(box.querySelector("aside")!.title).toBe("t");
+    expect(box.querySelector(":scope > p")?.textContent).toBe("داخل");
+    const str = host.querySelector('[data-component="Str"]')!;
+    expect(str.querySelector(".rst-str [data-rst-slot] p")?.textContent).toBe("فرزند");
+    expect(str.querySelector("img")!.getAttribute("onerror")).toBeNull();
+  });
+
+  it("isolates failing components", () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const host = document.createElement("div");
+    host.append(renderToDom("<Bad>\nx\n</Bad>", { components: [{ name: "Bad", kind: "flow", hasChildren: true, render: () => { throw new Error("boom"); } }] }));
+    expect(host.querySelector(".rst-component-error p")?.textContent).toBe("x");
+    err.mockRestore();
+  });
+
+  it("resolves async preview URLs", async () => {
+    const host = document.createElement("div");
+    host.append(renderToDom("![a](id:42)", { resolveUrl: async (u) => `https://cdn.example/${u.slice(3)}.png` }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(host.querySelector("img")!.getAttribute("src")).toBe("https://cdn.example/42.png");
+  });
+});
+
+describe("css", () => {
+  it("is layered, scoped and bundles KaTeX with CDN fonts", () => {
+    expect(rendererCss.startsWith("@layer raasta {")).toBe(true);
+    expect(rendererCss).toContain(".rst-content");
+    expect(rendererCss).toContain(`${KATEX_FONTS_CDN}/KaTeX_Main-Regular.woff2`);
+    expect(rendererCss).not.toContain("__KATEX_FONTS__");
+    expect(katexCss("/fonts/")).toContain("url(/fonts/KaTeX_AMS-Regular.woff2)");
+    expect(rendererCss).not.toMatch(/@media/);
+  });
+});

@@ -1,0 +1,34 @@
+/**
+ * Safe standalone MDX renderer. `renderToHtml` needs no DOM (SSR on host websites).
+ * Pipeline: parse → mdast→hast (custom handlers) → sanitize (allowlist) → bidi `dir` →
+ * trusted fill-ins (KaTeX, string component renders) → HTML / DOM (+ component mounting).
+ */
+import type { Root } from "mdast";
+import type { Root as HastRoot } from "hast";
+import { toHtml } from "hast-util-to-html";
+import { resolveRenderContext, type RenderOptions } from "./options.js";
+import { buildHast, parseInput, wrap } from "./render.js";
+import { hastToFragment, hydrate } from "./dom.js";
+
+export type { RenderOptions } from "./options.js";
+export { createPreview, type PreviewHandle } from "./preview.js";
+export { rendererCss, buildRendererCss, katexCss, KATEX_FONTS_CDN } from "./css.js";
+export { isSafeUrl } from "./sanitize.js";
+
+export function toHast(input: string | Root, options?: RenderOptions): HastRoot {
+  const ctx = resolveRenderContext(options);
+  return wrap(buildHast(parseInput(input, ctx), ctx, "html").tree, ctx);
+}
+
+export function renderToHtml(input: string | Root, options?: RenderOptions): string {
+  return toHtml(toHast(input, options));
+}
+
+export function renderToDom(input: string | Root, options?: RenderOptions, doc: Document = globalThis.document): DocumentFragment {
+  if (!doc) throw new Error("[raasta] renderToDom needs a Document; use renderToHtml on the server");
+  const ctx = resolveRenderContext(options);
+  const { tree, state } = buildHast(parseInput(input, ctx), ctx, "dom");
+  const frag = hastToFragment(wrap(tree, ctx), doc);
+  hydrate(frag, state, doc);
+  return frag;
+}

@@ -1,0 +1,60 @@
+{
+  "name": "@raasta/renderer",
+  "version": "0.1.0",
+  "description": "Safe MDX renderer (sanitized HTML/DOM, KaTeX, component registry) for Raasta",
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/raasta.git",
+    "directory": "packages/renderer"
+  },
+  "keywords": [
+    "persian",
+    "rtl",
+    "bidi",
+    "markdown",
+    "mdx",
+    "renderer"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run --project renderer"
+  },
+  "dependencies": {
+    "@raasta/core": "workspace:*",
+    "@types/hast": "^3.0.5",
+    "@types/katex": "^0.16.8",
+    "@types/mdast": "^4.0.4",
+    "hast-util-from-html": "^2.1.0",
+    "hast-util-raw": "^9.2.2",
+    "hast-util-sanitize": "^5.0.2",
+    "hast-util-to-dom": "^4.1.0",
+    "hast-util-to-html": "^9.0.7",
+    "hastscript": "^9.0.3",
+    "katex": "^0.19.1",
+    "mdast-util-to-hast": "^13.2.2",
+    "unist-util-visit": "^5.2.0"
+  }
+}
