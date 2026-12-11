@@ -8,6 +8,7 @@ import {
   type ResolvedEditorOptions,
   type SelectionInfo,
 } from "@raasta/core";
+import { openLinkSafely } from "@raasta/core";
 import { baseKeymap } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
@@ -142,6 +143,22 @@ class WysiwygEngine implements EditorEngine {
     return keymap(bindings);
   }
 
+  /** Mod-click (or any click while read-only) follows a link through the host's `openLink` hook. */
+  private linkClickPlugin(): Plugin {
+    return new Plugin({
+      props: {
+        handleClick: (view, pos, event) => {
+          if (event.button !== 0 || !(event.metaKey || event.ctrlKey || this.options.readOnly)) return false;
+          const $pos = view.state.doc.resolve(pos);
+          const link = $pos.marks().find((m) => m.type.name === "link") ?? $pos.nodeAfter?.marks.find((m) => m.type.name === "link");
+          if (!link) return false;
+          event.preventDefault();
+          return openLinkSafely(String(link.attrs.href ?? ""), this.ctx.openLink, view.dom.ownerDocument.defaultView);
+        },
+      },
+    });
+  }
+
   private buildPlugins(): Plugin[] {
     const extra = (this.options.extensions.wysiwyg ?? []).filter((p): p is Plugin => p instanceof Plugin);
     return [
@@ -150,6 +167,7 @@ class WysiwygEngine implements EditorEngine {
       pastePlugin(this.pctx),
       ...ux.createUxPlugins(this.pctx),
       placeholderPlugin(this.pctx),
+      this.linkClickPlugin(),
       // After UX plugins so their bindings (if any) win without double handling.
       this.engineKeymap(),
       keymap(baseKeymap),

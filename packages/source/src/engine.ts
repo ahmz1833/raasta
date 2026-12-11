@@ -42,6 +42,7 @@ import { baseDirection, bidiExtension } from "./bidi.js";
 import { buildCommand, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, type CommandEnv } from "./commands.js";
 import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
+import { linkClickExtension } from "./links.js";
 import { DiagnosticsCache, lintExtension } from "./lint.js";
 import { isBlank, parsePrefix, selectedLines } from "./markup.js";
 import { pasteExtension } from "./paste.js";
@@ -336,6 +337,7 @@ class SourceEngine implements EditorEngine {
       indentUnit.of("  "),
       search({ top: true }),
       highlightSelectionMatches(),
+      linkClickExtension(() => this.ctx.openLink),
       c.zwnj.of(this.zwnjExt()),
       this.keymapExt(),
       c.smartPairs.of(this.smartPairsExt()),

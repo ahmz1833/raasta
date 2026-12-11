@@ -51,3 +51,18 @@ export function srcsetUrls(value: string): string[] {
     .map((part) => part.trim().split(/\s+/)[0] ?? "")
     .filter(Boolean);
 }
+
+/**
+ * Open a user-activated link through the host hook when present (VS Code webviews and CMSs
+ * must route navigation themselves); otherwise a new tab with no opener. Unsafe URLs are ignored.
+ */
+export function openLinkSafely(
+  href: string,
+  hook: ((href: string) => void) | undefined,
+  win: Pick<Window, "open"> | null | undefined,
+): boolean {
+  if (!href || !isSafeUrl(href, "link")) return false;
+  if (hook) hook(href);
+  else win?.open(href, "_blank", "noopener,noreferrer");
+  return true;
+}

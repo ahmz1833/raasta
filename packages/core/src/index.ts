@@ -56,5 +56,5 @@ export {
 } from "./jsx-props.js";
 export { parseLiteral, formatLiteral, type LiteralResult } from "./literal.js";
 export { normalizeMarkdownSource, normalizeMdastText, normalizePastedText } from "./normalize.js";
-export { isSafeUrl, URL_ATTRIBUTES, type UrlContext } from "./url.js";
+export { isSafeUrl, openLinkSafely, URL_ATTRIBUTES, type UrlContext } from "./url.js";
 export { diagnosticMessage } from "./diagnostic.js";

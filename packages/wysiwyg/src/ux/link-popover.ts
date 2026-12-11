@@ -1,5 +1,6 @@
 import { Plugin, TextSelection, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import { openLinkSafely } from "@raasta/core";
 import type { WysiwygPluginContext } from "./contract.js";
 import { linkRangeAt } from "./commands.js";
 import { directionAt } from "./bidi.js";
@@ -63,6 +64,11 @@ class LinkPopoverView {
     this.preview.append(this.hrefLabel, openBtn, editBtn, unlinkBtn);
     editBtn.addEventListener("click", () => this.view.dispatch(this.view.state.tr.setMeta(linkPopoverKey, { open: true })));
     openBtn.addEventListener("click", () => this.open());
+    // The label is a real anchor for accessibility, but navigation must go through the host hook.
+    this.hrefLabel.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.open();
+    });
     unlinkBtn.addEventListener("click", () => this.remove());
     this.preview.addEventListener("mousedown", (e) => {
       if ((e.target as HTMLElement).closest("button")) e.preventDefault();
@@ -239,9 +245,8 @@ class LinkPopoverView {
   }
 
   private open(): void {
-    const href = this.hrefLabel.getAttribute("href");
-    const win = this.dom.ownerDocument.defaultView;
-    if (href && win) win.open(href, "_blank", "noopener,noreferrer");
+    const href = this.hrefLabel.getAttribute("href") ?? "";
+    openLinkSafely(href, this.ctx.engine.openLink, this.dom.ownerDocument.defaultView);
   }
 
   destroy(): void {
