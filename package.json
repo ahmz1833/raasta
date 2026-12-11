@@ -8,7 +8,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/ahmz1833/raasta.git"
+    "url": "git+https://github.com/ahmz1833/raasta.git"
   },
   "homepage": "https://github.com/ahmz1833/raasta#readme",
   "bugs": {

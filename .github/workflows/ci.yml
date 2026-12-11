@@ -123,7 +123,7 @@ jobs:
             pnpm --dir "$pkg" pack --pack-destination "$pkg_tmp"
             for tarball in "$pkg_tmp"/*.tgz; do
               npx --yes publint "$tarball"
-              npx --yes @arethetypeswrong/cli "$tarball" --profile esm-only
+              npx --yes @arethetypeswrong/cli "$tarball" --profile esm-only --exclude-entrypoints style.css
             done
             echo "::endgroup::"
           done
