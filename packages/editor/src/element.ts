@@ -2,7 +2,7 @@
 import type { EditorController, EditorMode, EditorOptions, EditorPresetName, Locale, TextDirection, ThemeName } from "@raasta/core";
 import { createEditor } from "./controller.js";
 
-const ATTRS = ["preset", "mode", "locale", "dir", "theme", "placeholder", "readonly", "disabled", "name", "value", "format"] as const;
+const ATTRS = ["preset", "mode", "locale", "dir", "theme", "placeholder", "readonly", "disabled", "name", "value", "format", "style-nonce"] as const;
 
 export interface RaastaEditorElement extends HTMLElement {
   value: string;
@@ -73,6 +73,7 @@ function makeClass(): CustomElementConstructor {
       if (a("placeholder") != null) out.placeholder = a("placeholder")!;
       if (a("name")) out.name = a("name")!;
       if (a("format") === "md" || a("format") === "mdx") out.format = a("format") as "md" | "mdx";
+      if (a("style-nonce")) out.styleNonce = a("style-nonce")!;
       if (this.hasAttribute("readonly") || this.#disabled || this.hasAttribute("disabled")) out.readOnly = true;
       else if (base.readOnly === undefined) out.readOnly = false;
       return out;

@@ -69,7 +69,7 @@ export interface ImageDialogDeps {
   canUpload: boolean;
   canPick: boolean;
   accept: string;
-  insert(ref: { src: string; alt?: string; title?: string }): void;
+  insert(ref: { src: string; alt?: string; title?: string }): boolean | void;
   upload(files: File[]): Promise<AssetRef[]>;
   pick(): Promise<AssetRef[] | null>;
 }
@@ -77,7 +77,7 @@ export interface ImageDialogDeps {
 export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: () => void): DialogHandle {
   const doc = layer.ownerDocument;
   const { t } = d;
-  const src = h(doc, "input", { type: "url", name: "src", class: "rst-input", dir: "ltr", placeholder: "https://", autocomplete: "off" });
+  const src = h(doc, "input", { type: "text", inputmode: "url", name: "src", class: "rst-input", dir: "ltr", placeholder: "https://", autocomplete: "off" });
   const alt = h(doc, "input", { type: "text", name: "alt", class: "rst-input", dir: "auto" });
   const status = h(doc, "div", { class: "rst-dialog-status", "aria-live": "polite" });
   const file = h(doc, "input", { type: "file", accept: d.accept, hidden: true, "data-action": "file" });
@@ -93,6 +93,8 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
   );
   let dialog: DialogHandle;
   const done = (ref: AssetRef) => {
+    src.value = ref.url;
+    if (ref.alt && !alt.value) alt.value = ref.alt;
     dialog.close();
     d.insert({ src: ref.url, alt: ref.alt || alt.value || undefined, title: ref.title });
   };
@@ -119,8 +121,17 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
   if (d.canPick) {
     const lib = h(doc, "button", { type: "button", class: "rst-btn", "data-action": "library" }, icon(doc, ICONS.library), t("image.pick"));
     lib.addEventListener("click", async () => {
-      const refs = await d.pick();
-      if (refs?.[0]) done(refs[0]);
+      if (form.dataset.busy) return;
+      form.dataset.busy = "true";
+      try {
+        const refs = await d.pick();
+        if (refs?.[0]) done(refs[0]);
+        else if (dialog.el.isConnected) lib.focus();
+      } catch {
+        if (dialog.el.isConnected) lib.focus();
+      } finally {
+        delete form.dataset.busy;
+      }
     });
     actions.append(lib);
   }

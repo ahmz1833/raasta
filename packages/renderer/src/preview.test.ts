@@ -141,6 +141,37 @@ describe("createPreview", () => {
     expect(p.dom.querySelector(".rst-content")!.getAttribute("dir")).toBe("ltr");
     expect(blocksOf(p)[0]!.getAttribute("dir")).toBe("ltr");
   });
+
+  it("patches a single edited paragraph in-place without touching sibling blocks", () => {
+    const p = setup();
+    p.update("# عنوان\n\nپاراگراف اول\n\nپاراگراف دوم");
+    p.flush();
+    const [h1, p1, p2] = blocksOf(p);
+    p.update("# عنوان\n\nپاراگراف اول ویرایش‌شده\n\nپاراگراف دوم");
+    p.flush();
+    const after = blocksOf(p);
+    expect(after[0]).toBe(h1);
+    expect(after[1]).not.toBe(p1);
+    expect(after[1]!.textContent).toBe("پاراگراف اول ویرایش‌شده");
+    expect(after[1]!.getAttribute("data-source-line")).toBe("3");
+    expect(after[2]).toBe(p2);
+    expect(after[2]!.getAttribute("data-source-line")).toBe("5");
+  });
+
+  it("debounces rapid updates on large documents and flushes immediately on demand", async () => {
+    const p = setup();
+    const base = Array.from({ length: 120 }, (_, i) => `پاراگراف شمارهٔ ${i + 1} برای آزمایش کارایی پیش‌نمایش زنده.`).join("\n\n");
+    p.update(base);
+    p.flush();
+    const firstBefore = blocksOf(p)[0]!.textContent;
+    p.update(base.replace("شمارهٔ 1", "شمارهٔ 1 الف"));
+    p.update(base.replace("شمارهٔ 1", "شمارهٔ 1 الف ب"));
+    // Within 30ms of rapid edits on a >4KB doc, the debounced render should not have blocked yet.
+    await new Promise((r) => setTimeout(r, 30));
+    expect(blocksOf(p)[0]!.textContent).toBe(firstBefore);
+    p.flush();
+    expect(blocksOf(p)[0]!.textContent).toContain("شمارهٔ 1 الف ب");
+  });
 });
 
 describe("scroll mapping", () => {

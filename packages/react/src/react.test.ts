@@ -53,6 +53,42 @@ describe("<RaastaEditor>", () => {
     expect(ed.getValue()).toBe("ج");
   });
 
+  it("does not revert newer in-flight keystrokes when an earlier onChange value echoes back", () => {
+    const ref = createRef<EditorController>();
+    let setOuter: (v: string) => void = () => {};
+    let pendingState: string | null = null;
+    function App() {
+      const [v, setV] = useState("سلام");
+      setOuter = setV;
+      return createElement(RaastaEditor, {
+        ref,
+        value: v,
+        onChange: (next: string) => {
+          // Simulate React delaying the parent state update while the user keeps typing.
+          pendingState = next;
+        },
+        mode: "source",
+        injectStyles: false,
+      });
+    }
+    render(createElement(App));
+    const ed = ref.current!;
+    const spy = vi.spyOn(ed, "setValue");
+    // Keystroke 1 emits "سلام ا".
+    ed.setValue("سلام ا", { emit: true });
+    expect(pendingState).toBe("سلام ا");
+    // Keystroke 2 arrives before React commits "سلام ا".
+    ed.setValue("سلام اف", { emit: true });
+    // Now React commits the stale echo "سلام ا".
+    act(() => setOuter("سلام ا"));
+    // The wrapper must recognize "سلام ا" as an earlier echo and NOT revert "سلام اف".
+    expect(ed.getValue()).toBe("سلام اف");
+    expect(spy).toHaveBeenCalledTimes(2);
+    // A genuine external update still applies.
+    act(() => setOuter("متن جدید"));
+    expect(ed.getValue()).toBe("متن جدید");
+  });
+
   it("updates options live without recreating and reports mode changes", () => {
     const ref = createRef<EditorController>();
     const onModeChange = vi.fn();
@@ -104,5 +140,29 @@ describe("reactComponent", () => {
       await Promise.resolve();
     });
     expect(el.querySelector("aside")).toBeNull();
+  });
+
+  it("mounts reactComponent inside RaastaEditor without React flushSync warnings", () => {
+    const errors: unknown[][] = [];
+    const errSpy = vi.spyOn(console, "error").mockImplementation((...args) => errors.push(args));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation((...args) => errors.push(args));
+    try {
+      function Alert(props: { title?: string; children?: unknown }) {
+        return createElement("div", { "data-react": "true" }, props.title, props.children as never);
+      }
+      const specs = [reactComponent(Alert, { kind: "flow", hasChildren: true })];
+      render(
+        createElement(RaastaEditor, {
+          defaultValue: '<Alert title="نکته">\n\nمتن\n\n</Alert>\n',
+          components: specs,
+          injectStyles: false,
+        }),
+      );
+      expect(container.querySelector('[data-component="Alert"] [data-react="true"]')).not.toBeNull();
+      expect(errors.filter((a) => String(a[0]).includes("flushSync"))).toEqual([]);
+    } finally {
+      errSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
   });
 });

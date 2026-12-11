@@ -105,6 +105,40 @@ describe("shell per preset", () => {
     expect(ed.root.dataset.theme).toBe("dark");
     expect(ed.root.getAttribute("dir")).toBe("ltr");
   });
+
+  it("updateOptions keeps the editing surface attached and preserves focus", () => {
+    const ed = create({ value: "سلام دنیا" });
+    const eng = engines.last();
+    eng.dom.tabIndex = 0;
+    eng.dom.focus();
+    vi.spyOn(eng, "hasFocus").mockImplementation(() => document.activeElement === eng.dom);
+    const parentBefore = eng.dom.parentElement;
+    ed.updateOptions({ features: { normalizePersianOnPaste: false, showInvisibles: true } });
+    expect(eng.dom.parentElement).toBe(parentBefore);
+    expect(document.activeElement).toBe(eng.dom);
+
+    // If an engine drops focus during updateOptions, the controller restores it.
+    const origUpdate = eng.updateOptions;
+    eng.updateOptions = (opts) => {
+      origUpdate(opts);
+      eng.dom.blur();
+    };
+    ed.updateOptions({ chrome: { statusBar: false } });
+    expect(eng.calls).toContainEqual(["focus"]);
+  });
+
+  it("passes styleNonce cleanly to engines and never sets inline style attributes", () => {
+    const setAttr = vi.spyOn(Element.prototype, "setAttribute");
+    try {
+      const ed = create({ value: "# عنوان\n\nمتن", styleNonce: "nonce-1" });
+      expect(engines.last().ctx.options.styleNonce).toBe("nonce-1");
+      ed.updateOptions({ styleNonce: "nonce-2", chrome: { outline: true } });
+      expect(engines.last().ctx.options.styleNonce).toBe("nonce-2");
+      expect(setAttr.mock.calls.filter(([name]) => name.toLowerCase() === "style")).toEqual([]);
+    } finally {
+      setAttr.mockRestore();
+    }
+  });
 });
 
 describe("modes", () => {
@@ -356,6 +390,44 @@ describe("commands, dialogs and assets", () => {
     expect(engines.last().calls).toContainEqual(["exec", "image", { src: "https://x.test/p.png", alt: "عکس" }]);
   });
 
+  it("image library picker inserts across focus loss and falls back to insertMarkdown for custom schemes", async () => {
+    let resolvePick!: (refs: Array<{ url: string; alt?: string }> | null) => void;
+    const openPicker = vi.fn(
+      () =>
+        new Promise<Array<{ url: string; alt?: string }> | null>((r) => {
+          resolvePick = r;
+        }),
+    );
+    const ed = create({ assets: { openPicker } });
+    const eng = engines.last();
+    // Simulate an engine whose built-in image command rejects custom schemes like mock://.
+    eng.exec = ((cmd: string, args?: unknown) => {
+      eng.calls.push(["exec", cmd, args]);
+      return false;
+    }) as typeof eng.exec;
+
+    ed.exec("image");
+    const dlg = $(".rst-dialog[data-dialog='image']")!;
+    dlg.querySelector<HTMLElement>("[data-action='library']")!.click();
+    // Simulate focus shifting to a host modal outside the editor.
+    const externalBtn = document.createElement("button");
+    document.body.append(externalBtn);
+    externalBtn.focus();
+    resolvePick([{ url: "mock://samples/sample-2.svg", alt: "دریا" }]);
+    await nextFrame();
+    externalBtn.remove();
+
+    expect(eng.calls).toContainEqual(["insertMarkdown", "![دریا](mock://samples/sample-2.svg)"]);
+    expect($(".rst-dialog")).toBeNull();
+
+    // Unsafe schemes are still rejected.
+    ed.exec("image");
+    const form = $(".rst-dialog[data-dialog='image'] form") as HTMLFormElement;
+    (form.querySelector("input[name='src']") as HTMLInputElement).value = "javascript:alert(1)";
+    form.requestSubmit();
+    expect(eng.calls.filter(([c]) => c === "insertMarkdown")).toHaveLength(1);
+  });
+
   it("uploadFiles validates, reports progress and returns refs", async () => {
     const upload = vi.fn(async (f: File, ctx: { onProgress(n: number): void }) => {
       ctx.onProgress(1);
@@ -478,6 +550,8 @@ describe("styles", () => {
     if (styles.length) {
       expect(styles).toHaveLength(1);
       expect((styles[0] as HTMLStyleElement).nonce).toBe("abc");
+      injectStyles(shadow, { nonce: "def" });
+      expect((styles[0] as HTMLStyleElement).nonce).toBe("def");
     } else expect(adopted?.length).toBe(1);
     shadowHost.remove();
   });

@@ -3,6 +3,7 @@ import {
   createComponentRegistry,
   createPipeline,
   createTranslator,
+  isSafeUrl,
   pipelineOptionsFrom,
   resolveOptions,
   type AssetKind,
@@ -97,6 +98,13 @@ function sameDiagnostics(a: Diagnostic[], b: Diagnostic[]): boolean {
 
 function emptySelection(o: ResolvedEditorOptions): SelectionInfo {
   return { line: 1, dir: o.dir, dirOverride: "auto", empty: true, active: {}, selectedChars: 0, nearZwnj: false };
+}
+
+function formatImageMarkdown(ref: { src: string; alt?: string; title?: string }): string {
+  const alt = (ref.alt ?? "").replace(/[[\]\\]/g, "\\$&");
+  const src = /[\s()<>]/.test(ref.src) ? `<${ref.src.replace(/[<>]/g, encodeURIComponent)}>` : ref.src;
+  const title = ref.title ? ` "${ref.title.replace(/["\\]/g, "\\$&")}"` : "";
+  return `![${alt}](${src}${title})`;
 }
 
 export function createEditor(target: HTMLElement, options: EditorOptions & InternalEditorOptions = {}): EditorController {
@@ -226,7 +234,9 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       });
       outline.update(controller.getValue());
     }
-    root.replaceChildren(...[toolbar?.el, notices.el, body, statusbar?.el, overlay].filter((x): x is HTMLElement => !!x));
+    // Keep notices, body (hosting the live editing surface), and overlay attached so focus and selection survive chrome rebuilds.
+    if (toolbar) root.insertBefore(toolbar.el, notices.el);
+    if (statusbar) root.insertBefore(statusbar.el, overlay);
     if (outline) body.append(outline.el);
     updateChrome();
     toolbar?.layout();
@@ -567,8 +577,14 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         canPick: !!a?.openPicker,
         accept: a?.accept ?? "image/*",
         insert: (ref) => {
-          engine?.focus();
-          engine?.exec("image", { src: ref.src, alt: ref.alt, title: ref.title });
+          if (destroyed || !engine || o.readOnly || !isSafeUrl(ref.src, "image")) return false;
+          if (split?.isCollapsed() && split.getTab() === "preview") split.setTab("source");
+          engine.focus();
+          if (engine.exec("image", { src: ref.src, alt: ref.alt, title: ref.title })) return true;
+          if (!engine.can("image")) return false;
+          // Fallback for engines whose image command rejects host-resolved custom schemes (e.g. mock://, s3://).
+          engine.insertMarkdown(formatImageMarkdown(ref));
+          return true;
         },
         upload: uploadFiles,
         pick: () => pickAssets("image"),
@@ -802,6 +818,9 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     updateOptions(partial) {
       if (destroyed) return;
       pull();
+      const hadFocus = !!(engine?.hasFocus() || (doc.activeElement && engineHost.contains(doc.activeElement)));
+      const pos = capture();
+      if (pos && hadFocus) pos.focused = true;
       const { value: nextValue, mode: nextMode, ...rest } = partial;
       input = mergeOptions(input, rest);
       const prevLocale = o.locale;
@@ -823,18 +842,20 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         applyContainer();
       }
       if (!o.features.modes.includes(mode)) {
-        const pos = capture();
         const previous = mode;
         mode = o.features.modes.includes(o.mode) ? o.mode : o.features.modes[0]!;
         mountMode(pos);
         emit("modeChange", { mode, previous });
       } else if (pipelineChanged && engine) {
-        const pos = capture();
         destroyEngine();
         mountMode(pos);
-      } else engine?.updateOptions(o);
+      } else {
+        engine?.updateOptions(o);
+        if (hadFocus && engine && !engine.hasFocus()) engine.focus();
+      }
       if (nextMode && nextMode !== mode) controller.setMode(nextMode);
       if (nextValue !== undefined) controller.setValue(nextValue);
+      if (hadFocus && engine && !engine.hasFocus()) engine.focus();
       idle();
     },
     on(event, handler) {
@@ -888,6 +909,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   /* -------------------------------------------------------------- init */
   maybeInjectStyles();
   applyRootAttrs();
+  root.append(notices.el, body, overlay);
   target.append(root);
   root.addEventListener("keydown", onKeyDown);
   root.addEventListener("click", onClick);

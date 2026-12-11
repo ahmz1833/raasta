@@ -11,7 +11,6 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { createEditor } from "@raasta/editor";
 import type { ComponentRenderContext, EditorController, EditorMode, EditorOptions, MdxComponentSpec } from "@raasta/core";
@@ -73,14 +72,20 @@ export const RaastaEditor = forwardRef<EditorController | null, RaastaEditorProp
   const [editor, setEditor] = useState<EditorController | null>(null);
   const callbacks = useRef({ onChange, onModeChange });
   callbacks.current = { onChange, onModeChange };
+  const inFlight = useRef<string[]>([]);
   useImperativeHandle(ref, () => editor as EditorController, [editor]);
 
   useLayoutEffect(() => {
+    inFlight.current = [];
     const ed = createEditor(host.current!, {
       ...options,
       className: editorClassName,
       value: value ?? defaultValue ?? "",
-      onChange: (v, e) => callbacks.current.onChange?.(v, e),
+      onChange: (v, e) => {
+        inFlight.current.push(v);
+        if (inFlight.current.length > 64) inFlight.current.shift();
+        callbacks.current.onChange?.(v, e);
+      },
     });
     const off = ed.on("modeChange", ({ mode, previous }) => callbacks.current.onModeChange?.(mode, previous));
     setEditor(ed);
@@ -96,7 +101,15 @@ export const RaastaEditor = forwardRef<EditorController | null, RaastaEditorProp
   useOptionSync(editor, { ...options, className: editorClassName });
 
   useEffect(() => {
-    if (editor && value !== undefined && value !== editor.getValue()) editor.setValue(value);
+    if (!editor || value === undefined) return;
+    const idx = inFlight.current.lastIndexOf(value);
+    if (idx !== -1) {
+      // Echo of an earlier onChange; skip setValue so newer in-flight keystrokes are not reverted.
+      inFlight.current.splice(0, idx + 1);
+      return;
+    }
+    inFlight.current.length = 0;
+    if (value !== editor.getValue()) editor.setValue(value);
   }, [editor, value]);
 
   return createElement("div", { ref: host, className, style });
@@ -134,21 +147,22 @@ export function reactComponent<P extends object>(
     name,
     mount(el: HTMLElement, ctx: ComponentRenderContext) {
       const root = createRoot(el);
+      let disposed = false;
       const draw = (c: ComponentRenderContext) => {
+        if (disposed) return;
         const children = options.hasChildren ? createElement(Slot, { kind: options.kind, fragment: c.children }) : undefined;
-        const tree = createElement(Component, { ...(c.props as P) }, children);
-        // Synchronous when possible so the slot exists before the host looks for it.
-        try {
-          flushSync(() => root.render(tree));
-        } catch {
-          root.render(tree);
-        }
+        // Avoid flushSync: mount often runs inside a parent React commit (useLayoutEffect),
+        // and WYSIWYG's MutationObserver + Slot's ref handle async slot attachment.
+        root.render(createElement(Component, { ...(c.props as P) }, children));
       };
       draw(ctx);
       return {
         update: draw,
-        // Unmounting synchronously while another root renders triggers React warnings.
-        destroy: () => queueMicrotask(() => root.unmount()),
+        destroy() {
+          disposed = true;
+          // Unmounting synchronously while another root renders triggers React warnings.
+          queueMicrotask(() => root.unmount());
+        },
       };
     },
   };

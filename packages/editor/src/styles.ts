@@ -534,7 +534,7 @@ export function buildEditorCss(o: EditorCssOptions = {}): string {
 export const editorCss: string = buildEditorCss();
 
 const MARK = "__raasta";
-type Injected = { css: string };
+type Injected = { css: string; nonce?: string };
 const injected = new WeakMap<Document | ShadowRoot, Injected>();
 
 function supportsAdopted(root: Document | ShadowRoot): boolean {
@@ -560,7 +560,7 @@ export function injectStyles(root?: Document | ShadowRoot, opts: InjectStylesOpt
   if (!target) return;
   const css = opts.katexFontsUrl === undefined ? editorCss : buildEditorCss(opts);
   const prev = injected.get(target);
-  if (prev && prev.css === css) return;
+  if (prev && prev.css === css && prev.nonce === opts.nonce) return;
   if (supportsAdopted(target)) {
     const sheets = [...target.adoptedStyleSheets];
     let sheet = sheets.find((s) => (s as unknown as Record<string, unknown>)[MARK]);
@@ -571,7 +571,7 @@ export function injectStyles(root?: Document | ShadowRoot, opts: InjectStylesOpt
       // Prepended so host sheets (also possibly adopted) keep precedence.
       target.adoptedStyleSheets = [sheet, ...sheets];
     } else if (!prev || prev.css !== css) sheet.replaceSync(css);
-    injected.set(target, { css });
+    injected.set(target, { css, nonce: opts.nonce });
     return;
   }
   const doc = target instanceof Document ? target : target.ownerDocument;
@@ -580,11 +580,20 @@ export function injectStyles(root?: Document | ShadowRoot, opts: InjectStylesOpt
   if (!style) {
     style = doc.createElement("style");
     style.setAttribute("data-raasta", "");
-    if (opts.nonce) style.nonce = opts.nonce;
+    if (opts.nonce) {
+      style.nonce = opts.nonce;
+      style.setAttribute("nonce", opts.nonce);
+    }
+    style.textContent = css;
     parent.insertBefore(style, parent.firstChild);
+  } else {
+    if (opts.nonce && style.nonce !== opts.nonce) {
+      style.nonce = opts.nonce;
+      style.setAttribute("nonce", opts.nonce);
+    }
+    if (style.textContent !== css) style.textContent = css;
   }
-  if (style.textContent !== css) style.textContent = css;
-  injected.set(target, { css });
+  injected.set(target, { css, nonce: opts.nonce });
 }
 
 /**

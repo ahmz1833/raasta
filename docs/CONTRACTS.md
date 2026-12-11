@@ -86,6 +86,9 @@ regions as raw islands. Untouched documents never re-serialize (dirty tracking +
 | Slash menu | `.rst-slash-menu[role=listbox]` items `[role=option][data-slash-id]` (`aria-selected`) |
 | Bubble menu | `.rst-bubble-menu` buttons `button[data-command]` |
 | Mode-blocked notice | `.rst-notice[data-kind="mode-blocked"]` with `button[data-action="force"]` |
+| Image dialog | `.rst-dialog[data-dialog="image"]` (`input[name="src"]`, `input[name="alt"]`, `[data-action="upload|library|insert"]`, `input[data-action="file"]`) |
+| Component dialog | `.rst-dialog[data-dialog="component"]` items `button.rst-component-option[data-component="<Name>"]` |
+| Help dialog | `.rst-dialog[data-dialog="help"]` |
 | Islands | `.rst-island[data-island="code|math|raw|frontmatter"]` containing a `.cm-editor` |
 | Inline math | `.rst-math-inline` |
 | Component | `.rst-component[data-component="<Name>"]` |
