@@ -1,0 +1,24 @@
+import { defineConfig } from "vitest/config";
+
+const pkg = (name: string, environment: "node" | "jsdom") => ({
+  extends: true as const,
+  test: {
+    name,
+    root: `packages/${name}`,
+    environment,
+    include: ["src/**/*.test.ts", "test/**/*.test.ts"],
+  },
+});
+
+export default defineConfig({
+  test: {
+    projects: [
+      pkg("core", "node"),
+      pkg("renderer", "jsdom"),
+      pkg("source", "jsdom"),
+      pkg("wysiwyg", "jsdom"),
+      pkg("editor", "jsdom"),
+      pkg("react", "jsdom"),
+    ],
+  },
+});
