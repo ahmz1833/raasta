@@ -1,0 +1,39 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "آکولاد { و } و < در متن.",
+          "position": "1:1-1:27"
+        }
+      ],
+      "position": "1:1-1:27"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "ستاره * و زیرخط _ و [کروشه].",
+          "position": "3:1-3:32"
+        }
+      ],
+      "position": "3:1-3:32"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "نماد a < b و 2 * 3.",
+          "position": "5:1-5:22"
+        }
+      ],
+      "position": "5:1-5:22"
+    }
+  ],
+  "position": "1:1-6:1"
+}

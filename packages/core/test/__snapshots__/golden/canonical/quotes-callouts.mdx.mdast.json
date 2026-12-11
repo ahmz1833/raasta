@@ -1,0 +1,208 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "blockquote",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "نقل‌قول ساده",
+              "position": "1:3-1:15"
+            }
+          ],
+          "position": "1:3-1:15"
+        },
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "نقل‌قول تودرتو",
+                  "position": "3:5-3:19"
+                }
+              ],
+              "position": "3:5-3:19"
+            }
+          ],
+          "position": "3:3-3:19"
+        }
+      ],
+      "position": "1:1-3:19"
+    },
+    {
+      "type": "callout",
+      "kind": "note",
+      "title": "یادداشت",
+      "fold": null,
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "متن یادداشت با ",
+              "position": "6:3-6:18"
+            },
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "پررنگ",
+                  "position": "6:20-6:25"
+                }
+              ],
+              "position": "6:18-6:27"
+            },
+            {
+              "type": "text",
+              "value": ".",
+              "position": "6:27-6:28"
+            }
+          ],
+          "position": "6:3-6:28"
+        }
+      ],
+      "position": "5:1-6:28"
+    },
+    {
+      "type": "callout",
+      "kind": "warning",
+      "title": null,
+      "fold": null,
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "GitHub-style alert.",
+              "position": "9:3-9:22"
+            }
+          ],
+          "position": "9:3-9:22"
+        }
+      ],
+      "data": {
+        "kindSource": "WARNING"
+      },
+      "position": "8:1-9:22"
+    },
+    {
+      "type": "callout",
+      "kind": "tip",
+      "title": "نکتهٔ تاشو",
+      "fold": "-",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "بدنه",
+              "position": "12:3-12:7"
+            }
+          ],
+          "position": "12:3-12:7"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "start": null,
+          "spread": false,
+          "children": [
+            {
+              "type": "listItem",
+              "spread": false,
+              "checked": null,
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "مورد",
+                      "position": "14:5-14:9"
+                    }
+                  ],
+                  "position": "14:5-14:9"
+                }
+              ],
+              "position": "14:3-14:9"
+            }
+          ],
+          "position": "14:3-14:9"
+        }
+      ],
+      "position": "11:1-14:9"
+    },
+    {
+      "type": "callout",
+      "kind": "danger",
+      "title": null,
+      "fold": "+",
+      "children": [],
+      "position": "16:1-16:13"
+    },
+    {
+      "type": "callout",
+      "kind": "info",
+      "title": "عنوان",
+      "fold": null,
+      "children": [
+        {
+          "type": "code",
+          "lang": "js",
+          "meta": null,
+          "value": "const a = 1;",
+          "position": "20:3-22:6"
+        }
+      ],
+      "position": "18:1-22:6"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "callout",
+              "kind": "note",
+              "title": "داخل فهرست",
+              "fold": null,
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "متن",
+                      "position": "25:5-25:8"
+                    }
+                  ],
+                  "position": "25:5-25:8"
+                }
+              ],
+              "position": "24:3-25:8"
+            }
+          ],
+          "position": "24:1-25:8"
+        }
+      ],
+      "position": "24:1-25:8"
+    }
+  ],
+  "position": "1:1-26:1"
+}

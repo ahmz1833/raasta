@@ -1,0 +1,194 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "mdxJsxFlowElement",
+      "name": "Callout",
+      "attributes": [
+        {
+          "type": "mdxJsxAttribute",
+          "name": "type",
+          "value": "info",
+          "position": "1:10-1:21"
+        },
+        {
+          "type": "mdxJsxAttribute",
+          "name": "title",
+          "value": "توجه",
+          "position": "1:22-1:34"
+        },
+        {
+          "type": "mdxJsxAttribute",
+          "name": "count",
+          "value": {
+            "type": "mdxJsxAttributeValueExpression",
+            "value": "3",
+            "data": {
+              "estree": "[estree]"
+            }
+          },
+          "position": "1:35-1:44"
+        },
+        {
+          "type": "mdxJsxAttribute",
+          "name": "open",
+          "value": null,
+          "position": "1:45-1:49"
+        },
+        {
+          "type": "mdxJsxAttribute",
+          "name": "data",
+          "value": {
+            "type": "mdxJsxAttributeValueExpression",
+            "value": "{ a: [1, \"x\"] }",
+            "data": {
+              "estree": "[estree]"
+            }
+          },
+          "position": "1:50-1:72"
+        }
+      ],
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "متن ",
+              "position": "2:3-2:7"
+            },
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "داخل",
+                  "position": "2:9-2:13"
+                }
+              ],
+              "position": "2:7-2:15"
+            },
+            {
+              "type": "text",
+              "value": " کامپوننت.",
+              "position": "2:15-2:25"
+            }
+          ],
+          "position": "2:3-2:25"
+        }
+      ],
+      "position": "1:1-3:11"
+    },
+    {
+      "type": "mdxJsxFlowElement",
+      "name": "Video",
+      "attributes": [
+        {
+          "type": "mdxJsxAttribute",
+          "name": "src",
+          "value": "https://example.com/v.mp4",
+          "position": "5:8-5:39"
+        },
+        {
+          "type": "mdxJsxAttribute",
+          "name": "autoplay",
+          "value": {
+            "type": "mdxJsxAttributeValueExpression",
+            "value": "false",
+            "data": {
+              "estree": "[estree]"
+            }
+          },
+          "position": "5:40-5:56"
+        }
+      ],
+      "children": [],
+      "position": "5:1-5:59"
+    },
+    {
+      "type": "mdxJsxFlowElement",
+      "name": "Unknown",
+      "attributes": [
+        {
+          "type": "mdxJsxAttribute",
+          "name": "prop",
+          "value": "x",
+          "position": "7:10-7:18"
+        }
+      ],
+      "children": [],
+      "position": "7:1-7:21"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "متن با ",
+          "position": "9:1-9:8"
+        },
+        {
+          "type": "mdxJsxTextElement",
+          "name": "Badge",
+          "attributes": [
+            {
+              "type": "mdxJsxAttribute",
+              "name": "color",
+              "value": "green",
+              "position": "9:15-9:28"
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "value": "برچسب",
+              "position": "9:29-9:34"
+            }
+          ],
+          "position": "9:8-9:42"
+        },
+        {
+          "type": "text",
+          "value": " درون‌خطی.",
+          "position": "9:42-9:52"
+        }
+      ],
+      "position": "9:1-9:52"
+    },
+    {
+      "type": "mdxJsxFlowElement",
+      "name": "div",
+      "attributes": [
+        {
+          "type": "mdxJsxAttribute",
+          "name": "align",
+          "value": "center",
+          "position": "11:6-11:20"
+        }
+      ],
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "HTML خام",
+              "position": "12:3-12:11"
+            }
+          ],
+          "position": "12:3-12:11"
+        }
+      ],
+      "position": "11:1-13:7"
+    },
+    {
+      "type": "mdxFlowExpression",
+      "value": "/* یک توضیح */",
+      "position": "15:1-15:17",
+      "data": {
+        "estree": "[estree]"
+      }
+    }
+  ],
+  "position": "1:1-16:1"
+}

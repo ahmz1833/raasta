@@ -1,0 +1,123 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 1,
+      "children": [
+        {
+          "type": "text",
+          "value": "عنوان",
+          "position": "1:3-1:8"
+        }
+      ],
+      "position": "1:1-1:8"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "متن با {آکولاد} و a < b و ",
+          "position": "3:1-3:27"
+        },
+        {
+          "type": "inlineCode",
+          "value": "<code>",
+          "position": "3:27-3:35"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "3:35-3:36"
+        }
+      ],
+      "position": "3:1-3:36"
+    },
+    {
+      "type": "html",
+      "value": "<details>\n<summary>خلاصه</summary>",
+      "position": "5:1-6:25"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "محتوای ",
+          "position": "8:1-8:8"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "پنهان",
+              "position": "8:10-8:15"
+            }
+          ],
+          "position": "8:8-8:17"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "8:17-8:18"
+        }
+      ],
+      "position": "8:1-8:18"
+    },
+    {
+      "type": "html",
+      "value": "</details>",
+      "position": "10:1-10:11"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "مورد",
+                  "position": "12:3-12:7"
+                }
+              ],
+              "position": "12:3-12:7"
+            }
+          ],
+          "position": "12:1-12:7"
+        },
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "{مورد دوم}",
+                  "position": "13:3-13:13"
+                }
+              ],
+              "position": "13:3-13:13"
+            }
+          ],
+          "position": "13:1-13:13"
+        }
+      ],
+      "position": "12:1-13:13"
+    }
+  ],
+  "position": "1:1-14:1"
+}

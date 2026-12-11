@@ -1,0 +1,58 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "code",
+      "lang": "ts",
+      "meta": null,
+      "value": "// توضیح فارسی در کد\nconst پیام = \"سلام\"; // ي و ك عربی دست‌نخورده",
+      "position": "1:1-4:4"
+    },
+    {
+      "type": "code",
+      "lang": "md",
+      "meta": null,
+      "value": "```js\nnested\n```",
+      "position": "6:1-10:5"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "متن با ",
+          "position": "12:1-12:8"
+        },
+        {
+          "type": "inlineCode",
+          "value": "inline code",
+          "position": "12:8-12:21"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "12:21-12:24"
+        },
+        {
+          "type": "inlineCode",
+          "value": "کد فارسی",
+          "position": "12:24-12:34"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "12:34-12:35"
+        }
+      ],
+      "position": "12:1-12:35"
+    },
+    {
+      "type": "code",
+      "lang": null,
+      "meta": null,
+      "value": "no language",
+      "position": "14:1-16:4"
+    }
+  ],
+  "position": "1:1-17:1"
+}

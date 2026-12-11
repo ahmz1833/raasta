@@ -1,0 +1,67 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "mdxJsxFlowElement",
+      "name": "Note",
+      "attributes": [],
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "متن بدون تورفتگی",
+              "position": "2:1-2:17"
+            }
+          ],
+          "position": "2:1-2:17"
+        }
+      ],
+      "position": "1:1-3:8"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "متن با ",
+          "position": "5:1-5:8"
+        },
+        {
+          "type": "mdxTextExpression",
+          "value": " نه ",
+          "position": "5:8-5:14",
+          "data": {
+            "estree": "[estree]"
+          }
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "5:14-5:17"
+        },
+        {
+          "type": "mdxJsxTextElement",
+          "name": "b",
+          "attributes": [],
+          "children": [
+            {
+              "type": "text",
+              "value": "تگ",
+              "position": "5:20-5:22"
+            }
+          ],
+          "position": "5:17-5:26"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "5:26-5:27"
+        }
+      ],
+      "position": "5:1-5:27"
+    }
+  ],
+  "position": "1:1-6:1"
+}

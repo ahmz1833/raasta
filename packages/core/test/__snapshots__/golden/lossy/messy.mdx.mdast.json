@@ -1,0 +1,170 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 1,
+      "children": [
+        {
+          "type": "text",
+          "value": "Setext Heading",
+          "position": "1:1-1:15"
+        }
+      ],
+      "position": "1:1-2:15"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "star bullet",
+                  "position": "4:3-4:14"
+                }
+              ],
+              "position": "4:3-4:14"
+            }
+          ],
+          "position": "4:1-4:14"
+        }
+      ],
+      "position": "4:1-4:14"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "plus bullet",
+                  "position": "5:3-5:14"
+                }
+              ],
+              "position": "5:3-5:14"
+            }
+          ],
+          "position": "5:1-5:14"
+        }
+      ],
+      "position": "5:1-5:14"
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "start": 1,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": null,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "paren list",
+                  "position": "7:4-7:14"
+                }
+              ],
+              "position": "7:4-7:14"
+            }
+          ],
+          "position": "7:1-7:14"
+        }
+      ],
+      "position": "7:1-7:14"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "strong",
+              "position": "9:3-9:9"
+            }
+          ],
+          "position": "9:1-9:11"
+        },
+        {
+          "type": "text",
+          "value": " and ",
+          "position": "9:11-9:16"
+        },
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "em",
+              "position": "9:17-9:19"
+            }
+          ],
+          "position": "9:16-9:20"
+        }
+      ],
+      "position": "9:1-9:20"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "**«متن»**‌ها بدون فاصله.",
+          "position": "11:1-11:25"
+        }
+      ],
+      "position": "11:1-11:25"
+    },
+    {
+      "type": "callout",
+      "kind": "note",
+      "title": "Title",
+      "fold": null,
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "body after blank",
+              "position": "15:3-15:19"
+            }
+          ],
+          "position": "15:3-15:19"
+        }
+      ],
+      "position": "13:1-15:19"
+    },
+    {
+      "type": "thematicBreak",
+      "position": "17:1-17:4"
+    }
+  ],
+  "position": "1:1-18:1"
+}

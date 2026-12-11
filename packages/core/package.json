@@ -1,0 +1,77 @@
+{
+  "name": "@raasta/core",
+  "version": "0.1.0",
+  "description": "Contracts, config presets, MDX pipeline and Persian/BiDi utilities for the Raasta editor",
+  "license": "MIT",
+  "author": "",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OWNER/raasta.git",
+    "directory": "packages/core"
+  },
+  "keywords": [
+    "persian",
+    "rtl",
+    "bidi",
+    "markdown",
+    "mdx",
+    "editor"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run --project core"
+  },
+  "dependencies": {
+    "@types/hast": "^3.0.5",
+    "@types/mdast": "^4.0.4",
+    "@types/unist": "^3.0.3",
+    "estree-util-is-identifier-name": "^3.0.0",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-frontmatter": "^2.0.1",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-gfm-autolink-literal": "^2.1.2",
+    "mdast-util-math": "^3.0.0",
+    "mdast-util-mdx": "^3.0.0",
+    "mdast-util-mdx-jsx": "^3.2.2",
+    "mdast-util-to-markdown": "^2.2.6",
+    "micromark": "^4.0.3",
+    "micromark-extension-frontmatter": "^2.0.0",
+    "micromark-extension-gfm": "^3.0.0",
+    "micromark-extension-math": "^3.1.0",
+    "micromark-extension-mdx-jsx": "^3.0.2",
+    "micromark-extension-mdx-md": "^2.0.0",
+    "micromark-extension-mdxjs": "^3.0.0",
+    "micromark-util-types": "^2.0.3",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
+    "unified": "^11.0.5",
+    "unist-util-position": "^5.0.0",
+    "unist-util-visit": "^5.2.0",
+    "vfile": "^6.0.3",
+    "vfile-message": "^4.0.4"
+  }
+}

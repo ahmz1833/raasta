@@ -1,0 +1,245 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "کتاب",
+              "position": "1:2-1:6"
+            }
+          ],
+          "position": "1:1-1:7"
+        },
+        {
+          "type": "text",
+          "value": "‌ها را خواندم.",
+          "position": "1:7-1:21"
+        }
+      ],
+      "position": "1:1-1:21"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "سلام",
+              "position": "3:3-3:7"
+            }
+          ],
+          "position": "3:1-3:9"
+        },
+        {
+          "type": "text",
+          "value": "، حالت چطور است؟",
+          "position": "3:9-3:25"
+        }
+      ],
+      "position": "3:1-3:25"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "کتاب‌",
+          "position": "5:1-5:6"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "ها",
+              "position": "5:8-5:10"
+            }
+          ],
+          "position": "5:6-5:12"
+        },
+        {
+          "type": "text",
+          "value": " و می‌",
+          "position": "5:12-5:18"
+        },
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "روم",
+              "position": "5:19-5:22"
+            }
+          ],
+          "position": "5:18-5:23"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "5:23-5:24"
+        }
+      ],
+      "position": "5:1-5:24"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "این ",
+          "position": "7:1-7:5"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "«متن»",
+              "position": "7:7-7:12"
+            }
+          ],
+          "position": "7:5-7:14"
+        },
+        {
+          "type": "text",
+          "value": " است و ",
+          "position": "7:14-7:21"
+        },
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "«نقل»",
+              "position": "7:22-7:27"
+            }
+          ],
+          "position": "7:21-7:28"
+        },
+        {
+          "type": "text",
+          "value": " هم.",
+          "position": "7:28-7:32"
+        }
+      ],
+      "position": "7:1-7:32"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "«متن»",
+              "position": "9:3-9:8"
+            }
+          ],
+          "position": "9:1-9:10"
+        },
+        {
+          "type": "text",
+          "value": "‌ها بدون فاصله.",
+          "position": "9:10-9:30"
+        }
+      ],
+      "position": "9:1-9:30"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "آیا ",
+          "position": "11:1-11:5"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "درست",
+              "position": "11:7-11:11"
+            }
+          ],
+          "position": "11:5-11:13"
+        },
+        {
+          "type": "text",
+          "value": "؟ بله ",
+          "position": "11:13-11:19"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "درست",
+              "position": "11:21-11:25"
+            }
+          ],
+          "position": "11:19-11:27"
+        },
+        {
+          "type": "text",
+          "value": "؛ حتماً.",
+          "position": "11:27-11:35"
+        }
+      ],
+      "position": "11:1-11:35"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "هر دو",
+                  "position": "13:4-13:9"
+                }
+              ],
+              "position": "13:2-13:11"
+            }
+          ],
+          "position": "13:1-13:12"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "13:12-13:15"
+        },
+        {
+          "type": "delete",
+          "children": [
+            {
+              "type": "text",
+              "value": "خط‌خورده",
+              "position": "13:17-13:25"
+            }
+          ],
+          "position": "13:15-13:27"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "13:27-13:28"
+        }
+      ],
+      "position": "13:1-13:28"
+    }
+  ],
+  "position": "1:1-14:1"
+}

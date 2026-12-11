@@ -1,0 +1,291 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 1,
+      "children": [
+        {
+          "type": "text",
+          "value": "راهنمای Markdown",
+          "position": "1:3-1:19"
+        }
+      ],
+      "position": "1:1-1:19"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "متن با {آکولاد} و {{ template }} و a < b و x > y بدون escape.",
+          "position": "3:1-3:62"
+        }
+      ],
+      "position": "3:1-3:62"
+    },
+    {
+      "type": "html",
+      "value": "<div align=\"center\">\n  <img src=\"logo.png\" alt=\"لوگو\">\n</div>",
+      "position": "5:1-7:7"
+    },
+    {
+      "type": "html",
+      "value": "<!-- توضیح HTML -->",
+      "position": "9:1-9:20"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "پاراگراف با ",
+          "position": "11:1-11:13"
+        },
+        {
+          "type": "html",
+          "value": "<kbd>",
+          "position": "11:13-11:18"
+        },
+        {
+          "type": "text",
+          "value": "Ctrl",
+          "position": "11:18-11:22"
+        },
+        {
+          "type": "html",
+          "value": "</kbd>",
+          "position": "11:22-11:28"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "11:28-11:31"
+        },
+        {
+          "type": "html",
+          "value": "<br>",
+          "position": "11:31-11:35"
+        },
+        {
+          "type": "text",
+          "value": " درون‌خطی.",
+          "position": "11:35-11:45"
+        }
+      ],
+      "position": "11:1-11:45"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "link",
+          "title": null,
+          "url": "https://example.com",
+          "children": [
+            {
+              "type": "text",
+              "value": "https://example.com",
+              "position": "13:2-13:21"
+            }
+          ],
+          "position": "13:1-13:22"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "13:22-13:25"
+        },
+        {
+          "type": "link",
+          "title": null,
+          "url": "https://example.org",
+          "children": [
+            {
+              "type": "text",
+              "value": "https://example.org",
+              "position": "13:25-13:44"
+            }
+          ],
+          "position": "13:25-13:44"
+        }
+      ],
+      "position": "13:1-13:44"
+    },
+    {
+      "type": "callout",
+      "kind": "note",
+      "title": "یادداشت",
+      "fold": null,
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "متن.",
+              "position": "16:3-16:7"
+            }
+          ],
+          "position": "16:3-16:7"
+        }
+      ],
+      "position": "15:1-16:7"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "start": null,
+      "spread": false,
+      "children": [
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": true,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "کار",
+                  "position": "18:7-18:10"
+                }
+              ],
+              "position": "18:7-18:10"
+            }
+          ],
+          "position": "18:1-18:10"
+        },
+        {
+          "type": "listItem",
+          "spread": false,
+          "checked": false,
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "کار دیگر",
+                  "position": "19:7-19:15"
+                }
+              ],
+              "position": "19:7-19:15"
+            }
+          ],
+          "position": "19:1-19:15"
+        }
+      ],
+      "position": "18:1-19:15"
+    },
+    {
+      "type": "table",
+      "align": [
+        null,
+        null
+      ],
+      "children": [
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "ستون",
+                  "position": "21:3-21:7"
+                }
+              ],
+              "position": "21:1-21:8"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "col",
+                  "position": "21:10-21:13"
+                }
+              ],
+              "position": "21:8-21:17"
+            }
+          ],
+          "position": "21:1-21:17"
+        },
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "{x}",
+                  "position": "23:3-23:6"
+                }
+              ],
+              "position": "23:1-23:8"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "1 < 2",
+                  "position": "23:10-23:15"
+                }
+              ],
+              "position": "23:8-23:17"
+            }
+          ],
+          "position": "23:1-23:17"
+        }
+      ],
+      "position": "21:1-23:17"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "inlineMath",
+          "value": "x^2",
+          "data": {
+            "hName": "code",
+            "hProperties": {
+              "className": [
+                "language-math",
+                "math-inline"
+              ]
+            },
+            "hChildren": [
+              {
+                "type": "text",
+                "value": "x^2"
+              }
+            ]
+          },
+          "position": "25:1-25:6"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "25:6-25:9"
+        },
+        {
+          "type": "inlineCode",
+          "value": "{code}",
+          "position": "25:9-25:17"
+        },
+        {
+          "type": "text",
+          "value": ".",
+          "position": "25:17-25:18"
+        }
+      ],
+      "position": "25:1-25:18"
+    }
+  ],
+  "position": "1:1-26:1"
+}

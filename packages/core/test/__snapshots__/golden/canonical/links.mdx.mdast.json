@@ -1,0 +1,131 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "link",
+          "title": "عنوان",
+          "url": "https://fa.wikipedia.org/wiki/ایران",
+          "children": [
+            {
+              "type": "text",
+              "value": "پیوند فارسی",
+              "position": "1:2-1:13"
+            }
+          ],
+          "position": "1:1-1:59"
+        }
+      ],
+      "position": "1:1-1:59"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "image",
+          "title": null,
+          "url": "./img.png",
+          "alt": "تصویر",
+          "position": "3:1-3:20"
+        }
+      ],
+      "position": "3:1-3:20"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "نشانی ",
+          "position": "5:1-5:7"
+        },
+        {
+          "type": "link",
+          "title": null,
+          "url": "https://example.com/path",
+          "children": [
+            {
+              "type": "text",
+              "value": "https://example.com/path",
+              "position": "5:7-5:31"
+            }
+          ],
+          "position": "5:7-5:31"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "5:31-5:34"
+        },
+        {
+          "type": "link",
+          "title": null,
+          "url": "http://www.example.org/فارسی",
+          "children": [
+            {
+              "type": "text",
+              "value": "www.example.org/فارسی",
+              "position": "5:34-5:55"
+            }
+          ],
+          "position": "5:34-5:55"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "5:55-5:58"
+        },
+        {
+          "type": "link",
+          "title": null,
+          "url": "mailto:a@b.co",
+          "children": [
+            {
+              "type": "text",
+              "value": "a@b.co",
+              "position": "5:58-5:64"
+            }
+          ],
+          "position": "5:58-5:64"
+        },
+        {
+          "type": "text",
+          "value": " در متن.",
+          "position": "5:64-5:72"
+        }
+      ],
+      "position": "5:1-5:72"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "linkReference",
+          "children": [
+            {
+              "type": "text",
+              "value": "ref link",
+              "position": "7:2-7:10"
+            }
+          ],
+          "position": "7:1-7:16",
+          "label": "ref",
+          "identifier": "ref",
+          "referenceType": "full"
+        }
+      ],
+      "position": "7:1-7:16"
+    },
+    {
+      "type": "definition",
+      "identifier": "ref",
+      "label": "ref",
+      "title": null,
+      "url": "https://example.com",
+      "position": "9:1-9:27"
+    }
+  ],
+  "position": "1:1-10:1"
+}

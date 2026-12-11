@@ -1,0 +1,80 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "فرمول ",
+          "position": "1:1-1:7"
+        },
+        {
+          "type": "inlineMath",
+          "value": "E = mc^2",
+          "data": {
+            "hName": "code",
+            "hProperties": {
+              "className": [
+                "language-math",
+                "math-inline"
+              ]
+            },
+            "hChildren": [
+              {
+                "type": "text",
+                "value": "E = mc^2"
+              }
+            ]
+          },
+          "position": "1:7-1:17"
+        },
+        {
+          "type": "text",
+          "value": " در متن فارسی.",
+          "position": "1:17-1:31"
+        }
+      ],
+      "position": "1:1-1:31"
+    },
+    {
+      "type": "math",
+      "meta": null,
+      "value": "\\int_0^1 x^2 \\, dx = \\frac{1}{3}",
+      "data": {
+        "hName": "pre",
+        "hChildren": [
+          {
+            "type": "element",
+            "tagName": "code",
+            "properties": {
+              "className": [
+                "language-math",
+                "math-display"
+              ]
+            },
+            "children": [
+              {
+                "type": "text",
+                "value": "\\int_0^1 x^2 \\, dx = \\frac{1}{3}"
+              }
+            ]
+          }
+        ]
+      },
+      "position": "3:1-5:3"
+    },
+    {
+      "type": "paragraph",
+      "children": [
+        {
+          "type": "text",
+          "value": "قیمت $5 است.",
+          "position": "7:1-7:14"
+        }
+      ],
+      "position": "7:1-7:14"
+    }
+  ],
+  "position": "1:1-8:1"
+}

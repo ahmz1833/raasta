@@ -1,0 +1,134 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`broken fixtures > bad-attribute.mdx reports an mdx-syntax error with a position 1`] = `
+[
+  {
+    "code": "mdx-syntax",
+    "column": 1,
+    "from": 12,
+    "line": 4,
+    "message": "MDX syntax error: Unexpected character \`/\` (U+002F) before attribute value, expected a character that can start an attribute value, such as \`"\`, \`'\`, or \`{\`",
+    "params": {
+      "detail": "Unexpected character \`/\` (U+002F) before attribute value, expected a character that can start an attribute value, such as \`"\`, \`'\`, or \`{\`",
+    },
+    "severity": "error",
+    "to": 13,
+  },
+]
+`;
+
+exports[`broken fixtures > bad-expression.mdx reports an mdx-syntax error with a position 1`] = `
+[
+  {
+    "code": "mdx-syntax",
+    "column": 8,
+    "from": 7,
+    "line": 1,
+    "message": "MDX syntax error: Could not parse expression with acorn",
+    "params": {
+      "detail": "Could not parse expression with acorn",
+    },
+    "severity": "error",
+    "to": 8,
+  },
+]
+`;
+
+exports[`broken fixtures > mismatch.mdx reports an mdx-syntax error with a position 1`] = `
+[
+  {
+    "code": "mdx-syntax",
+    "column": 1,
+    "from": 5,
+    "line": 3,
+    "message": "MDX syntax error: Unexpected closing tag \`</b>\`, expected corresponding closing tag for \`<a>\` (1:1-1:4)",
+    "params": {
+      "detail": "Unexpected closing tag \`</b>\`, expected corresponding closing tag for \`<a>\` (1:1-1:4)",
+    },
+    "severity": "error",
+    "to": 9,
+  },
+]
+`;
+
+exports[`broken fixtures > unclosed.mdx reports an mdx-syntax error with a position 1`] = `
+[
+  {
+    "code": "mdx-syntax",
+    "column": 1,
+    "from": 0,
+    "line": 1,
+    "message": "MDX syntax error: Expected a closing tag for \`<Callout>\` (1:1-1:22)",
+    "params": {
+      "detail": "Expected a closing tag for \`<Callout>\` (1:1-1:22)",
+    },
+    "severity": "error",
+    "to": 21,
+  },
+]
+`;
+
+exports[`golden canonical fixtures > code.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > escapes.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > frontmatter.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > headings.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > jsx.mdx > reports the snapshotted diagnostics 1`] = `
+[
+  {
+    "code": "unknown-component",
+    "column": 1,
+    "from": 170,
+    "line": 7,
+    "message": "Unknown component <Unknown>",
+    "params": {
+      "name": "Unknown",
+    },
+    "severity": "warning",
+    "to": 190,
+  },
+]
+`;
+
+exports[`golden canonical fixtures > links.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > lists.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > math.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > quotes-callouts.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > tables.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden canonical fixtures > zwnj-emphasis.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden lossy fixtures > messy.mdx > reports the snapshotted diagnostics 1`] = `[]`;
+
+exports[`golden lossy fixtures > raw-text.mdx > reports the snapshotted diagnostics 1`] = `
+[
+  {
+    "code": "unknown-component",
+    "column": 1,
+    "from": 0,
+    "line": 1,
+    "message": "Unknown component <Note>",
+    "params": {
+      "name": "Note",
+    },
+    "severity": "warning",
+    "to": 6,
+  },
+  {
+    "code": "expression-disallowed",
+    "column": 8,
+    "from": 40,
+    "line": 5,
+    "message": "JavaScript expressions are not allowed; escape the brace as \\{",
+    "severity": "error",
+    "to": 46,
+  },
+]
+`;

@@ -1,0 +1,206 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "table",
+      "align": [
+        "left",
+        "center",
+        "right"
+      ],
+      "children": [
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "ستون",
+                  "position": "1:3-1:7"
+                }
+              ],
+              "position": "1:1-1:8"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "column",
+                  "position": "1:10-1:16"
+                }
+              ],
+              "position": "1:8-1:17"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "عدد",
+                  "position": "1:19-1:22"
+                }
+              ],
+              "position": "1:17-1:24"
+            }
+          ],
+          "position": "1:1-1:24"
+        },
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "متن",
+                  "position": "3:3-3:6"
+                }
+              ],
+              "position": "3:1-3:8"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "text",
+                  "position": "3:11-3:15"
+                }
+              ],
+              "position": "3:8-3:17"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "۱۲",
+                  "position": "3:20-3:22"
+                }
+              ],
+              "position": "3:17-3:24"
+            }
+          ],
+          "position": "3:1-3:24"
+        },
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "inlineCode",
+                  "value": "کد",
+                  "position": "4:3-4:7"
+                }
+              ],
+              "position": "4:1-4:8"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "strong",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b",
+                      "position": "4:13-4:14"
+                    }
+                  ],
+                  "position": "4:11-4:16"
+                }
+              ],
+              "position": "4:8-4:17"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "3",
+                  "position": "4:21-4:22"
+                }
+              ],
+              "position": "4:17-4:24"
+            }
+          ],
+          "position": "4:1-4:24"
+        }
+      ],
+      "position": "1:1-4:24"
+    },
+    {
+      "type": "table",
+      "align": [
+        null,
+        null
+      ],
+      "children": [
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "a",
+                  "position": "6:3-6:4"
+                }
+              ],
+              "position": "6:1-6:5"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "ب",
+                  "position": "6:7-6:8"
+                }
+              ],
+              "position": "6:5-6:10"
+            }
+          ],
+          "position": "6:1-6:10"
+        },
+        {
+          "type": "tableRow",
+          "children": [
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "x",
+                  "position": "8:3-8:4"
+                }
+              ],
+              "position": "8:1-8:5"
+            },
+            {
+              "type": "tableCell",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "ی",
+                  "position": "8:7-8:8"
+                }
+              ],
+              "position": "8:5-8:10"
+            }
+          ],
+          "position": "8:1-8:10"
+        }
+      ],
+      "position": "6:1-8:10"
+    }
+  ],
+  "position": "1:1-9:1"
+}

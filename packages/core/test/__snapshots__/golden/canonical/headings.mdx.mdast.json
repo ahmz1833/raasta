@@ -1,0 +1,110 @@
+{
+  "type": "root",
+  "children": [
+    {
+      "type": "heading",
+      "depth": 1,
+      "children": [
+        {
+          "type": "text",
+          "value": "عنوان اصلی",
+          "position": "1:3-1:13"
+        }
+      ],
+      "position": "1:1-1:13"
+    },
+    {
+      "type": "heading",
+      "depth": 2,
+      "children": [
+        {
+          "type": "text",
+          "value": "بخش دوم: معرفی ",
+          "position": "3:4-3:19"
+        },
+        {
+          "type": "inlineCode",
+          "value": "raasta",
+          "position": "3:19-3:27"
+        }
+      ],
+      "position": "3:1-3:27"
+    },
+    {
+      "type": "heading",
+      "depth": 3,
+      "children": [
+        {
+          "type": "text",
+          "value": "Heading in English",
+          "position": "5:5-5:23"
+        }
+      ],
+      "position": "5:1-5:23"
+    },
+    {
+      "type": "heading",
+      "depth": 4,
+      "children": [
+        {
+          "type": "text",
+          "value": "عنوان با ",
+          "position": "7:6-7:15"
+        },
+        {
+          "type": "strong",
+          "children": [
+            {
+              "type": "text",
+              "value": "پررنگ",
+              "position": "7:17-7:22"
+            }
+          ],
+          "position": "7:15-7:24"
+        },
+        {
+          "type": "text",
+          "value": " و ",
+          "position": "7:24-7:27"
+        },
+        {
+          "type": "emphasis",
+          "children": [
+            {
+              "type": "text",
+              "value": "مورب",
+              "position": "7:28-7:32"
+            }
+          ],
+          "position": "7:27-7:33"
+        }
+      ],
+      "position": "7:1-7:33"
+    },
+    {
+      "type": "heading",
+      "depth": 5,
+      "children": [
+        {
+          "type": "text",
+          "value": "۱. عنوان شماره‌دار",
+          "position": "9:7-9:25"
+        }
+      ],
+      "position": "9:1-9:25"
+    },
+    {
+      "type": "heading",
+      "depth": 6,
+      "children": [
+        {
+          "type": "text",
+          "value": "عنوان ششم",
+          "position": "11:8-11:17"
+        }
+      ],
+      "position": "11:1-11:17"
+    }
+  ],
+  "position": "1:1-12:1"
+}
