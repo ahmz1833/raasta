@@ -1,0 +1,355 @@
+import {
+  MODE_KEYS,
+  type CommandArg,
+  type CommandId,
+  type EditorEngine,
+  type EngineContext,
+  type EngineFactory,
+  type ResolvedEditorOptions,
+  type SelectionInfo,
+} from "@raasta/core";
+import { baseKeymap } from "prosemirror-commands";
+import { dropCursor } from "prosemirror-dropcursor";
+import { gapCursor } from "prosemirror-gapcursor";
+import { history, redo, undo } from "prosemirror-history";
+import { keymap } from "prosemirror-keymap";
+import type { Node as PMNode } from "prosemirror-model";
+import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import {
+  blockIndexAtLine,
+  blockStartLines,
+  docToMarkdown,
+  lineAtPos,
+  parseDocument,
+  parseMarkdownFragment,
+  serializeSlice,
+  type BridgeOptions,
+  type BridgeSourceMap,
+} from "./bridge/index.js";
+import { createNodeViews, islandArrowPlugin, openEditorFor } from "./nodeviews/index.js";
+import { markdownSlice, pastePlugin } from "./plugins/paste.js";
+import { placeholderPlugin } from "./plugins/placeholder.js";
+import { uploadPlugin } from "./plugins/upload.js";
+import { schema } from "./schema.js";
+import type { WysiwygPluginContext } from "./ux/contract.js";
+import * as ux from "./ux/index.js";
+
+/** Transactions that must not be reported as user edits (external `setValue`). */
+const SILENT = "rst-silent";
+
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const style = getComputedStyle(n);
+    if (/(auto|scroll|overlay)/.test(style.overflowY) && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+
+class WysiwygEngine implements EditorEngine {
+  readonly kind = "wysiwyg" as const;
+  readonly dom: HTMLElement;
+  readonly view: EditorView;
+  private options: ResolvedEditorOptions;
+  private sourceMap: BridgeSourceMap;
+  private cache: { doc: PMNode; value: string } | null = null;
+  private readonly pctx: WysiwygPluginContext;
+  private readonly plugins: Plugin[];
+  private destroyed = false;
+
+  constructor(
+    parent: HTMLElement,
+    value: string,
+    private readonly ctx: EngineContext,
+  ) {
+    this.options = ctx.options;
+    this.pctx = {
+      schema,
+      engine: ctx,
+      getOptions: () => this.options,
+      parseMarkdown: (markdown, opts) => parseMarkdownFragment(markdown, this.bridge(), opts),
+      serializeSlice: (slice) => serializeSlice(slice, this.bridge()),
+      lineAtPos: (state, pos) => lineAtPos(state.doc, pos, this.sourceMap, this.ctx.pipeline),
+    };
+
+    const parsed = parseDocument(value, this.bridge());
+    this.sourceMap = parsed.sourceMap;
+    this.plugins = this.buildPlugins();
+
+    this.dom = document.createElement("div");
+    this.dom.className = "rst-wysiwyg";
+    parent.append(this.dom);
+
+    this.view = new EditorView(this.dom, {
+      state: EditorState.create({ doc: parsed.doc, plugins: this.plugins }),
+      dispatchTransaction: (tr) => this.dispatch(tr),
+      editable: () => !this.options.readOnly,
+      attributes: () => this.attributes(),
+      nodeViews: createNodeViews(this.pctx),
+    });
+    this.cache = { doc: parsed.doc, value };
+    this.syncRoot();
+
+    this.dom.addEventListener("focusin", (e) => {
+      if (!this.dom.contains(e.relatedTarget as Node | null)) ctx.onFocus();
+    });
+    this.dom.addEventListener("focusout", (e) => {
+      if (!this.dom.contains(e.relatedTarget as Node | null)) ctx.onBlur();
+    });
+  }
+
+  private bridge(): BridgeOptions {
+    return { pipeline: this.ctx.pipeline, registry: this.ctx.registry };
+  }
+
+  private attributes(): Record<string, string> {
+    const o = this.options;
+    return {
+      class: "rst-wysiwyg-content",
+      dir: o.dir,
+      lang: o.locale,
+      spellcheck: String(o.features.spellcheck),
+      role: "textbox",
+      "aria-multiline": "true",
+      "aria-label": this.ctx.t("editor.label"),
+      "aria-readonly": String(o.readOnly),
+    };
+  }
+
+  private syncRoot() {
+    this.dom.dataset.readonly = String(this.options.readOnly);
+    this.dom.dataset.invisibles = String(this.options.features.showInvisibles);
+  }
+
+  private engineKeymap(): Plugin {
+    const bindings: Record<string, Command> = {
+      "Mod-z": undo,
+      "Mod-Shift-z": redo,
+      "Mod-y": redo,
+      // A selected block component opens its props editor on Enter.
+      Enter: (state, _dispatch, view) => {
+        const sel = state.selection;
+        if (!(sel instanceof NodeSelection) || sel.node.type.name !== "component_block" || !view) return false;
+        return openEditorFor(view.nodeDOM(sel.from));
+      },
+    };
+    for (const [key, target] of Object.entries(MODE_KEYS)) {
+      bindings[key] = () => {
+        this.ctx.requestMode(target === "toggle-source" ? "source" : target);
+        return true;
+      };
+    }
+    return keymap(bindings);
+  }
+
+  private buildPlugins(): Plugin[] {
+    const extra = (this.options.extensions.wysiwyg ?? []).filter((p): p is Plugin => p instanceof Plugin);
+    return [
+      islandArrowPlugin(),
+      uploadPlugin(this.pctx),
+      pastePlugin(this.pctx),
+      ...ux.createUxPlugins(this.pctx),
+      placeholderPlugin(this.pctx),
+      // After UX plugins so their bindings (if any) win without double handling.
+      this.engineKeymap(),
+      keymap(baseKeymap),
+      history(),
+      dropCursor({ class: "rst-dropcursor" }),
+      gapCursor(),
+      ...extra,
+    ];
+  }
+
+  private dispatch(tr: Transaction) {
+    if (this.destroyed) return;
+    const state = this.view.state.apply(tr);
+    this.view.updateState(state);
+    if (tr.docChanged && !tr.getMeta(SILENT)) this.ctx.onChange();
+    if (tr.docChanged || tr.selectionSet) this.ctx.onSelectionChange(this.getSelectionInfo());
+  }
+
+  getValue(): string {
+    const doc = this.view.state.doc;
+    if (this.cache?.doc === doc) return this.cache.value;
+    const value = docToMarkdown(doc, this.bridge(), this.sourceMap);
+    this.cache = { doc, value };
+    return value;
+  }
+
+  setValue(value: string, opts: { addToHistory?: boolean } = {}): void {
+    if (opts.addToHistory === false) {
+      const parsed = parseDocument(value, this.bridge());
+      this.sourceMap = parsed.sourceMap;
+      this.view.updateState(EditorState.create({ doc: parsed.doc, plugins: this.plugins }));
+      this.cache = { doc: parsed.doc, value };
+      this.ctx.onSelectionChange(this.getSelectionInfo());
+      return;
+    }
+    this.applyExternal(value);
+  }
+
+  /**
+   * Minimal external update (e.g. a host file changed on disk): only top-level
+   * blocks that differ are replaced, so the selection, node views and history
+   * survive, and untouched nodes are re-pointed at their new source ranges.
+   */
+  private applyExternal(value: string) {
+    if (value === this.getValue()) return;
+    const parsed = parseDocument(value, this.bridge());
+    const cur = this.view.state.doc;
+    const next = parsed.doc;
+    let start = 0;
+    const max = Math.min(cur.childCount, next.childCount);
+    while (start < max && cur.child(start).eq(next.child(start))) start++;
+    let endCur = cur.childCount;
+    let endNext = next.childCount;
+    while (endCur > start && endNext > start && cur.child(endCur - 1).eq(next.child(endNext - 1))) {
+      endCur--;
+      endNext--;
+    }
+    let from = 0;
+    for (let i = 0; i < start; i++) from += cur.child(i).nodeSize;
+    let to = from;
+    for (let i = start; i < endCur; i++) to += cur.child(i).nodeSize;
+    const nodes: PMNode[] = [];
+    for (let i = start; i < endNext; i++) nodes.push(next.child(i));
+
+    const tr = this.view.state.tr.setMeta(SILENT, true);
+    if (from !== to || nodes.length) tr.replaceWith(from, to, nodes);
+    // Rebuild the map before dispatch so listeners pulling getValue() see the new source.
+    const map = parsed.sourceMap;
+    const doc = tr.doc;
+    if (doc.childCount === next.childCount) {
+      doc.forEach((child, _o, i) => {
+        const fresh = next.child(i);
+        const range = map.ranges.get(fresh);
+        if (child !== fresh && range) map.ranges.set(child, range);
+        if (map.originals[i] === fresh) map.originals[i] = child;
+      });
+    }
+    this.sourceMap = map;
+    this.cache = { doc, value };
+    this.view.dispatch(tr);
+  }
+
+  focus(): void {
+    this.view.focus();
+  }
+
+  hasFocus(): boolean {
+    return this.view.hasFocus() || this.dom.contains(this.dom.ownerDocument.activeElement);
+  }
+
+  exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean {
+    if (this.options.readOnly) return false;
+    try {
+      return ux.runCommand(this.view, command, args, this.pctx);
+    } catch (e) {
+      console.error(`[raasta] command "${command}" failed`, e);
+      return false;
+    }
+  }
+
+  can(command: CommandId): boolean {
+    if (this.options.readOnly) return false;
+    try {
+      return ux.canRunCommand(this.view.state, command, this.pctx);
+    } catch {
+      return false;
+    }
+  }
+
+  getSelectionInfo(): SelectionInfo {
+    const state = this.view.state;
+    const line = lineAtPos(state.doc, state.selection.head, this.sourceMap, this.ctx.pipeline);
+    try {
+      return { ...ux.getSelectionState(state, this.pctx), line };
+    } catch {
+      const { from, to, empty } = state.selection;
+      return {
+        line,
+        dir: this.options.dir,
+        dirOverride: "auto",
+        empty,
+        active: {},
+        selectedChars: empty ? 0 : state.doc.textBetween(from, to, "\n").length,
+        nearZwnj: false,
+      };
+    }
+  }
+
+  private blockPositions(): number[] {
+    const out: number[] = [];
+    this.view.state.doc.forEach((_n, offset) => out.push(offset));
+    return out;
+  }
+
+  getTopLine(): number {
+    const doc = this.view.state.doc;
+    try {
+      const scroller = scrollParent(this.view.dom);
+      const top = scroller ? scroller.getBoundingClientRect().top : 0;
+      const positions = this.blockPositions();
+      let lo = 0;
+      let hi = positions.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        const el = this.view.nodeDOM(positions[mid]!) as HTMLElement | null;
+        const bottom = el?.getBoundingClientRect?.().bottom ?? 0;
+        if (bottom >= top) hi = mid;
+        else lo = mid + 1;
+      }
+      return blockStartLines(doc, this.sourceMap, this.ctx.pipeline)[lo] ?? 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  scrollToLine(line: number): void {
+    const doc = this.view.state.doc;
+    const index = blockIndexAtLine(doc, line, this.sourceMap, this.ctx.pipeline);
+    const el = this.view.nodeDOM(this.blockPositions()[index] ?? 0) as HTMLElement | null;
+    if (!el?.getBoundingClientRect) return;
+    const scroller = scrollParent(this.view.dom);
+    const delta = el.getBoundingClientRect().top - (scroller ? scroller.getBoundingClientRect().top : 0);
+    if (scroller) scroller.scrollTop += delta;
+    else this.dom.ownerDocument.defaultView?.scrollBy?.(0, delta);
+  }
+
+  setCursorLine(line: number): void {
+    const doc = this.view.state.doc;
+    const index = blockIndexAtLine(doc, line, this.sourceMap, this.ctx.pipeline);
+    const pos = this.blockPositions()[index] ?? 0;
+    const selection = Selection.near(doc.resolve(Math.min(pos + 1, doc.content.size)), 1);
+    this.view.dispatch(this.view.state.tr.setSelection(selection).scrollIntoView());
+  }
+
+  insertText(text: string): void {
+    if (this.options.readOnly) return;
+    this.view.dispatch(this.view.state.tr.insertText(text).scrollIntoView());
+  }
+
+  insertMarkdown(markdown: string): void {
+    if (this.options.readOnly) return;
+    const slice = markdownSlice(markdown, this.pctx);
+    this.view.dispatch(this.view.state.tr.replaceSelection(slice).scrollIntoView());
+  }
+
+  updateOptions(options: ResolvedEditorOptions): void {
+    this.options = options;
+    this.syncRoot();
+    // A fresh nodeViews object makes PM rebuild node views (locale, readOnly, dir).
+    this.view.setProps({ nodeViews: createNodeViews(this.pctx) });
+    const tr = ux.reconfigureTransaction?.(this.view.state, this.pctx) ?? this.view.state.tr;
+    this.view.dispatch(tr.setMeta("rst-options", true));
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.view.destroy();
+    this.destroyed = true;
+    this.dom.remove();
+  }
+}
+
+export const createWysiwygEngine: EngineFactory = (parent, value, ctx) => new WysiwygEngine(parent, value, ctx);
