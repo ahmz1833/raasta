@@ -1,4 +1,4 @@
-import type { Root as HastRoot } from "hast";
+import type { Element as HastElement, Root as HastRoot, RootContent } from "hast";
 import { toDom } from "hast-util-to-dom";
 import { fromHtml } from "hast-util-from-html";
 import type { ComponentMountHandle, ComponentRenderContext, TextDirection } from "@raasta/core";
@@ -10,8 +10,38 @@ export interface MountedComponent {
   handle: ComponentMountHandle | undefined;
 }
 
+const STYLE_MARK = "data-rst-style";
+
+/**
+ * hast-util-to-dom writes `style` with setAttribute, which a strict CSP (`style-src` without
+ * 'unsafe-inline', e.g. VS Code webviews) blocks. KaTeX layout depends on those styles, so they
+ * are moved to CSSOM (`el.style.cssText`), which CSP does not restrict.
+ */
 export function hastToFragment(tree: HastRoot, doc: Document): DocumentFragment {
-  return toDom(tree, { document: doc, fragment: true }) as DocumentFragment;
+  const styles: string[] = [];
+  const visit = (nodes: RootContent[]) => {
+    for (const node of nodes) {
+      if (node.type !== "element") continue;
+      const el = node as HastElement;
+      const style = el.properties?.style;
+      if (style != null && style !== "") {
+        el.properties = { ...el.properties, style: undefined, [STYLE_MARK]: String(styles.length) };
+        styles.push(String(style));
+      }
+      visit(el.children);
+      if (el.content) visit(el.content.children);
+    }
+  };
+  visit(tree.children);
+  const frag = toDom(tree, { document: doc, fragment: true }) as DocumentFragment;
+  if (styles.length) {
+    for (const el of frag.querySelectorAll<HTMLElement>(`[${STYLE_MARK}]`)) {
+      const css = styles[Number(el.getAttribute(STYLE_MARK))];
+      el.removeAttribute(STYLE_MARK);
+      if (css) el.style.cssText = css;
+    }
+  }
+  return frag;
 }
 
 function fillSlot(el: HTMLElement, children: DocumentFragment, fallbackAppend: boolean): void {
