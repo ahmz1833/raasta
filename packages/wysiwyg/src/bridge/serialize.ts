@@ -25,6 +25,69 @@ function cacheFor(pipeline: MdxPipeline) {
   return c;
 }
 
+function parseAst(pipeline: MdxPipeline, source: string): Root | null {
+  const p = pipeline as MdxPipeline & { parseTree?: (s: string) => Root | null };
+  try {
+    return typeof p.parseTree === "function" ? p.parseTree(source) : pipeline.parse(source).tree;
+  } catch {
+    return null;
+  }
+}
+
+function sameAst(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameAst(a[i], b[i])) return false;
+    return true;
+  }
+  const oa = a as Record<string, unknown>;
+  const ob = b as Record<string, unknown>;
+  const keysA = Object.keys(oa).filter((k) => k !== "position");
+  const keysB = Object.keys(ob).filter((k) => k !== "position");
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) if (!(k in ob) || !sameAst(oa[k], ob[k])) return false;
+  return true;
+}
+
+/** Drop `\[` escapes added by mdast-util-to-markdown when unescaping parses to the same AST. */
+function unescapeBrackets(text: string, pipeline: MdxPipeline): string {
+  if (!text.includes("\\[")) return text;
+  const positions: number[] = [];
+  for (let i = 0; i < text.length - 1; i++) {
+    if (text.charCodeAt(i) !== 92 || text.charCodeAt(i + 1) !== 91) continue;
+    // Keep `\[^` escaped so literal text cannot bind to a footnote definition elsewhere.
+    if (text.charCodeAt(i + 2) === 94) continue;
+    let slashes = 0;
+    for (let j = i - 1; j >= 0 && text.charCodeAt(j) === 92; j--) slashes++;
+    if ((slashes & 1) === 0) positions.push(i);
+  }
+  if (positions.length === 0) return text;
+  const base = parseAst(pipeline, text);
+  if (!base) return text;
+
+  let all = "";
+  let last = 0;
+  for (const pos of positions) {
+    all += text.slice(last, pos);
+    last = pos + 1;
+  }
+  all += text.slice(last);
+  const allTree = parseAst(pipeline, all);
+  if (allTree && sameAst(base, allTree)) return all;
+  if (positions.length === 1) return text;
+
+  let cur = text;
+  for (let k = positions.length - 1; k >= 0; k--) {
+    const pos = positions[k]!;
+    const cand = cur.slice(0, pos) + cur.slice(pos + 1);
+    const candTree = parseAst(pipeline, cand);
+    if (candTree && sameAst(base, candTree)) cur = cand;
+  }
+  return cur;
+}
+
 function serializeNodes(nodes: MNode[], opts: BridgeOptions, style: ListStyle = {}): string {
   if (nodes.length === 0) return "";
   const so: SerializeOptions = {};
@@ -32,7 +95,7 @@ function serializeNodes(nodes: MNode[], opts: BridgeOptions, style: ListStyle = 
   let out = opts.pipeline.serialize({ type: "root", children: nodes } as unknown as Root, so).replace(/\n$/, "");
   // The pipeline has no ordered-delimiter option; top-level item markers are the only column-0 numerals.
   if (style.delimiter === ")") out = out.replace(/^(\d+)\.(?= |$)/gm, "$1)");
-  return out;
+  return unescapeBrackets(out, opts.pipeline);
 }
 
 /** Markdown for one top-level block (no trailing newline). Empty paragraphs serialize to "". */
@@ -189,19 +252,48 @@ function trailing(last: Chunk | undefined, source: string, entries: BridgeSource
 export function serializeFragment(fragment: Fragment, options: BridgeOptions): string {
   const nodes: MNode[] = [];
   let inline: PMNode[] = [];
-  const flush = () => {
+  let items: PMNode[] = [];
+  let rows: PMNode[] = [];
+  const flushInline = () => {
     if (inline.length) nodes.push(...blockToMdast(N.paragraph.create(null, inline), { ...options, verbatimRaw: true }));
     inline = [];
   };
+  const flushItems = () => {
+    if (items.length) nodes.push(...blockToMdast(N.bullet_list.create({ tight: true }, items), { ...options, verbatimRaw: true }));
+    items = [];
+  };
+  const flushRows = () => {
+    if (rows.length) nodes.push(...blockToMdast(N.table.create(null, rows), { ...options, verbatimRaw: true }));
+    rows = [];
+  };
+  const flushAll = () => {
+    flushInline();
+    flushItems();
+    flushRows();
+  };
   fragment.forEach((child) => {
     if (child.isInline) {
+      flushItems();
+      flushRows();
       inline.push(child);
       return;
     }
-    flush();
+    if (child.type.name === "list_item") {
+      flushInline();
+      flushRows();
+      items.push(child);
+      return;
+    }
+    if (child.type.name === "table_row") {
+      flushInline();
+      flushItems();
+      rows.push(child);
+      return;
+    }
+    flushAll();
     nodes.push(...blockToMdast(child, { ...options, verbatimRaw: true }));
   });
-  flush();
+  flushAll();
   return serializeNodes(nodes, options);
 }
 

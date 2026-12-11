@@ -1,4 +1,4 @@
-import { localize, type Locale, type MdxComponentSpec, type PropSpec, type PropValue } from "@raasta/core";
+import { isSafeUrl, localize, URL_ATTRIBUTES, type Locale, type MdxComponentSpec, type PropSpec, type PropValue } from "@raasta/core";
 import { button, h } from "./dom.js";
 
 export interface PropsFormOptions {
@@ -88,7 +88,9 @@ function buildField(name: string, spec: PropSpec, value: PropValue | undefined, 
       break;
     }
     default: {
-      const isUrl = spec.type === "url";
+      const lower = name.toLowerCase();
+      const isUrl = spec.type === "url" || URL_ATTRIBUTES.has(lower);
+      const urlCtx = ["src", "srcset", "poster", "background"].includes(lower) ? "image" : "link";
       const dir = isUrl ? "ltr" : spec.dir ?? "auto";
       const text =
         spec.multiline && !isUrl
@@ -98,6 +100,7 @@ function buildField(name: string, spec: PropSpec, value: PropValue | undefined, 
       input = text;
       read = () => {
         if (text.value === "") return spec.required ? { ok: false } : { ok: true, value: value === "" ? "" : undefined };
+        if (isUrl && !isSafeUrl(text.value, urlCtx)) return { ok: false };
         return { ok: true, value: text.value };
       };
     }

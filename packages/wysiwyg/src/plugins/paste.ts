@@ -1,5 +1,5 @@
-import { normalizePersianText, type FeatureFlags } from "@raasta/core";
-import { Fragment, Slice, type Node as PMNode } from "prosemirror-model";
+import { isSafeUrl, normalizePersianText, URL_ATTRIBUTES, type ComponentRegistry, type FeatureFlags, type PropValue } from "@raasta/core";
+import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-model";
 import { Plugin, PluginKey } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
@@ -10,7 +10,11 @@ export const pastePluginKey = new PluginKey("rst-paste");
 /* HTML cleanup (Word, Google Docs, Telegram, web pages)                */
 /* ------------------------------------------------------------------ */
 
-const DROP = new Set(["meta", "style", "script", "link", "title", "xml", "noscript", "template", "iframe", "object", "embed", "head", "button", "input", "select", "textarea", "form"]);
+const DROP = new Set([
+  "meta", "style", "script", "link", "title", "xml", "noscript", "template", "iframe", "object", "embed", "head",
+  "button", "input", "select", "textarea", "form", "svg", "math", "frame", "frameset", "base", "applet",
+]);
+const IMAGE_URL_PROPS = new Set(["src", "srcset", "poster", "background"]);
 const UNWRAP = new Set(["span", "font", "center", "section", "article", "main", "header", "footer", "nav", "aside", "label", "small", "big", "abbr", "cite", "time", "mark", "u", "ins"]);
 const KEEP_ATTRS: Record<string, string[]> = {
   a: ["href", "title"],
@@ -67,6 +71,16 @@ function cleanAttributes(el: HTMLElement, tag: string) {
       el.setAttribute("dir", attr.value.toLowerCase());
       continue;
     }
+    if (name === "href" && tag === "a") {
+      if (isSafeUrl(attr.value, "link")) continue;
+      el.removeAttribute(attr.name);
+      continue;
+    }
+    if (name === "src" && tag === "img") {
+      if (isSafeUrl(attr.value, "image")) continue;
+      el.removeAttribute(attr.name);
+      continue;
+    }
     if (keep.includes(name)) continue;
     // Code blocks carry their language in `class="language-x"`.
     if (name === "class" && tag === "code" && /language-[\w+#.-]+/.test(attr.value)) {
@@ -115,6 +129,14 @@ function cleanNode(parent: Node) {
       continue;
     }
     cleanAttributes(el, tag);
+    if (tag === "a" && !el.hasAttribute("href")) {
+      el.replaceWith(...el.childNodes);
+      continue;
+    }
+    if (tag === "img" && !el.hasAttribute("src")) {
+      el.remove();
+      continue;
+    }
     if (["strong", "b", "em", "i", "s", "del", "strike", "a", "code"].includes(tag) && !el.textContent && !el.querySelector("img")) {
       el.remove();
       continue;
@@ -191,19 +213,84 @@ export function normalizePastedSlice(slice: Slice, digits: FeatureFlags["pasteDi
   return new Slice(normalizeFragment(slice.content, digits), slice.openStart, slice.openEnd);
 }
 
+function cleanMarks(marks: readonly Mark[]): readonly Mark[] {
+  const safe = marks.filter((m) => m.type.name !== "link" || isSafeUrl(String(m.attrs.href ?? ""), "link"));
+  return safe.length === marks.length ? marks : safe;
+}
+
+function cleanComponentProps(props: Record<string, PropValue>, name: string, registry: ComponentRegistry): Record<string, PropValue> {
+  const spec = registry.get(name);
+  let out: Record<string, PropValue> | null = null;
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value !== "string") continue;
+    const lower = key.toLowerCase();
+    if (spec?.props?.[key]?.type !== "url" && !URL_ATTRIBUTES.has(lower)) continue;
+    const ctx = IMAGE_URL_PROPS.has(lower) ? "image" : "link";
+    if (!isSafeUrl(value, ctx)) {
+      out ??= { ...props };
+      delete out[key];
+    }
+  }
+  return out ?? props;
+}
+
+function sanitizeFragment(fragment: Fragment, registry: ComponentRegistry): Fragment {
+  const out: PMNode[] = [];
+  fragment.forEach((node) => {
+    const marks = cleanMarks(node.marks);
+    if (node.isText) {
+      out.push(marks === node.marks ? node : node.mark(marks));
+      return;
+    }
+    if (node.type.name === "image") {
+      const src = String(node.attrs.src ?? "");
+      if (src && !isSafeUrl(src, "image")) return;
+      out.push(marks === node.marks ? node : node.mark(marks));
+      return;
+    }
+    if (node.type.name === "component_block" || node.type.name === "component_inline") {
+      const props = (node.attrs.props ?? {}) as Record<string, PropValue>;
+      const safeProps = cleanComponentProps(props, String(node.attrs.name ?? ""), registry);
+      const content = node.type.name === "component_block" ? sanitizeFragment(node.content, registry) : node.content;
+      if (safeProps !== props || content !== node.content || marks !== node.marks) {
+        out.push(node.type.create({ ...node.attrs, props: safeProps }, content, marks));
+      } else {
+        out.push(node);
+      }
+      return;
+    }
+    if (node.type.spec.code || node.isAtom || node.isLeaf) {
+      out.push(marks === node.marks ? node : node.mark(marks));
+      return;
+    }
+    const content = sanitizeFragment(node.content, registry);
+    const next = content === node.content ? node : node.copy(content);
+    out.push(marks === next.marks ? next : next.mark(marks));
+  });
+  return Fragment.fromArray(out);
+}
+
+/** Drop unsafe link hrefs (keeping text), unsafe images, and unsafe component URL props from pasted slices. */
+export function sanitizePastedSlice(slice: Slice, registry: ComponentRegistry): Slice {
+  return new Slice(sanitizeFragment(slice.content, registry), slice.openStart, slice.openEnd);
+}
+
 function inCode(view: EditorView): boolean {
   return !!view.state.selection.$from.parent.type.spec.code;
 }
 
 export function pastePlugin(pctx: WysiwygPluginContext): Plugin {
   const transform = (slice: Slice, view: EditorView): Slice => {
+    if (inCode(view)) return slice;
+    const safe = sanitizePastedSlice(slice, pctx.engine.registry);
     const f = pctx.getOptions().features;
-    if (!f.normalizePersianOnPaste || inCode(view)) return slice;
-    return normalizePastedSlice(slice, f.pasteDigits);
+    if (!f.normalizePersianOnPaste) return safe;
+    return normalizePastedSlice(safe, f.pasteDigits);
   };
   return new Plugin({
     key: pastePluginKey,
     props: {
+      clipboardTextSerializer: (slice) => pctx.serializeSlice(slice),
       transformPastedHTML: (html) => cleanPastedHtml(html),
       clipboardTextParser: (text, _$context, plain) => {
         if (plain || !looksLikeMarkdown(text)) return null as unknown as Slice;

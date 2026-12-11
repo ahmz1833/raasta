@@ -97,6 +97,8 @@ export class CodeIslandView implements NodeView {
   private cm: CMView;
   private updating = false;
   private language = new Compartment();
+  private cspNonce = new Compartment();
+  private appliedNonce: string | undefined;
   private kind: IslandKind;
   private header: HTMLElement;
   private preview: HTMLElement | null = null;
@@ -112,11 +114,20 @@ export class CodeIslandView implements NodeView {
     this.kind = ISLAND_KIND[node.type.name] ?? "code";
     const t = pctx.engine.t;
     const editable = view.editable;
+    const nonce = pctx.getOptions().styleNonce;
+    this.appliedNonce = nonce;
+    const rootNode = view.dom.getRootNode();
+    const root =
+      rootNode instanceof Document || (typeof ShadowRoot !== "undefined" && rootNode instanceof ShadowRoot)
+        ? rootNode
+        : view.dom.ownerDocument;
 
     this.cm = new CMView({
+      root,
       state: CMState.create({
         doc: node.textContent,
         extensions: [
+          this.cspNonce.of(nonce ? CMView.cspNonce.of(nonce) : []),
           cmKeymap.of([...this.islandKeys(), ...(this.kind === "code" ? [indentWithTab] : []), ...defaultKeymap]),
           syntaxHighlighting(classHighlighter),
           bracketMatching(),
@@ -328,6 +339,11 @@ export class CodeIslandView implements NodeView {
     if (node.type !== this.node.type) return false;
     const prev = this.node;
     this.node = node;
+    const nonce = this.pctx.getOptions().styleNonce;
+    if (nonce !== this.appliedNonce) {
+      this.appliedNonce = nonce;
+      this.cm.dispatch({ effects: this.cspNonce.reconfigure(nonce ? CMView.cspNonce.of(nonce) : []) });
+    }
     if (prev.attrs.lang !== node.attrs.lang || prev.attrs.format !== node.attrs.format) {
       this.cm.dispatch({ effects: this.language.reconfigure(languageFor(node)) });
       if (this.langInput && document.activeElement !== this.langInput) this.langInput.value = node.attrs.lang;

@@ -33,17 +33,6 @@ export function computedDir(node: Node | null): "rtl" | "ltr" {
   }
 }
 
-/** URLs safe to load as previews (no `javascript:`/`vbscript:`; `data:` only for raster images). */
-export function isSafePreviewUrl(url: string, kind: "image" | "link" = "link"): boolean {
-  const u = url.trim().replace(/[\u0000- ]/g, "");
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(u)?.[1]?.toLowerCase();
-  if (!scheme) return true;
-  if (["http", "https", "mailto", "tel"].includes(scheme)) return true;
-  if (kind === "image" && scheme === "blob") return true;
-  if (kind === "image" && scheme === "data") return /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(u);
-  return false;
-}
-
 /** Close a popover on outside pointer-down or Escape. Returns a disposer. */
 export function dismissOn(el: HTMLElement, close: () => void): () => void {
   const onDown = (e: Event) => {

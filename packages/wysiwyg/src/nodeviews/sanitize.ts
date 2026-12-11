@@ -1,4 +1,4 @@
-import { isSafePreviewUrl } from "./dom.js";
+import { isSafeUrl } from "@raasta/core";
 
 const ALLOWED_TAGS = new Set([
   "a", "abbr", "b", "blockquote", "br", "caption", "cite", "code", "dd", "del", "details", "dfn", "div", "dl", "dt",
@@ -22,7 +22,7 @@ function cleanAttributes(el: Element) {
   for (const attr of [...el.attributes]) {
     const name = attr.name.toLowerCase();
     if (name === "href" || name === "src") {
-      if (isSafePreviewUrl(attr.value, name === "src" ? "image" : "link")) continue;
+      if (isSafeUrl(attr.value, name === "src" ? "image" : "link")) continue;
     } else if (ALLOWED_ATTRS.has(name) || name.startsWith("data-") || name.startsWith("aria-")) {
       continue;
     }

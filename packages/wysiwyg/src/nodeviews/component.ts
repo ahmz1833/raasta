@@ -1,4 +1,4 @@
-import { localize, type ComponentMountHandle, type ComponentRenderContext, type MdxComponentSpec, type PropValue } from "@raasta/core";
+import { isSafeUrl, localize, URL_ATTRIBUTES, type ComponentMountHandle, type ComponentRenderContext, type MdxComponentSpec, type PropValue } from "@raasta/core";
 import type { Node as PMNode } from "prosemirror-model";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
@@ -8,10 +8,33 @@ import { buildPropsForm, firstField } from "./props-form.js";
 import { sanitizeHtml } from "./sanitize.js";
 
 const SLOT = '[data-rst-slot="children"]';
+const IMAGE_URL_PROPS = new Set(["src", "srcset", "poster", "background"]);
 
-function renderContext(pctx: WysiwygPluginContext, props: Record<string, PropValue>, children: DocumentFragment | null): ComponentRenderContext {
+/** Omit unsafe URL props before passing them to component previews while keeping node attrs lossless. */
+function safeRenderProps(props: Record<string, PropValue>, spec: MdxComponentSpec | undefined): Record<string, PropValue> {
+  let out: Record<string, PropValue> | null = null;
+  for (const [key, value] of Object.entries(props)) {
+    if (typeof value !== "string") continue;
+    const lower = key.toLowerCase();
+    const isUrlProp = spec?.props?.[key]?.type === "url" || URL_ATTRIBUTES.has(lower);
+    if (!isUrlProp) continue;
+    const ctx = IMAGE_URL_PROPS.has(lower) ? "image" : "link";
+    if (!isSafeUrl(value, ctx)) {
+      out ??= { ...props };
+      delete out[key];
+    }
+  }
+  return out ?? props;
+}
+
+function renderContext(
+  pctx: WysiwygPluginContext,
+  props: Record<string, PropValue>,
+  spec: MdxComponentSpec | undefined,
+  children: DocumentFragment | null,
+): ComponentRenderContext {
   const o = pctx.getOptions();
-  return { props, children, dir: o.dir, locale: o.locale, target: "editor" };
+  return { props: safeRenderProps(props, spec), children, dir: o.dir, locale: o.locale, target: "editor" };
 }
 
 /** `render()` output → DOM. Strings are sanitized; elements come from host code and are trusted. */
@@ -119,7 +142,7 @@ export class ComponentBlockView implements NodeView {
 
   private renderPreview(initial: boolean) {
     const spec = this.spec;
-    const ctx = renderContext(this.pctx, this.node.attrs.props ?? {}, null);
+    const ctx = renderContext(this.pctx, this.node.attrs.props ?? {}, spec, null);
     if (spec?.mount) {
       if (initial) {
         try {
@@ -249,7 +272,7 @@ export class ComponentInlineView extends InlineAtomView {
     const children: string = this.node.attrs.children ?? "";
     const frag = document.createDocumentFragment();
     if (children) frag.append(children);
-    const ctx = renderContext(this.pctx, this.node.attrs.props ?? {}, frag);
+    const ctx = renderContext(this.pctx, this.node.attrs.props ?? {}, spec, frag);
     try {
       if (spec?.mount) {
         if (!this.mounted) {

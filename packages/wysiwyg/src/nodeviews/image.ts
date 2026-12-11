@@ -1,7 +1,8 @@
+import { isSafeUrl } from "@raasta/core";
 import type { Node as PMNode } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
-import { h, isSafePreviewUrl } from "./dom.js";
+import { h } from "./dom.js";
 import { InlineAtomView } from "./inline-atom.js";
 
 /** Image with host-resolved preview URLs (`AssetAdapter.resolvePreviewUrl`, sync or async) and alt/src editing. */
@@ -25,29 +26,56 @@ export class ImageView extends InlineAtomView {
     this.img.alt = alt ?? "";
     if (title) this.img.title = title;
     else this.img.removeAttribute("title");
-    void this.resolve(String(src ?? ""));
+    this.resolve(String(src ?? ""));
   }
 
-  private async resolve(src: string) {
-    const seq = ++this.resolveSeq;
-    this.dom.dataset.state = "loading";
-    let url = src;
-    const resolver = this.pctx.getOptions().assets?.resolvePreviewUrl;
-    if (resolver && src) {
-      try {
-        url = await resolver(src);
-      } catch {
-        url = src;
-      }
-    }
-    if (seq !== this.resolveSeq) return;
-    if (!url || !isSafePreviewUrl(url, "image")) {
+  private applyUrl(url: string | null, unsafe = false) {
+    if (unsafe) this.dom.dataset.unsafeSrc = "";
+    else delete this.dom.dataset.unsafeSrc;
+    if (!url || !isSafeUrl(url, "image")) {
       this.img.removeAttribute("src");
       this.dom.dataset.state = "error";
       return;
     }
     if (this.img.getAttribute("src") !== url) this.img.src = url;
     else if (this.img.complete) this.dom.dataset.state = "loaded";
+  }
+
+  private resolve(src: string) {
+    const seq = ++this.resolveSeq;
+    if (!src) {
+      this.applyUrl(null, false);
+      return;
+    }
+    if (!isSafeUrl(src, "image")) {
+      this.applyUrl(null, true);
+      return;
+    }
+    this.dom.dataset.state = "loading";
+    const resolver = this.pctx.getOptions().assets?.resolvePreviewUrl;
+    if (!resolver) {
+      this.applyUrl(src);
+      return;
+    }
+    try {
+      const result = resolver(src);
+      if (typeof result === "string") {
+        this.applyUrl(result && isSafeUrl(result, "image") ? result : src);
+        return;
+      }
+      void result.then(
+        (resolved) => {
+          if (seq !== this.resolveSeq) return;
+          this.applyUrl(resolved && isSafeUrl(resolved, "image") ? resolved : src);
+        },
+        () => {
+          if (seq !== this.resolveSeq) return;
+          this.applyUrl(src);
+        },
+      );
+    } catch {
+      this.applyUrl(src);
+    }
   }
 
   protected buildEditor(popover: HTMLElement) {

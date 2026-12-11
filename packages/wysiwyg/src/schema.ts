@@ -5,6 +5,7 @@
  */
 import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosemirror-model";
 import { tableNodes } from "prosemirror-tables";
+import { isSafeUrl } from "@raasta/core";
 
 /** Block direction override. `auto` = first strong char (computed by the bidi plugin). */
 const dirAttr = { dir: { default: "auto" as "auto" | "rtl" | "ltr" } };
@@ -238,9 +239,9 @@ export const nodes: Record<string, NodeSpec> = {
     cellAttributes: {
       align: {
         default: null,
-        getFromDOM: (el) => (el as HTMLElement).style.textAlign || el.getAttribute("align") || null,
+        getFromDOM: (el) => el.getAttribute("data-align") || (el as HTMLElement).style.textAlign || el.getAttribute("align") || null,
         setDOMAttr: (value, attrs) => {
-          if (value) attrs.style = `${(attrs.style as string | undefined) ?? ""}text-align:${String(value)};`;
+          if (value) attrs["data-align"] = String(value);
         },
       },
       dir: {
@@ -265,11 +266,17 @@ export const nodes: Record<string, NodeSpec> = {
         tag: "img[src]",
         getAttrs: (el) => {
           const e = el as HTMLElement;
-          return { src: e.getAttribute("src"), alt: e.getAttribute("alt") ?? "", title: e.getAttribute("title") };
+          const src = e.getAttribute("src") ?? "";
+          if (!src || !isSafeUrl(src, "image")) return false;
+          return { src, alt: e.getAttribute("alt") ?? "", title: e.getAttribute("title") };
         },
       },
     ],
-    toDOM: (n): DOMOutputSpec => ["img", { src: n.attrs.src, alt: n.attrs.alt, title: n.attrs.title }],
+    toDOM: (n): DOMOutputSpec => {
+      const src = String(n.attrs.src ?? "");
+      if (src && isSafeUrl(src, "image")) return ["img", { src, alt: n.attrs.alt, title: n.attrs.title }];
+      return ["img", { alt: n.attrs.alt, title: n.attrs.title, ...(src ? { "data-unsafe-src": "" } : {}) }];
+    },
   },
 
   hard_break: {
@@ -347,10 +354,21 @@ export const marks: Record<string, MarkSpec> = {
     parseDOM: [
       {
         tag: "a[href]",
-        getAttrs: (el) => ({ href: (el as HTMLElement).getAttribute("href"), title: (el as HTMLElement).getAttribute("title") }),
+        getAttrs: (el) => {
+          const e = el as HTMLElement;
+          const href = e.getAttribute("href") ?? "";
+          if (!href || !isSafeUrl(href, "link")) return false;
+          return { href, title: e.getAttribute("title") };
+        },
       },
     ],
-    toDOM: (m): DOMOutputSpec => ["a", { href: m.attrs.href, title: m.attrs.title, rel: "noopener noreferrer nofollow" }, 0],
+    toDOM: (m): DOMOutputSpec => {
+      const href = String(m.attrs.href ?? "");
+      if (href && isSafeUrl(href, "link")) {
+        return ["a", { href, title: m.attrs.title, rel: "noopener noreferrer nofollow" }, 0];
+      }
+      return ["a", { title: m.attrs.title, ...(href ? { "data-unsafe-href": "" } : {}), rel: "noopener noreferrer nofollow" }, 0];
+    },
   },
   em: {
     parseDOM: [{ tag: "i" }, { tag: "em" }, { style: "font-style=italic" }],

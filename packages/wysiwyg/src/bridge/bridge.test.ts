@@ -403,6 +403,74 @@ describe("bridge serialization", () => {
     const inlineSlice = doc.slice(1, 3);
     expect(serializeSlice(inlineSlice, opts)).toBe("ال");
   });
+
+  it("omits unnecessary bracket escapes while keeping required ones", () => {
+    for (const src of [
+      "a [b] c\n",
+      "سلام (دنیا) و [فهرست] پایان\n",
+      "**[x]** y\n",
+      "text with ] and [ alone\n",
+    ]) {
+      const { doc } = load(src);
+      expect(serializeSlice(doc.slice(0, doc.content.size), opts)).toBe(src.trimEnd());
+      expect(docToMarkdown(doc, opts)).toBe(src);
+    }
+
+    // Necessary escapes stay intact so literal text never re-parses as Markdown constructs.
+    const literalLink = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text("[link](/path)")));
+    const literalLinkOut = serializeSlice(literalLink.slice(0, literalLink.content.size), opts);
+    expect(opts.pipeline.parse(literalLinkOut).tree!.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [{ type: "text", value: "[link](/path)" }],
+    });
+
+    const nestedBracketLink = schema.nodes.doc.create(
+      null,
+      schema.nodes.paragraph.create(null, schema.text("[nested]", [schema.marks.link.create({ href: "https://example.com" })])),
+    );
+    expect(serializeSlice(nestedBracketLink.slice(0, nestedBracketLink.content.size), opts)).toBe("[\\[nested\\]](https://example.com)");
+
+    const mixed = schema.nodes.doc.create(
+      null,
+      schema.nodes.paragraph.create(null, [
+        schema.text("[plain] و "),
+        schema.text("[nested]", [schema.marks.link.create({ href: "https://example.com" })]),
+      ]),
+    );
+    expect(serializeSlice(mixed.slice(0, mixed.content.size), opts)).toBe("[plain] و [\\[nested\\]](https://example.com)");
+
+    const literalCallout = schema.nodes.doc.create(
+      null,
+      schema.nodes.blockquote.create(null, schema.nodes.paragraph.create(null, schema.text("[!note] x"))),
+    );
+    expect(serializeSlice(literalCallout.slice(0, literalCallout.content.size), opts)).toBe("> \\[!note] x");
+
+    const literalTask = schema.nodes.doc.create(
+      null,
+      schema.nodes.bullet_list.create(null, schema.nodes.list_item.create({ checked: null }, schema.nodes.paragraph.create(null, schema.text("[ ] task")))),
+    );
+    expect(serializeSlice(literalTask.slice(0, literalTask.content.size), opts)).toBe("- \\[ ] task");
+
+    const literalDef = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text("[r]: /path")));
+    const literalDefOut = serializeSlice(literalDef.slice(0, literalDef.content.size), opts);
+    expect(opts.pipeline.parse(literalDefOut).tree!.children[0]).toMatchObject({
+      type: "paragraph",
+      children: [{ type: "text", value: "[r]: /path" }],
+    });
+
+    const literalFootnote = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text("[^1]")));
+    expect(serializeSlice(literalFootnote.slice(0, literalFootnote.content.size), opts)).toBe("\\[^1]");
+
+    const codeBracket = schema.nodes.doc.create(
+      null,
+      schema.nodes.paragraph.create(null, schema.text("\\[x]", [schema.marks.code.create()])),
+    );
+    expect(serializeSlice(codeBracket.slice(0, codeBracket.content.size), opts)).toBe("`\\[x]`");
+
+    // Partial list slices stay a single list instead of splitting into separate lists.
+    const tasks = load("- [ ] task\n- [x] done\n").doc;
+    expect(serializeSlice(tasks.slice(1, tasks.content.size - 1), opts)).toBe("- [ ] task\n- [x] done");
+  });
 });
 
 describe("line mapping", () => {

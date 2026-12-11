@@ -44,6 +44,11 @@ export const wysiwygCoreCss = /* css */ `
 .rst-wysiwyg .ProseMirror h4 { font-size: 1.1em; }
 .rst-wysiwyg .ProseMirror :is(h5, h6) { font-size: 1em; }
 .rst-wysiwyg .ProseMirror a { color: var(--rst-accent, #2563eb); text-decoration: underline; text-underline-offset: 0.2em; }
+.rst-wysiwyg .ProseMirror a[data-unsafe-href] {
+  color: var(--rst-fg-muted, #59636e);
+  text-decoration-style: dotted;
+  cursor: not-allowed;
+}
 .rst-wysiwyg .ProseMirror code {
   font-family: var(--rst-font-mono, ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace);
   font-size: 0.88em;
@@ -92,6 +97,9 @@ export const wysiwygCoreCss = /* css */ `
   box-sizing: border-box;
 }
 .rst-wysiwyg .ProseMirror th { background: var(--rst-surface-2, rgba(127, 127, 127, 0.08)); font-weight: 700; }
+.rst-wysiwyg .ProseMirror :is(td, th)[data-align="left"] { text-align: left; }
+.rst-wysiwyg .ProseMirror :is(td, th)[data-align="center"] { text-align: center; }
+.rst-wysiwyg .ProseMirror :is(td, th)[data-align="right"] { text-align: right; }
 .rst-wysiwyg .ProseMirror .selectedCell::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: var(--rst-selection, rgba(37, 99, 235, 0.18));

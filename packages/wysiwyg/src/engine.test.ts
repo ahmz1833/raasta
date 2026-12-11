@@ -12,8 +12,9 @@ import {
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { Slice } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
+import { EditorView as CMView } from "@codemirror/view";
 import { createWysiwygEngine } from "./engine.js";
-import { cleanPastedHtml, looksLikeMarkdown, normalizePastedSlice } from "./plugins/paste.js";
+import { cleanPastedHtml, looksLikeMarkdown, normalizePastedSlice, sanitizePastedSlice } from "./plugins/paste.js";
 import { schema } from "./schema.js";
 
 beforeAll(() => {
@@ -305,5 +306,150 @@ describe("paste helpers", () => {
     expect(texts).toEqual(["کتاب ی ۱۲ ", "كد", " پیوند", "‌ها", "<b>ي</b>"]);
     expect(out.child(2).marks[0]!.attrs.href).toBe("https://x.com/ي");
     expect(slice.content.child(1).textContent).toBe("ي ك");
+  });
+
+  it("drops unsafe hrefs, images and scripts from pasted HTML while keeping text", () => {
+    const dirty = `<p>متن امن</p><img src="javascript:alert(1)" alt="bad"><img src="https://example.com/ok.png" onerror="x=1"><script>x=1</script><a href="javascript:alert(1)">پیوند بد</a><a href="https://example.com">پیوند خوب</a><svg onload="x=1"><text>s</text></svg><iframe src="javascript:1"></iframe>`;
+    const cleaned = cleanPastedHtml(dirty);
+    expect(cleaned).toContain("متن امن");
+    expect(cleaned).toContain("پیوند بد");
+    expect(cleaned).toContain('<a href="https://example.com">پیوند خوب</a>');
+    expect(cleaned).toContain('<img src="https://example.com/ok.png">');
+    expect(cleaned).not.toMatch(/javascript:|onerror|onload|<script|<svg|<iframe/i);
+  });
+
+  it("strips unsafe links, images and component URL props from pasted slices", () => {
+    const { ctx } = setup("");
+    const badLink = schema.marks.link!.create({ href: "javascript:alert(1)" });
+    const goodLink = schema.marks.link!.create({ href: "https://example.com" });
+    const para = schema.nodes.paragraph!.create(null, [
+      schema.text("بد", [badLink, schema.marks.strong!.create()]),
+      schema.text(" خوب", [goodLink]),
+      schema.nodes.image!.create({ src: "javascript:alert(1)", alt: "x" }),
+      schema.nodes.image!.create({ src: "data:image/svg+xml;charset=utf-8,%3Csvg/%3E", alt: "ok" }),
+    ]);
+    const video = schema.nodes.component_block!.create({ name: "Video", props: { src: "javascript:alert(1)", title: "t" } });
+    const slice = sanitizePastedSlice(new Slice(schema.nodes.doc!.create(null, [para, video]).content, 0, 0), ctx.registry);
+    const outPara = slice.content.child(0);
+    expect(outPara.child(0).text).toBe("بد");
+    expect(outPara.child(0).marks.map((m) => m.type.name)).toEqual(["strong"]);
+    expect(outPara.child(1).marks.map((m) => m.type.name)).toEqual(["link"]);
+    expect(outPara.childCount).toBe(3);
+    expect(outPara.child(2).type.name).toBe("image");
+    expect(outPara.child(2).attrs.src).toContain("data:image/svg+xml");
+    const outVideo = slice.content.child(1);
+    expect(outVideo.attrs.props).toEqual({ title: "t" });
+  });
+});
+
+describe("phase 2 security, assets, copy, and CSP regressions", () => {
+  it("neutralizes unsafe link, image, and component URLs in DOM while staying lossless", () => {
+    const src = [
+      "[بد۱](javascript:window.__xss=true)",
+      "",
+      "[بد۲](vbscript:window.__xss=true)",
+      "",
+      "[بد۳](data:text/html;base64,PHNjcmlwdD4=)",
+      "",
+      "[خوب](https://example.com)",
+      "",
+      "![تصویر بد](javascript:window.__xss=true)",
+      "",
+      '<Video src="javascript:window.__xss=true" />',
+      "",
+    ].join("\n");
+    const { engine, parent } = setup(src);
+    expect(engine.getValue()).toBe(src);
+    const links = [...parent.querySelectorAll(".ProseMirror a")];
+    expect(links).toHaveLength(4);
+    for (const a of links.slice(0, 3)) {
+      expect(a.hasAttribute("href")).toBe(false);
+      expect(a.hasAttribute("data-unsafe-href")).toBe(true);
+    }
+    expect(links[3]!.getAttribute("href")).toBe("https://example.com");
+    expect(links[3]!.hasAttribute("data-unsafe-href")).toBe(false);
+
+    const img = parent.querySelector<HTMLImageElement>(".rst-image img")!;
+    expect(img.hasAttribute("src")).toBe(false);
+    expect(parent.querySelector(".rst-image")!.hasAttribute("data-unsafe-src")).toBe(true);
+
+    const video = parent.querySelector('.rst-component[data-component="Video"]')!;
+    expect(video.querySelector("figcaption")!.textContent).toBe("undefined");
+  });
+
+  it("resolves sync and async image preview URLs including SVG data URLs and falls back when safe", async () => {
+    const svg = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E";
+    const { engine, parent } = setup("![نمونه](mock://samples/1.svg)\n", {
+      assets: { resolvePreviewUrl: (u) => (u === "mock://samples/1.svg" ? svg : u) },
+    });
+    const img = parent.querySelector<HTMLImageElement>(".rst-image img")!;
+    expect(img.getAttribute("src")).toBe(svg);
+    expect(engine.getValue()).toBe("![نمونه](mock://samples/1.svg)\n");
+
+    const asyncSetup = setup("![آسنکرون](mock://samples/2.svg)\n", {
+      assets: { resolvePreviewUrl: async () => svg },
+    });
+    await vi.waitFor(() => {
+      expect(asyncSetup.parent.querySelector<HTMLImageElement>(".rst-image img")!.getAttribute("src")).toBe(svg);
+    });
+
+    const fallbackSetup = setup("![بازگشت](https://example.com/pic.png)\n", {
+      assets: { resolvePreviewUrl: async () => "javascript:alert(1)" },
+    });
+    await vi.waitFor(() => {
+      expect(fallbackSetup.parent.querySelector<HTMLImageElement>(".rst-image img")!.getAttribute("src")).toBe("https://example.com/pic.png");
+    });
+  });
+
+  it("serializes WYSIWYG clipboard text as Markdown without unnecessary bracket escapes", () => {
+    const { view } = setup("**سلام** و [فهرست] و [پیوند](https://example.com)\n");
+    const slice = view.state.doc.slice(0, view.state.doc.content.size);
+    const text = view.someProp("clipboardTextSerializer", (fn) => fn(slice, view));
+    expect(text).toBe("**سلام** و [فهرست] و [پیوند](https://example.com)");
+  });
+
+  it("passes styleNonce to every CodeMirror island and uses zero inline style attributes for tables", () => {
+    const src = [
+      "---",
+      "title: x",
+      "---",
+      "",
+      "```js",
+      "const a = 1;",
+      "```",
+      "",
+      "$$",
+      "x^2",
+      "$$",
+      "",
+      "<div className=\"box\">",
+      "  raw",
+      "</div>",
+      "",
+      "| الف | ب | ج |",
+      "|:---|:---:|---:|",
+      "| 1 | 2 | 3 |",
+      "",
+    ].join("\n");
+    const { engine, ctx, parent } = setup(src, { styleNonce: "raasta-wb" });
+    const editors = [...parent.querySelectorAll<HTMLElement>(".rst-island .cm-editor")];
+    expect(editors).toHaveLength(4);
+    for (const el of editors) {
+      const cm = CMView.findFromDOM(el)!;
+      expect(cm.state.facet(CMView.cspNonce)).toBe("raasta-wb");
+    }
+    expect(document.head.querySelector('style[nonce="raasta-wb"]')).toBeTruthy();
+    const cells = [...parent.querySelectorAll(".ProseMirror th, .ProseMirror td")];
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) expect(cell.hasAttribute("style")).toBe(false);
+    expect(parent.querySelectorAll('[data-align="left"]').length).toBe(2);
+    expect(parent.querySelectorAll('[data-align="center"]').length).toBe(2);
+    expect(parent.querySelectorAll('[data-align="right"]').length).toBe(2);
+
+    engine.updateOptions({ ...ctx.options, styleNonce: "next-nonce" });
+    for (const el of parent.querySelectorAll<HTMLElement>(".rst-island .cm-editor")) {
+      expect(CMView.findFromDOM(el)!.state.facet(CMView.cspNonce)).toBe("next-nonce");
+    }
+    expect(document.head.querySelector('style[nonce="next-nonce"]')).toBeTruthy();
   });
 });
