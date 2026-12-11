@@ -1,0 +1,133 @@
+# کامپوننت‌های سفارشی
+
+در MDX می‌توان کامپوننت‌های ثبت‌شده را مستقیم در متن به کار برد. این سند همهٔ کامپوننت‌های میزکار را آزمایش می‌کند.
+
+## هشدار ساده
+
+<Alert type="info" title="نکتهٔ مهم">
+
+این یک هشدار **اطلاعاتی** است. برای نصب از دستور `npm install @raasta/react` استفاده کنید.
+
+</Alert>
+
+<Alert type="warning" title="هشدار: نسخهٔ آزمایشی">
+
+این قابلیت هنوز پایدار نیست؛ موارد زیر را در نظر بگیرید:
+
+- ممکن است API تغییر کند
+- **پشتیبانی** از Safari ناقص است
+- کامپوننت‌های `Tabs` تودرتو آزموده نشده‌اند
+
+</Alert>
+
+<Alert type="danger" title="«خطر» — حذف دائمی">
+
+با زدن دکمهٔ حذف، همهٔ داده‌ها **برای همیشه** پاک می‌شوند و قابل بازگشت نیستند.
+
+1. ابتدا پشتیبان بگیرید
+2. سپس دوباره تأیید کنید
+
+</Alert>
+
+<Alert type="info">
+
+هشداری بدون عنوان، فقط با یک پاراگراف.
+
+</Alert>
+
+## نشان درون‌خطی
+
+این قابلیت <Badge color="green">جدید</Badge> است و از نسخهٔ ۲٫۱ در دسترس قرار گرفته.
+وضعیت سرویس: <Badge color="red">قطع</Badge>، <Badge color="blue">در حال بررسی</Badge> و <Badge color="gray">بایگانی‌شده</Badge>.
+<Badge color="green">Stable</Badge> در ابتدای خط با کلمهٔ انگلیسی، و متن فارسی پس از آن.
+کتاب‌<Badge color="blue">ها</Badge> با نیم‌فاصله پیش از نشان.
+نشان با **محتوای <Badge color="red">پررنگ</Badge>** درون تأکید.
+پایان جمله با نشان <Badge color="gray">v2.1.0</Badge>
+
+## ویدیو
+
+ویدیوی آموزشی زیر نحوهٔ کار با ویرایشگر را نشان می‌دهد:
+
+<Video src="https://example.com/v.mp4" title="آموزش نصب و راه‌اندازی" />
+
+<Video src="https://example.com/intro.webm" />
+
+## تصویر با زیرنویس
+
+<Figure src="https://example.com/diagram.png" caption="نمودار معماری راستا">
+
+این نمودار ارتباط میان بسته‌های `core`، `react` و `workbench` را نشان می‌دهد.
+جریان داده **یک‌طرفه** است.
+
+</Figure>
+
+## زبانه‌ها
+
+<Tabs>
+<Tab label="npm">
+
+```bash
+npm install @raasta/react
+```
+
+</Tab>
+<Tab label="pnpm">
+
+```bash
+pnpm add @raasta/react
+```
+
+</Tab>
+<Tab label="راهنمای فارسی">
+
+برای نصب، یکی از مدیرهای بسته را انتخاب کنید.
+
+<Alert type="warning" title="توجه">
+
+نسخهٔ Node.js باید **۲۰ یا بالاتر** باشد. نسخهٔ فعلی را با `node -v` بررسی کنید.
+
+- اگر نسخه پایین‌تر است، از nvm استفاده کنید
+- در ویندوز از fnm کمک بگیرید
+
+</Alert>
+
+پس از نصب، ویرایشگر <Badge color="green">آماده</Badge> است.
+
+</Tab>
+</Tabs>
+
+## کامپوننت‌های تودرتو
+
+<Tabs>
+<Tab label="مفاهیم">
+
+<Figure src="https://example.com/tree.svg" caption="درخت mdast">
+
+<Alert type="info" title="درخت نحو">
+
+هر سند MDX پس از تجزیه به یک درخت *mdast* تبدیل می‌شود.
+
+</Alert>
+
+</Figure>
+
+</Tab>
+<Tab label="ویدیو">
+
+<Video src="https://example.com/mdast.mp4" title="آشنایی با درخت نحو" />
+
+</Tab>
+</Tabs>
+
+## کامپوننت‌ها در فهرست
+
+- نسخهٔ پایدار: <Badge color="green">2.1.0</Badge>
+- نسخهٔ آزمایشی: <Badge color="blue">3.0.0-beta</Badge>
+- نسخهٔ منسوخ: <Badge color="gray">1.x</Badge>
+
+> نقل‌قولی که یک <Badge color="red">هشدار</Badge> درون خود دارد.
+
+| کامپوننت | نوع | نمونه |
+| --- | --- | --- |
+| Badge | درون‌خطی | <Badge color="green">جدید</Badge> |
+| Alert | بلوکی | — |

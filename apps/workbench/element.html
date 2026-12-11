@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Raasta Workbench — Web Component</title>
+  </head>
+  <body class="wb-body">
+    <div class="wb-app wb-app--simple">
+      <header class="wb-simple-header">
+        <h1 class="wb-title">&lt;raasta-editor&gt; inside a form</h1>
+        <nav class="wb-nav"><a href="./index.html">Vanilla</a> · <a href="./react.html">React</a></nav>
+      </header>
+      <form id="wb-form" class="wb-form" method="post" action="#">
+        <label class="wb-field">
+          <span>Title</span>
+          <input name="title" class="wb-input" value="یادداشت آزمایشی" dir="auto" />
+        </label>
+        <div class="wb-field">
+          <span>Body</span>
+          <raasta-editor id="wb-element" name="body" preset="compact" locale="fa"></raasta-editor>
+        </div>
+        <div class="wb-row">
+          <button type="submit" class="wb-btn wb-btn--primary" data-wb="submit">Submit</button>
+          <button type="reset" class="wb-btn" data-wb="reset">Reset</button>
+        </div>
+      </form>
+      <section class="wb-panel">
+        <h2 class="wb-subtitle">Submitted FormData</h2>
+        <pre id="wb-submitted" class="wb-pre" data-wb="submitted" dir="auto"></pre>
+      </section>
+    </div>
+    <script type="module" src="/src/element-main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,237 @@
+import { expect, test, type Page } from "@playwright/test";
+import { SEL, caret, expectValue, focusEnd, loadText, modelText, openWorkbench, surface } from "./utils";
+
+type Engine = "wysiwyg" | "source";
+const ENGINES: Engine[] = ["wysiwyg", "source"];
+
+/** RTL paragraph that starts and ends with Persian and embeds every LTR island kind the caret must cross. */
+const MIXED = "آغاز متن `const x` و واژه React با عدد ۱۴۰۳ و 2024 (پرانتز) پایان";
+const PURE_RTL = "این یک جمله فارسی ساده است";
+
+/** Rendered text differs per engine: WYSIWYG hides the backticks. */
+const rendered = (engine: Engine, md: string) => (engine === "wysiwyg" ? md.replace(/`/g, "") : md);
+
+/**
+ * Put the caret at the start of the (single-block) document with the keyboard. A mouse click
+ * followed immediately by Home races ProseMirror's deferred mouseup selection sync in Chromium.
+ */
+async function caretToDocStart(page: Page, engine: Engine, text: string) {
+  const block = page.locator(engine === "wysiwyg" ? `${SEL.wysiwyg} p` : SEL.sourceLine, { hasText: text }).first();
+  await expect(block).toBeVisible();
+  await expect(async () => {
+    await page.evaluate(() => window.__raasta.editor.focus());
+    await page.keyboard.press("ControlOrMeta+Home");
+    expect((await caret(page)).offset).toBe(0);
+  }).toPass();
+  return block;
+}
+
+/** Press `key` until the caret offset equals `target` (or `max` presses); returns visited offsets. */
+async function walk(page: Page, key: string, target: number, max: number): Promise<number[]> {
+  const seen: number[] = [];
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press(key);
+    const { offset } = await caret(page);
+    seen.push(offset);
+    if (offset === target) break;
+  }
+  return seen;
+}
+
+/** Indices in `seq` whose offset lies strictly inside [from, to] must be one contiguous run. */
+function traversedOnce(seq: number[], from: number, to: number): boolean {
+  const idx = seq.map((o, i) => (o > from && o < to ? i : -1)).filter((i) => i >= 0);
+  return idx.every((v, i) => i === 0 || v === idx[i - 1]! + 1);
+}
+
+/** Effective direction + whether the node is inside a bidi-isolating ltr element below its block. */
+async function isolationOf(page: Page, rootSel: string, needle: string) {
+  return page.evaluate(
+    ({ rootSel, needle }) => {
+      const root = document.querySelector(rootSel);
+      if (!root) return null;
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        if (!node.textContent?.includes(needle)) continue;
+        let el = node.parentElement;
+        const chain: string[] = [];
+        while (el && el !== root && !el.matches("p, li, td, th, h1, h2, h3, h4, h5, h6, .cm-line")) {
+          const cs = getComputedStyle(el);
+          chain.push(`${el.tagName.toLowerCase()}:${cs.unicodeBidi}:${cs.direction}`);
+          if (/isolate|plaintext/.test(cs.unicodeBidi) && cs.direction === "ltr") return { isolated: true, chain };
+          el = el.parentElement;
+        }
+        return { isolated: false, chain };
+      }
+      return null;
+    },
+    { rootSel, needle },
+  );
+}
+
+for (const engine of ENGINES) {
+  test.describe(`BiDi caret movement — ${engine}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await openWorkbench(page, { mode: engine });
+    });
+
+    test("Home/End land on logical line start/end of an RTL line", async ({ page }) => {
+      await loadText(page, `${MIXED}\n`);
+      await caretToDocStart(page, engine, "آغاز");
+      const text = rendered(engine, MIXED);
+      await page.keyboard.press("End");
+      expect(await caret(page)).toMatchObject({ offset: text.length, text });
+      await page.keyboard.press("Home");
+      expect((await caret(page)).offset).toBe(0);
+      await page.keyboard.press("End");
+      expect((await caret(page)).offset).toBe(text.length);
+    });
+
+    test("ArrowLeft in pure RTL text advances the logical offset by exactly one", async ({ page }) => {
+      await loadText(page, `${PURE_RTL}\n`);
+      await caretToDocStart(page, engine, "این");
+      const seq = await walk(page, "ArrowLeft", PURE_RTL.length, PURE_RTL.length + 2);
+      expect(seq).toEqual(Array.from({ length: PURE_RTL.length }, (_, i) => i + 1));
+      const back = await walk(page, "ArrowRight", 0, PURE_RTL.length + 2);
+      expect(back).toEqual(Array.from({ length: PURE_RTL.length }, (_, i) => PURE_RTL.length - i - 1));
+    });
+
+    test("arrows cross LTR islands (code, English, digits) predictably in both directions", async ({ page, browserName }) => {
+      test.fixme(
+        engine === "wysiwyg" && browserName === "firefox",
+        "Firefox's native visual caret movement skips one logical offset at each LTR-island boundary inside ProseMirror (Chromium moves logically here). Needs engine-side logical arrow handling.",
+      );
+      await loadText(page, `${MIXED}\n`);
+      await caretToDocStart(page, engine, "آغاز");
+      const text = rendered(engine, MIXED);
+      const left = await walk(page, "ArrowLeft", text.length, text.length + 12);
+      // Never stuck at the start and always reaches the logical end of an RTL line.
+      expect(left.at(-1), `visited ${JSON.stringify(left)}`).toBe(text.length);
+      expect(left.length).toBeLessThanOrEqual(text.length + 8);
+      // Each LTR island is traversed in one go instead of the caret bouncing in and out.
+      for (const word of [engine === "wysiwyg" ? "const x" : "`const x`", "React", "۱۴۰۳", "2024"]) {
+        const from = text.indexOf(word);
+        expect(traversedOnce(left, from, from + word.length), `island "${word}" in ${JSON.stringify(left)}`).toBe(true);
+      }
+      // Every logical position is reachable.
+      const visited = new Set([0, ...left]);
+      for (let i = 0; i <= text.length; i++) expect(visited.has(i), `offset ${i} never visited: ${JSON.stringify(left)}`).toBe(true);
+      // ArrowRight walks back to the start with the same guarantees. Exact mirroring is not required:
+      // an island boundary is one logical offset at two visual spots (CodeMirror moves visually).
+      const right = await walk(page, "ArrowRight", 0, text.length + 12);
+      expect(right.at(-1), `visited ${JSON.stringify(right)}`).toBe(0);
+      expect(right.length).toBeLessThanOrEqual(text.length + 8);
+      const back = new Set([text.length, ...right]);
+      for (let i = 0; i <= text.length; i++) expect(back.has(i), `offset ${i} never visited going right: ${JSON.stringify(right)}`).toBe(true);
+      for (const word of [engine === "wysiwyg" ? "const x" : "`const x`", "React", "۱۴۰۳", "2024"]) {
+        const from = text.indexOf(word);
+        expect(traversedOnce(right, from, from + word.length), `island "${word}" in ${JSON.stringify(right)}`).toBe(true);
+      }
+      // No dead key presses in either direction.
+      for (const seq of [[0, ...left], [text.length, ...right]]) expect(seq.every((o, i) => i === 0 || o !== seq[i - 1]), JSON.stringify(seq)).toBe(true);
+    });
+
+    test("typing parentheses in RTL keeps logical character order", async ({ page }) => {
+      await focusEnd(page, engine);
+      const typed = "سلام (دنیا) و [فهرست] پایان";
+      await page.keyboard.type(typed);
+      const v = await expectValue(page, (x) => x.includes("پایان"));
+      // Compare the parsed text so harmless escapes (e.g. `\[`) don't matter, only character order.
+      expect(await modelText(page, v)).toBe(typed);
+      // Closing brackets typed over auto-paired ones must not duplicate.
+      expect(v.match(/\)/g)?.length).toBe(1);
+      expect(v.match(/]/g)?.length).toBe(1);
+    });
+
+    test("typing English and digits inside an RTL line keeps model order", async ({ page }) => {
+      await focusEnd(page, engine);
+      const typed = "نسخه React 19 در سال ۱۴۰۳ منتشر شد.";
+      await page.keyboard.type(typed);
+      const v = await expectValue(page, (x) => x.includes("منتشر"));
+      expect(await modelText(page, v)).toBe(typed);
+    });
+  });
+}
+
+test.describe("BiDi rendering — wysiwyg", () => {
+  test.beforeEach(async ({ page }) => {
+    await openWorkbench(page, { mode: "wysiwyg" });
+    await loadText(
+      page,
+      [
+        "پاراگراف فارسی با `inline code` و $x^2+1$ و https://example.com/path پایان.",
+        "",
+        "English paragraph with a فارسی word.",
+        "",
+        "123 شروع با عدد ولی فارسی.",
+        "",
+        "# عنوان فارسی",
+        "",
+        "## Heading in English",
+        "",
+        "- مورد فهرست",
+        "- English item",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("blocks get their direction from the first strong character", async ({ page }) => {
+    const dirs = await page.evaluate((sel) => {
+      const root = document.querySelector(sel)!;
+      return [...root.querySelectorAll("p, h1, h2, li")].map((el) => [el.textContent?.trim().slice(0, 12), getComputedStyle(el).direction]);
+    }, SEL.wysiwyg);
+    const byStart = Object.fromEntries(dirs);
+    expect(byStart["پاراگراف فار"]).toBe("rtl");
+    expect(byStart["English para"]).toBe("ltr");
+    expect(byStart["123 شروع با "]).toBe("rtl");
+    expect(byStart["عنوان فارسی"]).toBe("rtl");
+    expect(byStart["Heading in E"]).toBe("ltr");
+    expect(byStart["مورد فهرست"]).toBe("rtl");
+    expect(byStart["English item"]).toBe("ltr");
+  });
+
+  test("inline code, inline math and URLs are LTR isolates", async ({ page }) => {
+    const code = await isolationOf(page, SEL.wysiwyg, "inline code");
+    expect(code?.isolated, JSON.stringify(code)).toBe(true);
+    const url = await isolationOf(page, SEL.wysiwyg, "example.com");
+    expect(url?.isolated, JSON.stringify(url)).toBe(true);
+    const math = page.locator(`${SEL.wysiwyg} .rst-math-inline`).first();
+    await expect(math).toBeVisible();
+    const style = await math.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { ub: cs.unicodeBidi, dir: cs.direction };
+    });
+    expect(style.ub).toMatch(/isolate/);
+    expect(style.dir).toBe("ltr");
+  });
+
+  test("root exposes data-dir matching the default content direction", async ({ page }) => {
+    await expect(page.locator(SEL.root)).toHaveAttribute("data-dir", "rtl");
+  });
+});
+
+test.describe("BiDi rendering — source", () => {
+  test("inline code and URLs are isolated inside RTL lines", async ({ page }) => {
+    await openWorkbench(page, { mode: "source" });
+    await loadText(page, "پاراگراف فارسی با `inline code` و https://example.com/path پایان.\n");
+    await expect(page.locator(SEL.sourceLine).first()).toBeVisible();
+    const code = await isolationOf(page, SEL.source, "inline code");
+    expect(code?.isolated, JSON.stringify(code)).toBe(true);
+    const url = await isolationOf(page, SEL.source, "example.com");
+    expect(url?.isolated, JSON.stringify(url)).toBe(true);
+  });
+});
+
+test("caret position survives a wysiwyg → source → wysiwyg round trip approximately", async ({ page }) => {
+  await openWorkbench(page, { mode: "wysiwyg" });
+  const lines = Array.from({ length: 40 }, (_, i) => `پاراگراف شماره ${i + 1} با متن فارسی.`);
+  await loadText(page, `${lines.join("\n\n")}\n`);
+  await page.locator(`${SEL.wysiwyg} p`, { hasText: "شماره 30 " }).click();
+  await page.evaluate(() => window.__raasta.editor.setMode("source"));
+  await expect(surface(page, "source")).toBeVisible();
+  const line = await page.evaluate(() => window.__raasta.editor.getSelectionInfo().line);
+  // Paragraph 30 sits on source line 59; allow block-granularity slack.
+  expect(Math.abs(line - 59)).toBeLessThanOrEqual(2);
+});

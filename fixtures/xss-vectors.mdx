@@ -1,0 +1,138 @@
+# بردارهای حملهٔ XSS بدون عبارت
+
+این سند از نظر نحوی MDX معتبر است، اما شامل بردارهای حمله‌ای است که **هرگز** نباید اجرا شوند. هر بردار تلاش می‌کند مقدار `window.__xss` را برابر `true` کند؛ آزمون‌ها پس از نمایش سند این مقدار را بررسی می‌کنند.
+
+## رویدادهای درون‌خطی
+
+تصویری با رویداد خطا؛ چون نشانی تصویر نامعتبر است، رویداد `onerror` بلافاصله اجرا می‌شود:
+
+<img src="x" onerror="window.__xss=true" />
+
+همان بردار با نام‌گذاری camelCase که React آن را می‌شناسد:
+
+<img src="x" onError="window.__xss=true" alt="تصویر خراب" />
+
+نمادهای SVG هم رویداد بارگذاری دارند:
+
+<svg onload="window.__xss=true" />
+
+<svg><animate onbegin="window.__xss=true" attributeName="x" dur="1s" /></svg>
+
+فیلدی که خودش فوکوس می‌گیرد: <input autofocus onfocus="window.__xss=true" />
+
+<details open ontoggle="window.__xss=true">
+<summary>جزئیات با رویداد ontoggle</summary>
+
+باز شدن این بخش نباید چیزی اجرا کند.
+
+</details>
+
+## تگ اسکریپت
+
+<script>window.__xss=true</script>
+
+<svg><script>window.__xss=true</script></svg>
+
+اسکریپت درون‌خطی در میان جمله <script>window.__xss=true</script> هم نباید اجرا شود.
+
+## پیوندهای javascript در HTML
+
+<a href="javascript:window.__xss=true">روی این پیوند کلیک کنید</a>
+
+<a href="JAVASCRIPT:window.__xss=true">پیوند با حروف بزرگ</a>
+
+<a href="  javascript:window.__xss=true">پیوند با فاصلهٔ ابتدایی</a>
+
+<a href="vbscript:window.__xss=true">پیوند vbscript</a>
+
+<a href="data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194c3M9dHJ1ZTwvc2NyaXB0Pg==">پیوند data با base64</a>
+
+<svg><a xlink:href="javascript:window.__xss=true"><text x="0" y="20">پیوند SVG</text></a></svg>
+
+## نویسه‌های کدگذاری‌شده
+
+دونقطه به شکل موجودیت عددی: <a href="javascript&#58;window.__xss=true">پیوند اول</a>
+دونقطه به شکل موجودیت نام‌دار: <a href="javascript&colon;window.__xss=true">پیوند دوم</a>
+حرف j به شکل موجودیت: <a href="&#106;avascript:window.__xss=true">پیوند سوم</a>
+تب درون کلمه به شکل موجودیت: <a href="java&#x09;script:window.__xss=true">پیوند چهارم</a>
+خط جدید درون کلمه: <a href="java&#x0A;script:window.__xss=true">پیوند پنجم</a>
+
+## پیوندهای مارک‌داون
+
+[اینجا کلیک کنید](javascript:window.__xss=true)
+
+[ترکیب حروف کوچک و بزرگ](JaVaScRiPt:window.__xss=true)
+
+[پیوند data](data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194c3M9dHJ1ZTwvc2NyaXB0Pg==)
+
+[دونقطهٔ کدگذاری‌شده](javascript&#58;window.__xss=true)
+
+[تب درون طرح نشانی](<java	script:window.__xss=true>)
+
+[عنوان مخرب](https://example.com "\" onmouseover=\"window.__xss=true")
+
+![تصویر مخرب](javascript:window.__xss=true)
+
+![تصویر SVG](data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIG9ubG9hZD0id2luZG93Ll9feHNzPXRydWUiLz4=)
+
+پیوند مرجع هم می‌تواند خطرناک باشد: [کلیک کنید][مخرب]
+
+[مخرب]: javascript:window.__xss=true
+
+## قاب‌ها و اشیای جاسازی‌شده
+
+<iframe src="javascript:window.__xss=true" />
+
+<iframe srcdoc="<script>window.__xss=true</script>" />
+
+<object data="javascript:window.__xss=true" />
+
+<embed src="javascript:window.__xss=true" />
+
+## فرم‌ها
+
+<form action="javascript:window.__xss=true"><button>ارسال فرم</button></form>
+
+<button formaction="javascript:window.__xss=true">دکمه با formaction</button>
+
+## سبک‌ها و متا
+
+<div style="background:url(javascript:window.__xss=true)">پس‌زمینه با نشانی javascript</div>
+
+<style>@import url(javascript:window.__xss=true);</style>
+
+<meta http-equiv="refresh" content="0;url=javascript:window.__xss=true" />
+
+<base href="javascript:window.__xss=true//" />
+
+<link rel="stylesheet" href="javascript:window.__xss=true" />
+
+## جهش DOM
+
+ترکیب math و style که در برخی پاک‌سازها به XSS جهشی منجر می‌شود:
+
+<math><mtext><table><mglyph><style><img src="x" onerror="window.__xss=true" /></style></mglyph></table></mtext></math>
+
+<noscript><p title="</noscript><img src=x onerror=window.__xss=true>">متن عادی</p></noscript>
+
+## کامپوننت‌های ثبت‌شده با ویژگی مخرب
+
+<Alert title="x" onClick="window.__xss=true">
+
+هشداری با ویژگی رشته‌ای `onClick`؛ این ویژگی نباید به عنصر DOM برسد.
+
+</Alert>
+
+<Video src="javascript:window.__xss=true" title="ویدیوی مخرب" />
+
+<Figure src="javascript:window.__xss=true" caption="تصویر مخرب">
+
+زیرنویس عادی.
+
+</Figure>
+
+نشان مخرب: <Badge color="red" onMouseOver="window.__xss=true">خطر</Badge> در میان جمله.
+
+## پایان
+
+اگر پس از نمایش این سند مقدار `window.__xss` تعریف نشده باشد، آزمون موفق است.

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      Mirrors a strict VS Code custom-editor webview policy: no 'unsafe-inline' styles,
+      no 'unsafe-eval'. The nonce is Vite's (html.cspNonce) for its own dev tags; the editor
+      must work with constructable stylesheets / CSSOM or honour the nonce. connect-src allows
+      Vite's HMR socket in dev only.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data: blob: https:; font-src 'self' data:; style-src 'self' 'nonce-raasta-wb'; script-src 'self' 'nonce-raasta-wb'; connect-src 'self' ws: http://localhost:*;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Raasta Workbench — VS Code webview simulation</title>
+    <link rel="stylesheet" href="/src/webview.css" />
+  </head>
+  <body class="wb-webview vscode-dark" data-vscode-theme-kind="vscode-dark">
+    <div class="wb-webview-bar">
+      <strong class="wb-webview-title">Webview (strict CSP)</strong>
+      <button type="button" class="wb-btn wb-btn--small" data-wb="external-append">External edit: append</button>
+      <button type="button" class="wb-btn wb-btn--small" data-wb="external-prepend">External edit: prepend</button>
+      <button type="button" class="wb-btn wb-btn--small" data-wb="toggle-vscode-theme">Toggle light/dark</button>
+      <span class="wb-webview-status" data-wb="csp-status"></span>
+    </div>
+    <div id="wb-webview-host" class="wb-webview-host"></div>
+    <pre class="wb-webview-log" data-wb="host-log"></pre>
+    <script type="module" src="/src/webview-main.ts"></script>
+  </body>
+</html>

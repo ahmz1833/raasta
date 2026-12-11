@@ -1,0 +1,116 @@
+/* Simulated VS Code host: the variables VS Code injects into webviews, plus the mapping a real extension would ship. */
+.wb-webview {
+  margin: 0;
+  padding: 0;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+.wb-webview.vscode-dark {
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif;
+  --vscode-font-size: 13px;
+  --vscode-editor-font-family: "Droid Sans Mono", "monospace", monospace;
+  --vscode-editor-background: #1f1f1f;
+  --vscode-editor-foreground: #cccccc;
+  --vscode-editorWidget-background: #202020;
+  --vscode-sideBar-background: #181818;
+  --vscode-panel-border: #2b2b2b;
+  --vscode-descriptionForeground: #9d9d9d;
+  --vscode-focusBorder: #0078d4;
+  --vscode-textLink-foreground: #4daafc;
+  --vscode-button-background: #0078d4;
+  --vscode-button-foreground: #ffffff;
+  --vscode-editor-selectionBackground: #264f78;
+  --vscode-textCodeBlock-background: #2b2b2b;
+  --vscode-errorForeground: #f85149;
+  --vscode-editorWarning-foreground: #cca700;
+  --vscode-testing-iconPassed: #73c991;
+  --vscode-editorWhitespace-foreground: #e3e4e229;
+  --vscode-widget-shadow: #0000005c;
+}
+.wb-webview.vscode-light {
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif;
+  --vscode-font-size: 13px;
+  --vscode-editor-font-family: "Droid Sans Mono", "monospace", monospace;
+  --vscode-editor-background: #ffffff;
+  --vscode-editor-foreground: #3b3b3b;
+  --vscode-editorWidget-background: #f8f8f8;
+  --vscode-sideBar-background: #f8f8f8;
+  --vscode-panel-border: #e5e5e5;
+  --vscode-descriptionForeground: #3b3b3b;
+  --vscode-focusBorder: #005fb8;
+  --vscode-textLink-foreground: #005fb8;
+  --vscode-button-background: #005fb8;
+  --vscode-button-foreground: #ffffff;
+  --vscode-editor-selectionBackground: #add6ff;
+  --vscode-textCodeBlock-background: #f3f3f3;
+  --vscode-errorForeground: #f85149;
+  --vscode-editorWarning-foreground: #bf8803;
+  --vscode-testing-iconPassed: #388a34;
+  --vscode-editorWhitespace-foreground: #33333333;
+  --vscode-widget-shadow: #00000029;
+}
+
+/* The mapping an extension would ship: VS Code tokens → public --rst-* variables. */
+.wb-webview .rst-editor {
+  --rst-bg: var(--vscode-editor-background);
+  --rst-surface: var(--vscode-editorWidget-background);
+  --rst-surface-2: var(--vscode-sideBar-background);
+  --rst-fg: var(--vscode-editor-foreground);
+  --rst-fg-muted: var(--vscode-descriptionForeground);
+  --rst-border: var(--vscode-panel-border);
+  --rst-accent: var(--vscode-button-background);
+  --rst-accent-fg: var(--vscode-button-foreground);
+  --rst-danger: var(--vscode-errorForeground);
+  --rst-warning: var(--vscode-editorWarning-foreground);
+  --rst-success: var(--vscode-testing-iconPassed);
+  --rst-selection: var(--vscode-editor-selectionBackground);
+  --rst-code-bg: var(--vscode-textCodeBlock-background);
+  --rst-font-sans: var(--vscode-font-family);
+  --rst-font-mono: var(--vscode-editor-font-family);
+  --rst-focus-ring: var(--vscode-focusBorder);
+  --rst-invisible: var(--vscode-editorWhitespace-foreground);
+  --rst-shadow: 0 2px 8px var(--vscode-widget-shadow);
+}
+
+.wb-webview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background);
+}
+.wb-webview .wb-btn {
+  font: inherit;
+  font-size: 12px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 0;
+  border-radius: 2px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+.wb-webview-status {
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+.wb-webview-status[data-state="violations"] {
+  color: var(--vscode-errorForeground);
+}
+.wb-webview-host {
+  min-height: 60vh;
+}
+.wb-webview-log {
+  margin: 0;
+  padding: 6px 10px;
+  max-height: 20vh;
+  overflow: auto;
+  font: 11px/1.4 var(--vscode-editor-font-family);
+  color: var(--vscode-descriptionForeground);
+  border-top: 1px solid var(--vscode-panel-border);
+  white-space: pre-wrap;
+}

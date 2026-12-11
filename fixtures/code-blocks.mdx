@@ -1,0 +1,151 @@
+# بلوک‌های کد
+
+بلوک‌های کد همیشه باید چپ‌به‌راست نمایش داده شوند، حتی اگر توضیحات و رشته‌های فارسی داشته باشند.
+
+## جاوااسکریپت
+
+```js
+// این تابع نیم‌فاصله را جایگزین فاصله می‌کند
+function fixZwnj(text) {
+  const prefixes = ["می", "نمی"];
+  for (const p of prefixes) {
+    text = text.replaceAll(`${p} `, `${p}‌`);
+  }
+  return text; // خروجی: «می‌روم»
+}
+
+console.log(fixZwnj("من می روم")); // من می‌روم
+```
+
+## تایپ‌اسکریپت
+
+```ts
+/** پیکربندی ویرایشگر */
+interface EditorConfig {
+  mode: "wysiwyg" | "source" | "split";
+  dir?: "rtl" | "ltr" | "auto"; // جهت پیش‌فرض
+  placeholder: string;
+}
+
+const config: EditorConfig = {
+  mode: "wysiwyg",
+  placeholder: "اینجا بنویسید…",
+};
+
+export function greet(name: string): string {
+  return `سلام ${name}، خوش آمدید!`;
+}
+```
+
+## JSX
+
+```jsx
+export default function App() {
+  const [value, setValue] = useState("# سلام دنیا");
+  return (
+    <div dir="rtl">
+      {/* ویرایشگر اصلی */}
+      <Editor value={value} onChange={setValue} placeholder="متن خود را بنویسید" />
+      <p>تعداد کلمات: {countWords(value)}</p>
+    </div>
+  );
+}
+```
+
+## پایتون
+
+```python
+# شمارش کلمات فارسی در یک فایل
+import re
+
+def count_words(path: str) -> int:
+    """تعداد کلمات را برمی‌گرداند."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    words = re.findall(r"[؀-ۿ‌]+", text)
+    print(f"تعداد کلمات: {len(words)}")
+    return len(words)
+
+if __name__ == "__main__":
+    count_words("مقاله.md")
+```
+
+## بش
+
+```bash
+# نصب وابستگی‌ها
+pnpm install
+
+# اجرای آزمون‌ها
+pnpm -r test --reporter=verbose
+
+echo "ساخت با موفقیت انجام شد ✅"
+for f in fixtures/*.mdx; do
+  wc -l "$f"
+done
+```
+
+## JSON
+
+```json
+{
+  "name": "@raasta/core",
+  "version": "2.1.0",
+  "description": "هستهٔ ویرایشگر فارسی",
+  "keywords": ["mdx", "rtl", "فارسی", "نیم‌فاصله"],
+  "locale": {
+    "fa": { "bold": "پررنگ", "italic": "کج" }
+  }
+}
+```
+
+## بدون زبان
+
+```
+این بلوک زبان مشخصی ندارد.
+It has no language, mixed text: سلام Hello ۱۲۳ 456
+    خط تورفته با چهار فاصله
+```
+
+## بلوک تودرتو
+
+برای نشان دادن خود Markdown داخل Markdown، از چهار بک‌تیک استفاده می‌کنیم:
+
+````md
+# عنوان نمونه
+
+```js
+const x = "سلام";
+```
+
+متن پس از بلوک داخلی.
+````
+
+## حصار با تیلدا
+
+~~~ts
+// حصار با ~~~ به جای بک‌تیک
+const fence = "```";
+type Dir = "rtl" | "ltr";
+~~~
+
+~~~
+بلوک تیلدا بدون زبان
+~~~
+
+## بلوک تورفته
+
+در Markdown معمولی، خطوطی که با چهار فاصله شروع می‌شوند بلوک کد هستند. در MDX این قابلیت غیرفعال است:
+
+    npm run build
+    npm run test
+
+## کد درون‌خطی
+
+برای اجرای سرور دستور `pnpm dev` را بزنید و برای فایل‌ها از `fixtures/*.mdx` استفاده کنید.
+کد درون‌خطی با بک‌تیک داخلی: `` const s = `x`; `` و کد فارسی `«سلام»`.
+
+```js title="example.js" showLineNumbers
+// بلوک کد با متادیتا
+const meta = true;
+```

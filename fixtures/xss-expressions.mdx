@@ -1,0 +1,48 @@
+# بردارهای حمله با عبارت و ESM
+
+در تنظیمات پیش‌فرض، `import` و `export` و عبارت‌های جاوااسکریپتی مجاز نیستند. ویرایشگر باید همهٔ موارد زیر را به شکل متن حفظ کند و هرگز اجرا نکند. هر بردار تلاش می‌کند `window.__xss` را برابر `true` کند.
+
+## صادرات و واردات
+
+export const x = (window.__xss = true)
+
+import "data:text/javascript,window.__xss=true"
+
+export default function Layout() { window.__xss = true; return null }
+
+## عبارت‌های بلوکی
+
+{window.__xss = true}
+
+{(() => { window.__xss = true; return "سلام" })()}
+
+{eval("window.__xss=true")}
+
+## عبارت‌های درون‌خطی
+
+این جمله یک عبارت {window.__xss = true} در میان خود دارد.
+مقدار {globalThis["__xss"] = true} هم نباید محاسبه شود.
+
+## ویژگی‌های عبارتی
+
+<div onClick={() => { window.__xss = true }}>با کلیک روی این بخش نباید چیزی اجرا شود.</div>
+
+<Alert title={(() => { window.__xss = true })()} />
+
+<Alert type="info" title={window.__xss = true}>
+
+هشداری که عنوانش یک عبارت است.
+
+</Alert>
+
+<div {...{ onMouseOver: () => (window.__xss = true) }}>ویژگی گسترده</div>
+
+<div dangerouslySetInnerHTML={{ __html: "<img src=x onerror=window.__xss=true>" }} />
+
+<img src="x" onError={() => { window.__xss = true }} />
+
+نشان درون‌خطی <Badge color={(window.__xss = true) && "red"}>مخرب</Badge> در جمله.
+
+## پایان
+
+اگر پس از نمایش این سند مقدار `window.__xss` تعریف نشده باشد، آزمون موفق است.
