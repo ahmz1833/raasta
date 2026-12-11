@@ -1,4 +1,4 @@
-import { buildRendererCss, KATEX_FONTS_CDN } from "@raasta/renderer";
+import { buildRendererCss } from "@raasta/renderer";
 import * as source from "@raasta/source";
 import * as wysiwyg from "@raasta/wysiwyg";
 
@@ -516,7 +516,7 @@ function str(v: unknown): string {
 }
 
 export interface EditorCssOptions {
-  /** Base URL of `katex/dist/fonts`; `false` omits KaTeX `@font-face` rules. */
+  /** Base URL serving KaTeX woff2 fonts; default = fonts bundled in `@raasta/renderer`; `false` omits `@font-face`. */
   katexFontsUrl?: string | false;
 }
 
@@ -524,7 +524,7 @@ export interface EditorCssOptions {
 export function buildEditorCss(o: EditorCssOptions = {}): string {
   return [
     `@layer raasta {\n${SHELL_CSS}}\n`,
-    buildRendererCss(o.katexFontsUrl ?? KATEX_FONTS_CDN),
+    buildRendererCss(o.katexFontsUrl),
     str((source as { sourceCss?: unknown }).sourceCss),
     str((wysiwyg as { wysiwygCss?: unknown }).wysiwygCss),
   ].join("\n");

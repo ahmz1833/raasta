@@ -1,16 +1,24 @@
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
+import { KATEX_FONT_URLS } from "./katex-fonts.js";
 
-/** Default font location: the jsDelivr copy of the KaTeX version we were built against. */
+/** Opt-in CDN location (`katexCss(KATEX_FONTS_CDN)`); the default is the fonts bundled with this package. */
 export const KATEX_FONTS_CDN = `https://cdn.jsdelivr.net/npm/katex@${KATEX_VERSION}/dist/fonts`;
 
 /**
- * KaTeX's stylesheet with font URLs pointing at `fontBaseUrl` (no trailing slash needed).
- * Hosts that self-host fonts (CSP / offline) copy `katex/dist/fonts` somewhere and inject
- * `katexCss("/assets/katex-fonts")` after `rendererCss`; the later `@font-face` rules win.
+ * KaTeX's stylesheet. Fonts resolve to:
+ * - `undefined` (default): the woff2 files shipped in `@raasta/renderer/assets`, so nothing is fetched
+ *   from a third party (offline, CSP `font-src 'self'`, VS Code webviews with a local resource root);
+ * - a string: `<base>/<FontName>.woff2`, for hosts that serve the fonts themselves;
+ * - `false`: no `@font-face` rules (the host ships them, or relies on installed fonts).
  */
-export function katexCss(fontBaseUrl: string | false = KATEX_FONTS_CDN): string {
-  // `false`: the host ships KaTeX's @font-face rules itself (or relies on installed fonts).
+export function katexCss(fontBaseUrl?: string | false): string {
   if (fontBaseUrl === false) return KATEX_CSS_TEMPLATE.replace(/@font-face\{[^}]*\}/g, "");
+  if (fontBaseUrl === undefined) {
+    return KATEX_CSS_TEMPLATE.replace(
+      /__KATEX_FONTS__\/([\w-]+)\.woff2/g,
+      (m, name: string) => KATEX_FONT_URLS[name] ?? m,
+    );
+  }
   return KATEX_CSS_TEMPLATE.replace(/__KATEX_FONTS__/g, fontBaseUrl.replace(/\/+$/, ""));
 }
 
@@ -230,9 +238,9 @@ const CONTENT_CSS = /* css */ `
  * Renderer stylesheet with KaTeX fonts loaded from `fontBaseUrl`: a URL / relative path to a copy of
  * `katex/dist/fonts` (e.g. a VS Code `asWebviewUri`), or `false` to omit the `@font-face` rules.
  */
-export function buildRendererCss(fontBaseUrl: string | false = KATEX_FONTS_CDN): string {
+export function buildRendererCss(fontBaseUrl?: string | false): string {
   return `@layer raasta {\n${katexCss(fontBaseUrl)}\n${CONTENT_CSS}}\n`;
 }
 
-/** Default stylesheet; KaTeX fonts come from {@link KATEX_FONTS_CDN}. Use `buildRendererCss` to self-host. */
+/** Default stylesheet; KaTeX fonts are the copies bundled with this package (see `katexCss`). */
 export const rendererCss = buildRendererCss();

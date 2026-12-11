@@ -247,10 +247,14 @@ describe("renderToDom components", () => {
 });
 
 describe("css", () => {
-  it("is layered, scoped and bundles KaTeX with CDN fonts", () => {
+  it("is layered, scoped and bundles KaTeX with package-local fonts", () => {
     expect(rendererCss.startsWith("@layer raasta {")).toBe(true);
     expect(rendererCss).toContain(".rst-content");
-    expect(rendererCss).toContain(`${KATEX_FONTS_CDN}/KaTeX_Main-Regular.woff2`);
+    expect(rendererCss).toMatch(/url\([^)]*\/assets\/katex-fonts\/KaTeX_Main-Regular\.woff2\)/);
+    expect(rendererCss).not.toContain("cdn.jsdelivr.net");
+    expect(rendererCss).not.toMatch(/\.(?:woff|ttf)\)/);
+    expect(katexCss(KATEX_FONTS_CDN)).toContain(`${KATEX_FONTS_CDN}/KaTeX_Main-Regular.woff2`);
+    expect(katexCss(false)).not.toContain("@font-face");
     expect(rendererCss).not.toContain("__KATEX_FONTS__");
     expect(katexCss("/fonts/")).toContain("url(/fonts/KaTeX_AMS-Regular.woff2)");
     expect(rendererCss).not.toMatch(/@media/);

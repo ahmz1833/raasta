@@ -381,8 +381,8 @@ export interface EditorOptions {
   /** Additive: CSP nonce for the `<style>` fallback when `adoptedStyleSheets` is unavailable. */
   styleNonce?: string;
   /**
-   * Additive: base URL of a copy of `katex/dist/fonts` used by injected styles (e.g. a webview URI).
-   * `false` omits KaTeX `@font-face` rules. Defaults to the jsDelivr copy.
+   * Additive: base URL serving KaTeX woff2 fonts for injected styles (e.g. a webview URI).
+   * Defaults to the fonts bundled in `@raasta/renderer` (no third-party requests); `false` omits `@font-face`.
    */
   katexFontsUrl?: string | false;
   /** Additive: open a link the user activated (preview click, Mod-click). Default: `window.open(href, "_blank", "noopener")`. */
