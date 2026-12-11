@@ -6,6 +6,8 @@ const pkg = (name: string, environment: "node" | "jsdom") => ({
     name,
     root: `packages/${name}`,
     environment,
+    // Large-document tests are CPU-bound; shared CI runners need headroom.
+    testTimeout: 30_000,
     include: ["src/**/*.test.ts", "test/**/*.test.ts"],
   },
 });

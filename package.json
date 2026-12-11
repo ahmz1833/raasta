@@ -8,11 +8,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/OWNER/raasta.git"
+    "url": "https://github.com/ahmz1833/raasta.git"
   },
-  "homepage": "https://github.com/OWNER/raasta#readme",
+  "homepage": "https://github.com/ahmz1833/raasta#readme",
   "bugs": {
-    "url": "https://github.com/OWNER/raasta/issues"
+    "url": "https://github.com/ahmz1833/raasta/issues"
   },
   "scripts": {
     "dev": "pnpm --filter @raasta/workbench dev",

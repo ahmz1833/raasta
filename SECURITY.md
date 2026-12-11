@@ -17,7 +17,7 @@ Because Raasta parses, edits, and renders MDX/Markdown and HTML in the browser, 
 
 Instead, report them privately using GitHub Security Advisories:
 
-- Open a private vulnerability report at `https://github.com/OWNER/raasta/security/advisories/new`.
+- Open a private vulnerability report at `https://github.com/ahmz1833/raasta/security/advisories/new`.
 
 When reporting, please include:
 

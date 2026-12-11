@@ -10,7 +10,7 @@ Thank you for your interest in contributing to Raasta!
 ## Setup
 
 ```bash
-git clone https://github.com/OWNER/raasta.git
+git clone https://github.com/ahmz1833/raasta.git
 cd raasta
 pnpm install
 ```

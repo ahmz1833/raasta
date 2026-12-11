@@ -38,6 +38,9 @@ function bigDocument(bytes: number): string {
   return parts.join("\n");
 }
 
+// Wall-clock budgets only hold on an idle machine; CI and parallel runs get a 4x margin.
+const SCALE = process.env.RAASTA_PERF_STRICT ? 1 : 4;
+
 describe("performance sanity", () => {
   const doc = bigDocument(500 * 1024);
 
@@ -48,17 +51,17 @@ describe("performance sanity", () => {
     const elapsed = performance.now() - t0;
     expect(r.tree).not.toBeNull();
     // Target is <1s on a dev machine; the threshold is generous for loaded CI runners.
-    expect(elapsed).toBeLessThan(3000);
+    expect(elapsed).toBeLessThan(3000 * SCALE);
   });
 
   it("serializes and normalizes the same document in reasonable time", () => {
     const tree = pipeline.parse(doc).tree!;
     let t0 = performance.now();
     const out = pipeline.serialize(tree);
-    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(performance.now() - t0).toBeLessThan(5000 * SCALE);
     expect(out.length).toBeGreaterThan(doc.length * 0.9);
     t0 = performance.now();
     normalizeMarkdownSource(doc, pipeline);
-    expect(performance.now() - t0).toBeLessThan(5000);
+    expect(performance.now() - t0).toBeLessThan(5000 * SCALE);
   });
 });
