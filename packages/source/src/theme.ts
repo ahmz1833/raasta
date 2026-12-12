@@ -118,7 +118,9 @@ export const sourceHighlight = HighlightStyle.define([
   { tag: t.strong, fontWeight: "700" },
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through" },
-  { tag: [t.processingInstruction, t.contentSeparator, t.quote], color: muted },
+  // Programming ligatures can paint consecutive Markdown markers outside their RTL selection boxes.
+  { tag: [t.processingInstruction, t.contentSeparator], color: muted, fontVariantLigatures: "none" },
+  { tag: t.quote, color: muted },
   { tag: t.monospace, fontFamily: mono, fontSize: "0.9em", color: "var(--rst-code-fg, inherit)" },
   { tag: [t.link, t.url], color: accent },
   { tag: t.labelName, color: muted },

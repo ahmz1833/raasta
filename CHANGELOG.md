@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Editors now start in English with an LTR layout. Automatic line numbers start on the left for empty documents and follow the direction of the document's prose. Set `locale: "fa"` to retain the previous Persian defaults or `contentLanguage: "fa"` for Persian editing with English controls.
+- In source mode, consecutive Markdown heading markers stay aligned with their selection highlights in RTL text, including when using programming fonts with ligatures.
+
 ## [v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/v0.2.0) — 2026-12-12
 
 Raasta's first public release ships six ESM packages for editing and rendering Markdown and MDX.

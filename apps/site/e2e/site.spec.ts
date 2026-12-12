@@ -173,3 +173,33 @@ test("long inline code stays inside the Lab editor and preview", async ({ page }
   await expect(fence.locator("code")).toHaveCSS("white-space", "pre");
   expect(await fence.evaluate((el) => el.scrollWidth)).toBeGreaterThan(await fence.evaluate((el) => el.clientWidth));
 });
+
+test("RTL heading hashes stay separate when a single hash is selected in the Lab", async ({ page }) => {
+  const value = ["## ۱. مقدمه", "", "### چه مواردی خارج هستند؟", "", "## ۲. بخش دوم", "", "### **عنوان**"].join("\n");
+  const state = Buffer.from(JSON.stringify({ value, mode: "source" })).toString("base64url");
+  await page.goto("/lab/#s=u." + state);
+  const editor = page.locator("#lab-editor .rst-editor");
+  const preview = page.locator("#lab-preview .rst-content");
+  await expect(editor).toHaveAttribute("dir", "ltr");
+  await expect(editor).toHaveAttribute("data-dir", "ltr");
+  await expect(preview).toHaveAttribute("dir", "ltr");
+  const headings = editor.locator(".cm-line.rst-line-heading");
+  await expect(headings).toHaveCount(4);
+  await page.evaluate(() => document.fonts.ready);
+  await headings.first().click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Shift+ArrowLeft");
+  const matches = headings.nth(1).locator(".cm-selectionMatch");
+  await expect(matches).toHaveCount(3);
+  for (const match of await matches.all()) {
+    await expect(match).toHaveText("#");
+    await expect(match.locator("span")).toHaveCSS("font-variant-ligatures", "none");
+  }
+  await expect(headings.nth(1)).toHaveCSS("direction", "rtl");
+  await expect(headings.nth(1)).toHaveText("### چه مواردی خارج هستند؟");
+  await expect(preview.locator("h3").first()).toHaveCSS("direction", "rtl");
+  await page.locator('[data-action="lang"]').first().click();
+  await expect(editor).toHaveAttribute("dir", "rtl");
+  await expect(editor).toHaveAttribute("data-dir", "rtl");
+  await expect(preview).toHaveAttribute("dir", "rtl");
+});
