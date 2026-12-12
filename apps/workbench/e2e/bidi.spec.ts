@@ -234,3 +234,36 @@ test("caret position survives a wysiwyg → source → wysiwyg round trip approx
   // Paragraph 30 sits on source line 59; allow block-granularity slack.
   expect(Math.abs(line - 59)).toBeLessThanOrEqual(2);
 });
+
+test("arrows cross inline JSX shortcuts in visual order in RTL source", async ({ page }) => {
+  const keys = "<Kbd>Shift</Kbd> + <Kbd>Space</Kbd>";
+  const prefix = "در اینجا با کلید ";
+  const text = prefix + keys + " ادامه دهید";
+  await openWorkbench(page, { mode: "source", width: 1200 });
+  await loadText(page, text);
+  const run = page.locator(`${SEL.sourceLine}[dir=rtl] .rst-isolate`);
+  await expect(run).toHaveText(keys);
+  const box = (await run.boundingBox())!;
+  const step = box.width / keys.length;
+  await page.mouse.click(box.x + step * 2, box.y + box.height / 2);
+  const cursor = page.locator(".cm-cursor-primary").first();
+  const position = () => cursor.evaluate(async (el) => {
+    await new Promise(requestAnimationFrame);
+    return el.getBoundingClientRect().x;
+  });
+  let x = await position();
+  let offset = (await caret(page)).offset;
+  expect(offset).toBe(prefix.length + 2);
+  for (const dir of [1, -1]) {
+    for (let i = 0; i < keys.length - 4; i++) {
+      await page.keyboard.press(dir === 1 ? "ArrowRight" : "ArrowLeft");
+      const next = await position();
+      offset += dir;
+      expect((await caret(page)).offset).toBe(offset);
+      expect((next - x) * dir).toBeGreaterThan(0);
+      expect(Math.abs(next - x)).toBeLessThan(step * 1.8);
+      x = next;
+    }
+  }
+  await expectValue(page, (value) => value === text);
+});

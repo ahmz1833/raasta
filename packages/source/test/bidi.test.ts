@@ -112,6 +112,12 @@ describe("isolated ranges", () => {
     expect(isolates("ببینید https://example.com/path را")).toEqual(["https://example.com/path"]);
     expect(isolates('سلام <Badge tone="red">نو</Badge> و {props.x}')).toEqual(['<Badge tone="red">', "</Badge>", "{props.x}"]);
   });
+  it("keeps LTR elements and shortcut operators together without crossing RTL content", () => {
+    const keys = "<Kbd>Shift</Kbd> + <Kbd>Space</Kbd>";
+    expect(isolates(`با کلید ${keys} ادامه دهید`)).toEqual([keys]);
+    expect(isolates("متن <kbd>/</kbd> و <kbd>Tab</kbd>")).toEqual(["<kbd>/</kbd>", "<kbd>Tab</kbd>"]);
+    expect(isolates("متن <b>سلام</b> با <i>ok</i>")).toEqual(["<b>", "</b>", "<i>ok</i>"]);
+  });
   it("merges overlapping islands into one isolate", () => {
     expect(isolates("کد ``a `b` c`` تمام")).toEqual(["``a `b` c``"]);
   });
