@@ -89,7 +89,7 @@ test("the drawn source cursor follows the foreground when the theme changes", as
 
 for (const mode of ["source", "split"] as const) {
   test(mode + " places line numbers by document, toolbar, CSS and runtime configuration", async ({ page }) => {
-    await openWorkbench(page, { mode, width: 1100, locale: "fa" });
+    await openWorkbench(page, { mode, width: 1100 });
     const gutter = page.locator(".rst-source .cm-lineNumbers");
     const position = () =>
       gutter.evaluate((el) => {
@@ -102,6 +102,26 @@ for (const mode of ["source", "split"] as const) {
       await page.locator(optionsMenu + ' [data-line-number-position="' + side + '"]').click();
     };
     const persian = "# API\n\nمتن فارسی طولانی\n\n```js\nlet variable = 'ignored by the gutter';\n```";
+    await expect(page.locator(SEL.root)).toHaveAttribute("dir", "ltr");
+    await expect(page.locator(SEL.root)).toHaveAttribute("lang", "en");
+    await expect(page.locator(SEL.sourceLine).first()).toHaveCSS("direction", "ltr");
+    await expect(page.locator(".rst-source")).toHaveAttribute("data-line-number-position", "auto");
+    await expect.poll(position).toBe("left");
+    if (mode === "split") {
+      const source = await page.locator(".rst-split-source").boundingBox();
+      const preview = await page.locator(".rst-split-preview").boundingBox();
+      expect(source!.x).toBeLessThan(preview!.x);
+    }
+    await loadText(page, "123 ...");
+    await expect.poll(position).toBe("left");
+    await loadText(page, persian);
+    await expect.poll(position).toBe("right");
+    await expect(page.locator(SEL.root)).toHaveAttribute("dir", "ltr");
+    await loadText(page, "");
+    await expect.poll(position).toBe("left");
+    await page.evaluate(() => window.__raasta.editor.updateOptions({ locale: "fa" }));
+    await expect(page.locator(SEL.root)).toHaveAttribute("dir", "rtl");
+    await expect.poll(position).toBe("right");
     await loadText(page, "English");
     await expect.poll(position).toBe("left");
     await loadText(page, persian);
@@ -126,7 +146,7 @@ for (const mode of ["source", "split"] as const) {
 }
 
 test("typing across the document threshold changes sides without changing line direction or undo", async ({ page }) => {
-  await openWorkbench(page, { mode: "source", locale: "en" });
+  await openWorkbench(page, { mode: "source" });
   await focusEnd(page, "source");
   await page.keyboard.insertText("متن فارسی");
   const scroller = page.locator(".rst-source .cm-scroller");

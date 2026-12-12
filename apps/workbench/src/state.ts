@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from "@raasta/core";
 import type {
   ChromeConfig,
   DocumentFormat,
@@ -82,7 +83,7 @@ const DEFAULTS: WorkbenchState = {
   format: undefined,
   width: "100%",
   height: "auto",
-  locale: "fa",
+  locale: DEFAULT_LOCALE,
   theme: "light",
   dir: undefined,
   font: "vazirmatn",

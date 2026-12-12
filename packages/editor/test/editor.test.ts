@@ -33,9 +33,9 @@ describe("shell per preset", () => {
   it("cms: full toolbar, mode switcher, status bar", () => {
     const ed = create({ value: "# سلام\n\nمتن" });
     const root = ed.root;
-    expect(root.matches(".rst-editor[data-mode='wysiwyg'][data-preset='cms'][data-dir='rtl']")).toBe(true);
-    expect(root.getAttribute("dir")).toBe("rtl");
-    expect(root.lang).toBe("fa");
+    expect(root.matches(".rst-editor[data-mode='wysiwyg'][data-preset='cms'][data-dir='ltr']")).toBe(true);
+    expect(root.getAttribute("dir")).toBe("ltr");
+    expect(root.lang).toBe("en");
     expect(root.dataset.theme).toBe("auto");
     expect($(".rst-toolbar[role=toolbar]")).not.toBeNull();
     expect($("button[data-command='bold']")).not.toBeNull();
@@ -86,7 +86,7 @@ describe("shell per preset", () => {
 
   it("extension toolbar items render and run", () => {
     const run = vi.fn();
-    create({ chrome: { toolbar: ["bold", "|", "myItem"] }, extensions: { toolbarItems: [{ id: "myItem", label: { fa: "مورد", en: "Item" }, run }] } });
+    create({ locale: "fa", chrome: { toolbar: ["bold", "|", "myItem"] }, extensions: { toolbarItems: [{ id: "myItem", label: { fa: "مورد", en: "Item" }, run }] } });
     const b = $("button[data-command='myItem']")!;
     expect(b.getAttribute("aria-label")).toBe("مورد");
     b.click();
@@ -333,7 +333,7 @@ describe("value, dirty state and events", () => {
   });
 
   it("formats status counts with Persian digits", () => {
-    const ed = create({ value: "سلام دنیا و همه" });
+    const ed = create({ locale: "fa", value: "سلام دنیا و همه" });
     getInternals(ed).idle();
     expect($("[data-status='words']")!.textContent).toContain("۴");
     expect($("[data-status='mode']")!.textContent).toBeTruthy();
@@ -607,7 +607,7 @@ describe("toolbar overflow", () => {
   });
 
   it("roving tabindex follows arrow keys in RTL", () => {
-    create();
+    create({ locale: "fa" });
     const buttons = $$(".rst-toolbar button").filter((b) => !b.hidden && !(b as HTMLButtonElement).disabled);
     buttons[0]!.focus();
     buttons[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));

@@ -42,7 +42,7 @@ describe("createPreview", () => {
   });
 
   it("reuses unchanged blocks and shifts their source lines", () => {
-    const p = setup();
+    const p = setup({ locale: "fa" });
     p.update("# عنوان\n\n$$\nx^2\n$$\n\nپاراگراف");
     p.flush();
     const [h1, math, para] = blocksOf(p);

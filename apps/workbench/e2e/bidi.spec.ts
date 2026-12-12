@@ -173,7 +173,7 @@ test.describe("BiDi rendering — wysiwyg", () => {
     );
   });
 
-  test("blocks get their direction from the first strong character", async ({ page }) => {
+  test("blocks get their direction from their own prose", async ({ page }) => {
     const dirs = await page.evaluate((sel) => {
       const root = document.querySelector(sel)!;
       return [...root.querySelectorAll("p, h1, h2, li")].map((el) => [el.textContent?.trim().slice(0, 12), getComputedStyle(el).direction]);
@@ -203,8 +203,11 @@ test.describe("BiDi rendering — wysiwyg", () => {
     expect(style.dir).toBe("ltr");
   });
 
-  test("root exposes data-dir matching the default content direction", async ({ page }) => {
-    await expect(page.locator(SEL.root)).toHaveAttribute("data-dir", "rtl");
+  test("the English layout stays LTR when the first block is Persian", async ({ page }) => {
+    await expect(page.locator(SEL.root)).toHaveAttribute("lang", "en");
+    await expect(page.locator(SEL.root)).toHaveAttribute("dir", "ltr");
+    await expect(page.locator(SEL.root)).toHaveAttribute("data-dir", "ltr");
+    await expect(page.locator(SEL.wysiwyg + " p").first()).toHaveCSS("direction", "rtl");
   });
 });
 

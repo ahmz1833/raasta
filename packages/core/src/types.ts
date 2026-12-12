@@ -294,6 +294,7 @@ export interface LayoutConfig {
   contentMaxWidth: string;
   /** Initial split ratio of the source pane (0..1). */
   splitRatio: number;
+  /** Auto follows document prose, falling back to the content direction when there are no letters. */
   lineNumberPosition: "auto" | "left" | "right";
 }
 
@@ -370,6 +371,7 @@ export interface EditorOptions {
   format?: DocumentFormat;
   value?: string;
   mode?: EditorMode;
+  /** Interface language. Defaults to English. */
   locale?: Locale;
   /** BCP 47 document language, independent of the toolbar locale. Defaults to the locale. */
   contentLanguage?: string;

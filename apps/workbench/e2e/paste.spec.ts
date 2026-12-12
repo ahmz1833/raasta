@@ -18,7 +18,7 @@ const WORD_HTML = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns
 
 test.describe("paste normalization — WYSIWYG", () => {
   test.beforeEach(async ({ page }) => {
-    await openWorkbench(page, { mode: "wysiwyg", preset: "cms" });
+    await openWorkbench(page, { locale: "fa", mode: "wysiwyg", preset: "cms" });
     await focusEnd(page, "wysiwyg");
   });
 
@@ -70,7 +70,7 @@ test.describe("paste normalization — WYSIWYG", () => {
 
 test.describe("paste normalization — source", () => {
   test("prose normalized; code, inline code, URLs and JSX props untouched", async ({ page }) => {
-    await openWorkbench(page, { mode: "source", preset: "cms" });
+    await openWorkbench(page, { locale: "fa", mode: "source", preset: "cms" });
     await focusEnd(page, "source");
     const md = [
       ar("متن یک کتاب با `کد_یک` و [پیوند](https://example.com/کتاب)"),
@@ -97,7 +97,7 @@ test.describe("paste normalization — source", () => {
   });
 
   test("Latin/Persian digits are kept by default", async ({ page }) => {
-    await openWorkbench(page, { mode: "source" });
+    await openWorkbench(page, { locale: "fa", mode: "source" });
     await focusEnd(page, "source");
     await paste(page, { text: "سال 2024 و ۱۴۰۳ و ٢٠٢٤" });
     expect((await expectValue(page, (x) => x.includes("سال"))).trim()).toBe("سال 2024 و ۱۴۰۳ و ٢٠٢٤");
@@ -105,7 +105,7 @@ test.describe("paste normalization — source", () => {
 });
 
 test("paste into a code island is never normalized", async ({ page }) => {
-  await openWorkbench(page, { mode: "wysiwyg" });
+  await openWorkbench(page, { locale: "fa", mode: "wysiwyg" });
   await page.evaluate(() => window.__raasta.loadSource("```\nplaceholder\n```\n"));
   const island = page.locator(`${SEL.wysiwyg} ${SEL.island("code")} .cm-content`);
   await island.click();

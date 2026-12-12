@@ -90,8 +90,9 @@ describe("bidi", () => {
   });
 
   it("falls back to options.dir for neutral leading blocks", () => {
-    expect(renderToHtml("123", { dir: "ltr" })).toContain('<p dir="ltr">123</p>');
-    expect(renderToHtml("123")).toContain('<p dir="rtl">123</p>');
+    expect(renderToHtml("123")).toContain('<p dir="ltr">123</p>');
+    expect(renderToHtml("123", { dir: "rtl" })).toContain('<p dir="rtl">123</p>');
+    expect(renderToHtml("123", { locale: "fa" })).toContain('<p dir="rtl">123</p>');
   });
 
   it("keeps list markers on the side of their own label, independent of nested content", () => {
@@ -159,7 +160,7 @@ describe("content handling", () => {
   });
 
   it("lifts callouts with localized default titles and foldable variant", () => {
-    const html = renderToHtml("> [!warning]\n> متن\n\n> [!note]- بسته\n> body");
+    const html = renderToHtml("> [!warning]\n> متن\n\n> [!note]- بسته\n> body", { locale: "fa" });
     expect(html).toContain('<div class="rst-callout" data-callout="warning" dir="rtl"><div class="rst-callout-title" dir="rtl">');
     expect(html).toMatch(/<details class="rst-callout" data-callout="note" data-callout-fold="-"[^>]*><summary class="rst-callout-title" dir="rtl">بسته<\/summary>/);
   });
@@ -215,8 +216,9 @@ describe("content handling", () => {
   });
 
   it("localizes the footnote label", () => {
-    expect(renderToHtml("متن[^1]\n\n[^1]: پانوشت")).toContain("پانوشت‌ها");
+    expect(renderToHtml("متن[^1]\n\n[^1]: پانوشت", { locale: "fa" })).toContain("پانوشت‌ها");
     const html = renderToHtml("a[^1]\n\n[^1]: b");
+    expect(html).toContain("Footnotes");
     expect(html).toMatch(/href="#user-content-fn-1"/);
     expect(html).toMatch(/id="user-content-fn-1"/);
   });

@@ -10,7 +10,7 @@ export {
   TOOLBAR_COMPACT,
 } from "./presets.js";
 export { createComponentRegistry } from "./registry.js";
-export { getMessages, createTranslator, localize, LOCALE_DIR, en, fa, type MessageKey } from "./i18n/index.js";
+export { getMessages, createTranslator, localize, DEFAULT_LOCALE, LOCALE_DIR, en, fa, type MessageKey } from "./i18n/index.js";
 export { COMMAND_KEYS, HEADING_KEY_PREFIX, MODE_KEYS } from "./keymap.js";
 export {
   strongDirection,

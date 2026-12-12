@@ -1,6 +1,7 @@
 import {
   createComponentRegistry,
   createPipeline,
+  DEFAULT_LOCALE,
   getMessages,
   languageDirection,
   type AssetAdapter,
@@ -93,7 +94,7 @@ export function resolveRenderContext(options: RenderOptions = {}): RenderContext
         registry,
       } as Partial<PipelineOptions>);
   let fallback: MdxPipeline | undefined;
-  const locale = options.locale ?? "fa";
+  const locale = options.locale ?? DEFAULT_LOCALE;
   return {
     pipeline,
     // Broken MDX still previews: re-parse as plain GFM so the user sees their text.

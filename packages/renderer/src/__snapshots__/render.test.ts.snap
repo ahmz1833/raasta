@@ -1,13 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`snapshots > renders MDX components and unknown components > editor target 1`] = `
-"<div class="rst-content" dir="rtl"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+"<div class="rst-content" dir="ltr"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
 <p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
 <div class="rst-component-unknown" data-component-unknown="Unknown" dir="rtl"><span class="rst-component-unknown-label" dir="ltr">&#x3C;Unknown></span><p dir="rtl">فرزند</p></div></div>"
 `;
 
 exports[`snapshots > renders MDX components and unknown components > render target 1`] = `
-"<div class="rst-content" dir="rtl"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+"<div class="rst-content" dir="ltr"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
 <p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
 <p dir="rtl">فرزند</p></div>"
 `;

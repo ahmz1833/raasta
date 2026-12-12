@@ -1,5 +1,5 @@
 import { DEFAULT_CHROME, DEFAULT_FEATURES, DEFAULT_LAYOUT, PRESETS, TOOLBAR_COMPACT, TOOLBAR_FULL } from "./presets.js";
-import { getMessages, LOCALE_DIR } from "./i18n/index.js";
+import { DEFAULT_LOCALE, getMessages, LOCALE_DIR } from "./i18n/index.js";
 import type {
   ChromeConfig,
   CommandId,
@@ -88,7 +88,7 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
   const layers = resolvePreset(options.preset);
   const top = layers[layers.length - 1]!;
 
-  const locale = options.locale ?? "fa";
+  const locale = options.locale ?? DEFAULT_LOCALE;
   const contentLanguage = options.contentLanguage || locale;
   const features: FeatureFlags = mergeLayers(DEFAULT_FEATURES, [
     { normalizePersianOnPaste: /^fa(?:-|$)/i.test(contentLanguage) },

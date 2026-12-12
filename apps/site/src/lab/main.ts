@@ -105,8 +105,13 @@ async function bootLab(): Promise<void> {
   const statusDiag = $("#status-diag")!;
   const statusWidth = $("#status-width")!;
 
-  const state: LabState = structuredClone(DEFAULT_LAB_STATE);
-  state.features.normalizePersianOnPaste = locale() === "fa";
+  function initialState(): LabState {
+    const defaults = structuredClone(DEFAULT_LAB_STATE);
+    defaults.features.normalizePersianOnPaste = locale() === "fa";
+    return defaults;
+  }
+
+  const state = initialState();
   const restored = await decodeLabHash(location.hash);
   if (restored) {
     Object.assign(state, restored, {
@@ -233,7 +238,6 @@ async function bootLab(): Promise<void> {
       rawHtml: state.features.rawHtml,
       theme: theme(),
       locale: locale(),
-      dir: "rtl",
       components: demoComponents,
       target: "editor",
     });
@@ -357,7 +361,7 @@ async function bootLab(): Promise<void> {
 
   // Reset Lab
   resetBtn.addEventListener("click", async () => {
-    Object.assign(state, structuredClone(DEFAULT_LAB_STATE));
+    Object.assign(state, initialState());
     const initial = await getSample("welcome")!.load();
     state.value = initial;
     history.replaceState(history.state, "", location.pathname + location.search);
@@ -374,7 +378,8 @@ async function bootLab(): Promise<void> {
     setDrawer(false);
   });
 
-  onLocaleChange(() => {
+  onLocaleChange((next) => {
+    preview?.setOptions({ locale: next });
     renderSamples();
     renderDrawerToggles();
     updateWidth();
@@ -400,7 +405,6 @@ async function bootLab(): Promise<void> {
     rawHtml: state.features.rawHtml,
     theme: theme(),
     locale: locale(),
-    dir: "rtl",
     components: demoComponents,
     target: "editor",
   });

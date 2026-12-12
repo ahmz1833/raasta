@@ -104,7 +104,8 @@ describe("wysiwyg engine", () => {
     expect(engine.kind).toBe("wysiwyg");
     const pm = parent.querySelector(".rst-wysiwyg .ProseMirror[contenteditable]")!;
     expect(pm).toBeTruthy();
-    expect(pm.getAttribute("dir")).toBe("rtl");
+    expect(pm.getAttribute("dir")).toBe("ltr");
+    expect(pm.getAttribute("lang")).toBe("en");
     expect(pm.getAttribute("aria-label")).toBeTruthy();
     expect(parent.querySelector('.rst-island[data-island="code"] .cm-editor')).toBeTruthy();
     expect(parent.querySelector('.rst-island[data-island="math"] .cm-editor')).toBeTruthy();

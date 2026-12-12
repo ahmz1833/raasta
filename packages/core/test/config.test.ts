@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import { createComponentRegistry, createPipeline, pipelineOptionsFrom, resolveOptions, resolvePreset } from "../src/index.js";
 
 describe("resolveOptions", () => {
-  it("defaults to the cms preset in Persian", () => {
+  it("defaults to the English CMS layout with automatic line numbers", () => {
     const o = resolveOptions();
     expect(o.presetName).toBe("cms");
-    expect(o.locale).toBe("fa");
-    expect(o.dir).toBe("rtl");
-    expect(o.uiDir).toBe("rtl");
+    expect(o.locale).toBe("en");
+    expect(o.contentLanguage).toBe("en");
+    expect(o.dir).toBe("ltr");
+    expect(o.uiDir).toBe("ltr");
+    expect(o.layout.lineNumberPosition).toBe("auto");
+    expect(o.features.normalizePersianOnPaste).toBe(false);
     expect(o.mode).toBe("wysiwyg");
     expect(o.chrome.modeSwitcher).toEqual(["wysiwyg", "source", "split"]);
     expect(o.chrome.statusBar).toMatchObject({ wordCount: true, diagnostics: true });

@@ -78,7 +78,6 @@ function App({ lib }: { lib: RaastaModule }) {
           }}
           components={components}
           assets={mock.adapter}
-          locale="fa"
         />
         <h2 className="wb-subtitle">
           Controlled value <small data-wb="change-count">({changes} changes)</small>

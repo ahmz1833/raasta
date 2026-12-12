@@ -485,8 +485,7 @@ function buildThemeSection(): HTMLElement {
   const dir = selectField("Content dir", [["", "auto (locale)"], ["rtl", "rtl"], ["ltr", "ltr"]] as const, state.dir ?? "", (v) => {
     state.dir = v || undefined;
     writeState(state);
-    // `dir: undefined` would be ignored by a merge, so fall back to the locale direction explicitly.
-    updateOptions({ dir: state.dir ?? (state.locale === "fa" ? "rtl" : "ltr") });
+    updateOptions({ dir: state.dir });
   }, "dir");
   const inv = checkField("Show invisibles", false, (v) => {
     state.features.showInvisibles = v;

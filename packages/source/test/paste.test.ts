@@ -8,7 +8,7 @@ const arabic = "كتاب علي"; // Arabic kaf and yeh
 
 function paste(doc: string, features = {}) {
   const s = mkState(doc, features);
-  return normalizePaste(s, s.selection.main.from, arabic, { features: env(features).features, pipeline });
+  return normalizePaste(s, s.selection.main.from, arabic, { features: env({ normalizePersianOnPaste: true, ...features }).features, pipeline });
 }
 
 describe("paste normalization", () => {

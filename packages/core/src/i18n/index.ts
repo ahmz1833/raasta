@@ -5,6 +5,7 @@ import { fa } from "./fa.js";
 export { en, fa };
 export type { MessageKey } from "./en.js";
 
+export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_DIR: Record<Locale, "rtl" | "ltr"> = { fa: "rtl", en: "ltr" };
 
 const catalogs: Record<Locale, Messages> = { en, fa };

@@ -63,7 +63,7 @@ Use `onChange(value, editor)` to synchronize a draft, `editor.getValue()` to rea
 
 ## Languages and direction
 
-`locale` selects the interface dictionary (`"en"` or `"fa"`, default `"fa"`). Set `contentLanguage` to a BCP 47 tag such as `"en-US"`, `"ar"` or `"ja"` for document language, spellchecking and the fallback direction. It defaults to the interface locale. `dir` overrides the fallback for neutral text. `uiDir` controls the toolbar independently.
+Raasta starts with an English, left-to-right interface. Line numbers begin on the left for empty or neutral documents and automatically move to the right for RTL prose. Set `locale: "fa"` for the Persian interface. Set `contentLanguage` to a BCP 47 tag such as `"en-US"`, `"ar"` or `"ja"` for document language, spellchecking and the fallback direction. It defaults to the interface locale. `dir` overrides the fallback for neutral text. `uiDir` controls the toolbar independently.
 
 - A line or visual block uses RTL when **more than 30%** of its prose letters are RTL. Exactly 30% stays LTR. Link labels count. Markdown markers, digits, punctuation, code, math and URL destinations do not.
 - **Ctrl+Shift+D** (Cmd+Shift+D on macOS) cycles through the opposite direction, the natural direction forced explicitly, then Auto. The icon follows the caret. A forced direction writes one LRM or RLM after the Markdown prefix. Auto removes that mark.

@@ -18,7 +18,6 @@ export function loadEditorModule(): Promise<EditorModule> {
 export function siteEditorDefaults(): EditorOptions {
   return {
     locale: locale(),
-    dir: "rtl",
     theme: theme(),
     components: demoComponents,
   };

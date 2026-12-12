@@ -69,7 +69,7 @@ for (const mode of ["source", "wysiwyg"] as const) {
   });
 
   test(`${mode} normalizes pasted link labels and preserves their destination across modes`, async ({ page }) => {
-    await openWorkbench(page, { mode, preset: "cms" });
+    await openWorkbench(page, { mode, preset: "cms", locale: "fa" });
     await focusEnd(page, mode);
     const markdown = `كي [كي](${href})`;
     await paste(

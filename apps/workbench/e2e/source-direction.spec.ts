@@ -71,10 +71,12 @@ test.describe("source mode line direction", () => {
     expect(new Set(rows).size, JSON.stringify(rows)).toBe(1);
   });
 
-  test("an empty line after a Persian line stays rtl", async ({ page }) => {
+  test("an empty line uses the configured fallback independently of the preceding Persian line", async ({ page }) => {
     const dirs = await lineDirections(page);
     expect(dirs[23]!.dir).toBe("rtl");
-    expect(dirs[24]).toEqual({ text: "", dir: "rtl" });
+    expect(dirs[24]).toEqual({ text: "", dir: "ltr" });
+    await page.evaluate(() => window.__raasta.editor.updateOptions({ dir: "rtl" }));
+    expect((await lineDirections(page))[24]).toEqual({ text: "", dir: "rtl" });
   });
 
   test("a newly typed Persian line becomes rtl and an English one ltr", async ({ page }) => {

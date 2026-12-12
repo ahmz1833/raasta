@@ -61,7 +61,7 @@ export const DEFAULT_LAB_STATE: LabState = {
     customJsx: true,
     zwnjShortcuts: true,
     showInvisibles: false,
-    normalizePersianOnPaste: true,
+    normalizePersianOnPaste: false,
     scrollSync: true,
     sourceLineNumbers: true,
     sourceActiveLine: true,

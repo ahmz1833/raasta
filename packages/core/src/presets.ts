@@ -28,7 +28,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   smartPairs: true,
   zwnjShortcuts: true,
   showInvisibles: false,
-  normalizePersianOnPaste: true,
+  normalizePersianOnPaste: false,
   pasteDigits: "keep",
   scrollSync: true,
   spellcheck: false,
