@@ -1,4 +1,4 @@
-import type { EditorController } from "@raasta/core";
+import { createPipeline, normalizeMarkdownSource, type EditorController } from "@raasta/core";
 import { ARABIC_PASTE_SAMPLE, BUG_CASES, XRAY_SAMPLES, type BugId } from "../demo/docs";
 import { onLocaleChange, richText, t } from "../i18n";
 import { pasteText } from "../lib/assets";
@@ -116,7 +116,7 @@ function initBugLab(): void {
     const handled = surface ? pasteText(surface, ARABIC_PASTE_SAMPLE) : false;
     if (!handled) {
       // Fallback: insert via controller if synthetic ClipboardEvent was blocked by browser policy
-      editor.insertText(ARABIC_PASTE_SAMPLE.replace(/ي/g, "ی").replace(/ك/g, "ک"));
+      editor.insertText(normalizeMarkdownSource(ARABIC_PASTE_SAMPLE, createPipeline()));
     }
   });
 

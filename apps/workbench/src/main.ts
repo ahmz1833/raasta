@@ -387,6 +387,7 @@ function buildFeatureSection(): HTMLElement {
       writeState(state);
       updateOptions({ features: { ...state.features } });
     }, `f.${flag}`);
+    f.input.dataset.feature = flag;
     syncers.push(() => {
       const r = resolved();
       if (r) f.input.checked = r.features[flag] as boolean;

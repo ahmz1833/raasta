@@ -1,20 +1,133 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer site-reset, raasta;
 
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  scroll-padding-top: 5rem;
-  background: var(--paper);
-  hanging-punctuation: first last;
-}
+@layer site-reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-@media (prefers-reduced-motion: no-preference) {
   html {
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+    background: var(--paper);
+    hanging-punctuation: first last;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--step-0);
+    line-height: var(--lh-body);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    overflow-x: clip;
+  }
+
+  :lang(fa) {
+    font-feature-settings: normal;
+  }
+
+  img,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  h1,
+  h2,
+  h3,
+  p,
+  dl,
+  dd,
+  ol,
+  ul,
+  figure {
+    margin: 0;
+  }
+
+  ol,
+  ul {
+    padding: 0;
+    list-style: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 650;
+    line-height: var(--lh-heading);
+    letter-spacing: var(--tracking-display);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  p code,
+  li code,
+  h3 code,
+  h2 code,
+  span > code {
+    unicode-bidi: isolate;
+    padding: 0.08em 0.38em;
+    border-radius: var(--r-xs);
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    font-size: 0.84em;
+    white-space: nowrap;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--rtl) 26%, transparent);
+  }
+
+  :focus-visible:not(.ProseMirror):not(.cm-editor):not(.cm-content):not(.rst-wysiwyg *):not(.rst-source *) {
+    outline: none;
+    box-shadow: var(--focus);
+    border-radius: var(--r-xs);
   }
 }
 
@@ -27,115 +140,6 @@ html.i18n-pending body {
   to {
     opacity: 1;
   }
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: var(--step-0);
-  line-height: var(--lh-body);
-  font-feature-settings: "cv11", "ss01";
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  overflow-x: clip;
-}
-
-:lang(fa) {
-  font-feature-settings: normal;
-}
-
-img,
-svg {
-  display: block;
-  max-width: 100%;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
-  background: none;
-  border: 0;
-  padding: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-}
-
-h1,
-h2,
-h3,
-p,
-dl,
-dd,
-ol,
-ul,
-figure {
-  margin: 0;
-}
-
-ol,
-ul {
-  padding: 0;
-  list-style: none;
-}
-
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  font-weight: 650;
-  line-height: var(--lh-heading);
-  letter-spacing: var(--tracking-display);
-  text-wrap: balance;
-}
-
-p {
-  text-wrap: pretty;
-}
-
-code,
-kbd,
-pre {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-}
-
-p code,
-li code,
-h3 code,
-h2 code,
-span > code {
-  unicode-bidi: isolate;
-  padding: 0.08em 0.38em;
-  border-radius: var(--r-xs);
-  background: var(--code-bg);
-  border: 1px solid var(--line);
-  font-size: 0.84em;
-  white-space: nowrap;
-}
-
-::selection {
-  background: color-mix(in srgb, var(--rtl) 26%, transparent);
-}
-
-:focus-visible {
-  outline: none;
-  box-shadow: var(--focus);
-  border-radius: var(--r-xs);
 }
 
 .sr-only {

@@ -125,8 +125,9 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "tour.tables.title": "جدول‌هایی که درست رفتار می‌کنند",
   "tour.tables.body":
     "با Tab میان خانه‌ها بروید، سطر و ستون اضافه کنید و هر ستون را جداگانه تراز کنید. خانه‌های فارسی و انگلیسی خوانا می‌مانند.",
-  "tour.math.title": "فرمول، زنده و درجا",
-  "tour.math.body": "فرمول درون‌خطی ⟦$…$⟧ و نمایشی ⟦$$…$$⟧ با KaTeX — روی فرمول کلیک کنید تا همان‌جا ویرایشش کنید.",
+  "tour.math.title": "فرمول و نمودار، زنده و درجا",
+  "tour.math.body":
+    "فرمول درون‌خطی ⟦$…$⟧ و نمایشی ⟦$$…$$⟧ با KaTeX، همراه با نمودارهای ⟦```mermaid⟧ که زنده و ایمن رسم می‌شوند.",
   "tour.mdx.title": "کامپوننت‌های MDX با فرم ویژگی‌ها",
   "tour.mdx.body":
     "کامپوننت‌ها را با طرح‌وارهٔ ویژگی‌هایشان ثبت کنید. نویسنده یک فرم می‌بیند و شما ویژگی‌های لفظی و اعتبارسنجی‌شده می‌گیرید. روی «ویژگی‌ها»ی یک کامپوننت کلیک کنید.",
@@ -205,7 +206,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "arch.step3.title": "نوشتن",
   "arch.step3.body": "فقط بلوک‌های تغییرکرده دوباره چاپ می‌شوند؛ بقیه از متن اصلی رونوشت می‌شوند.",
   "arch.step4.title": "نمایش",
-  "arch.step4.body": "hast پالایش‌شده، KaTeX و کامپوننت‌های مجاز — روی سرور یا در مرورگر.",
+  "arch.step4.body": "hast پالایش‌شده، KaTeX، نمودارهای Mermaid و کامپوننت‌های مجاز — روی سرور یا در مرورگر.",
   "arch.roundtrip": "رفت‌وبرگشت بی‌اتلاف در سطح بلوک",
 
   "cta.title": "خودتان امتحانش کنید.",
@@ -257,6 +258,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "lab.f.inputRules": "قواعد ورودی",
   "lab.f.smartPairs": "جفت‌سازی هوشمند",
   "lab.f.math": "فرمول",
+  "lab.f.mermaid": "نمودار مرماید",
   "lab.f.gfmTables": "جدول",
   "lab.f.callouts": "کادر توضیح",
   "lab.f.rawHtml": "HTML خام",
@@ -265,6 +267,10 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "lab.f.showInvisibles": "نمایش نامرئی‌ها",
   "lab.f.normalizePersianOnPaste": "اصلاح متن چسبانده",
   "lab.f.scrollSync": "پیمایش هم‌زمان",
+  "lab.f.sourceLineNumbers": "شمارهٔ خط (کد)",
+  "lab.f.sourceActiveLine": "برجسته‌سازی خط فعال",
+  "lab.f.sourceWordWrap": "شکستن خط (کد)",
+  "lab.f.sourceMonospace": "قلم هم‌عرض (کد)",
   "lab.f.readOnly": "فقط‌خواندنی",
   "lab.c.bubbleMenu": "منوی شناور",
   "lab.c.slashMenu": "منوی اسلش",

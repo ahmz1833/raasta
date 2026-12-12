@@ -4,6 +4,7 @@ export interface LabFeatureState {
   inputRules: boolean;
   smartPairs: boolean;
   math: boolean;
+  mermaid: boolean;
   gfmTables: boolean;
   callouts: boolean;
   rawHtml: boolean;
@@ -12,6 +13,10 @@ export interface LabFeatureState {
   showInvisibles: boolean;
   normalizePersianOnPaste: boolean;
   scrollSync: boolean;
+  sourceLineNumbers: boolean;
+  sourceActiveLine: boolean;
+  sourceWordWrap: boolean;
+  sourceMonospace: boolean;
   readOnly: boolean;
 }
 
@@ -49,6 +54,7 @@ export const DEFAULT_LAB_STATE: LabState = {
     inputRules: true,
     smartPairs: true,
     math: true,
+    mermaid: true,
     gfmTables: true,
     callouts: true,
     rawHtml: true,
@@ -57,6 +63,10 @@ export const DEFAULT_LAB_STATE: LabState = {
     showInvisibles: false,
     normalizePersianOnPaste: true,
     scrollSync: true,
+    sourceLineNumbers: true,
+    sourceActiveLine: true,
+    sourceWordWrap: true,
+    sourceMonospace: false,
     readOnly: false,
   },
   chrome: {

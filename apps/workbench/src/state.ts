@@ -48,6 +48,7 @@ export const BOOLEAN_FEATURES = [
   "strikethrough",
   "autolinks",
   "math",
+  "mermaid",
   "callouts",
   "codeBlocks",
   "images",
@@ -64,6 +65,10 @@ export const BOOLEAN_FEATURES = [
   "normalizePersianOnPaste",
   "scrollSync",
   "spellcheck",
+  "sourceLineNumbers",
+  "sourceActiveLine",
+  "sourceWordWrap",
+  "sourceMonospace",
 ] as const satisfies ReadonlyArray<keyof FeatureFlags>;
 
 export const BOOLEAN_CHROME = ["bubbleMenu", "slashMenu", "modeSwitcher", "statusBar", "blockHandles", "outline"] as const satisfies ReadonlyArray<

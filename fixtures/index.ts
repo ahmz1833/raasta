@@ -59,6 +59,15 @@ export const fixtures: FixtureMeta[] = [
     format: "mdx",
   },
   {
+    id: "mermaid-diagrams",
+    title: "Mermaid diagrams",
+    description:
+      "Fenced mermaid blocks (a bilingual Persian/English flowchart and a sequenceDiagram) interleaved with mixed Persian and MDX prose.",
+    tags: ["mermaid", "diagrams", "bidi"],
+    expectsErrors: false,
+    format: "mdx",
+  },
+  {
     id: "jsx-components",
     title: "Registered JSX components",
     description:

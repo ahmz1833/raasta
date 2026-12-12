@@ -16,7 +16,7 @@ import { copyText } from "../lib/copy";
 import { $, $$, h } from "../lib/dom";
 import { loadRenderer, mountEditor } from "../lib/editor";
 import { transition } from "../lib/motion";
-import { initTheme, setTheme, theme } from "../lib/theme";
+import { initTheme, onThemeChange, setTheme, theme } from "../lib/theme";
 import { getSample, SAMPLES } from "./fixtures";
 import {
   decodeLabHash,
@@ -31,6 +31,7 @@ const FEATURE_KEYS: Array<{ key: keyof LabFeatureState; labelKey: MessageKey }> 
   { key: "inputRules", labelKey: "lab.f.inputRules" },
   { key: "smartPairs", labelKey: "lab.f.smartPairs" },
   { key: "math", labelKey: "lab.f.math" },
+  { key: "mermaid", labelKey: "lab.f.mermaid" },
   { key: "gfmTables", labelKey: "lab.f.gfmTables" },
   { key: "callouts", labelKey: "lab.f.callouts" },
   { key: "rawHtml", labelKey: "lab.f.rawHtml" },
@@ -39,6 +40,10 @@ const FEATURE_KEYS: Array<{ key: keyof LabFeatureState; labelKey: MessageKey }> 
   { key: "showInvisibles", labelKey: "lab.f.showInvisibles" },
   { key: "normalizePersianOnPaste", labelKey: "lab.f.normalizePersianOnPaste" },
   { key: "scrollSync", labelKey: "lab.f.scrollSync" },
+  { key: "sourceLineNumbers", labelKey: "lab.f.sourceLineNumbers" },
+  { key: "sourceActiveLine", labelKey: "lab.f.sourceActiveLine" },
+  { key: "sourceWordWrap", labelKey: "lab.f.sourceWordWrap" },
+  { key: "sourceMonospace", labelKey: "lab.f.sourceMonospace" },
   { key: "readOnly", labelKey: "lab.f.readOnly" },
 ];
 
@@ -134,7 +139,7 @@ async function bootLab(): Promise<void> {
   const renderDrawerToggles = () => {
     drawerFeatures.replaceChildren(
       ...FEATURE_KEYS.map(({ key, labelKey }) => {
-        const input = h("input", { type: "checkbox" });
+        const input = h("input", { type: "checkbox", "data-feature": key });
         input.checked = state.features[key];
         input.addEventListener("change", () => {
           state.features[key] = input.checked;
@@ -223,7 +228,9 @@ async function bootLab(): Promise<void> {
     preview?.setOptions({
       format: state.format,
       math: state.features.math,
+      mermaid: state.features.mermaid,
       rawHtml: state.features.rawHtml,
+      theme: theme(),
       locale: locale(),
       dir: "rtl",
       components: demoComponents,
@@ -373,6 +380,10 @@ async function bootLab(): Promise<void> {
     if (editor) syncDerivedViews(editor.getValue());
   });
 
+  onThemeChange((next) => {
+    preview?.setOptions({ theme: next });
+  });
+
   // Initial sync
   updateSegmented();
   updatePanes();
@@ -384,7 +395,9 @@ async function bootLab(): Promise<void> {
   preview = renderer.createPreview(previewHost, {
     format: state.format,
     math: state.features.math,
+    mermaid: state.features.mermaid,
     rawHtml: state.features.rawHtml,
+    theme: theme(),
     locale: locale(),
     dir: "rtl",
     components: demoComponents,

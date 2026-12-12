@@ -141,7 +141,7 @@ export function initTour(): void {
       const labelMap: Partial<Record<TourStepId, string>> = {
         input: "# · > · - [ ] · **bold** · ```",
         tables: "Tab · Shift+Tab · GFM",
-        math: "$…$ · $$…$$ · KaTeX",
+        math: "$…$ · $$…$$ · KaTeX · Mermaid",
         mdx: "<Note /> · <Stat /> · <Kbd />",
         security: "hast-util-sanitize · 0 eval",
       };
@@ -158,6 +158,7 @@ export function initTour(): void {
       format: fmt,
       features: {
         math: true,
+        mermaid: true,
         gfmTables: true,
         inputRules: true,
         customJsx: fmt === "mdx",

@@ -124,8 +124,9 @@ export const en = {
   "tour.tables.title": "Tables that behave",
   "tour.tables.body":
     "Tab through cells, add rows and columns, align per column. Mixed Persian and English cells stay readable.",
-  "tour.math.title": "Math, rendered live",
-  "tour.math.body": "Inline ⟦$…$⟧ and display ⟦$$…$$⟧ with KaTeX — click a formula to edit it in place.",
+  "tour.math.title": "Math & Mermaid, rendered live",
+  "tour.math.body":
+    "Inline ⟦$…$⟧ and display ⟦$$…$$⟧ with KaTeX, plus fenced ⟦```mermaid⟧ flowcharts and sequence diagrams rendered live.",
   "tour.mdx.title": "MDX components with a props form",
   "tour.mdx.body":
     "Register components with a props schema. Authors get a form; you get literal, validated props. Click “Props” on a component.",
@@ -204,7 +205,7 @@ export const en = {
   "arch.step3.title": "Serialize",
   "arch.step3.body": "Only dirty blocks are re-printed; untouched blocks are copied from the original source.",
   "arch.step4.title": "Render",
-  "arch.step4.body": "Sanitized hast, KaTeX and allowlisted components — on the server or in the browser.",
+  "arch.step4.body": "Sanitized hast, KaTeX, Mermaid diagrams and allowlisted components — on the server or in the browser.",
   "arch.roundtrip": "Lossless block-level round-trip",
 
   "cta.title": "Take it for a spin.",
@@ -256,6 +257,7 @@ export const en = {
   "lab.f.inputRules": "Input rules",
   "lab.f.smartPairs": "Smart pairs",
   "lab.f.math": "Math",
+  "lab.f.mermaid": "Mermaid diagrams",
   "lab.f.gfmTables": "Tables",
   "lab.f.callouts": "Callouts",
   "lab.f.rawHtml": "Raw HTML",
@@ -264,6 +266,10 @@ export const en = {
   "lab.f.showInvisibles": "Show invisibles",
   "lab.f.normalizePersianOnPaste": "Normalize paste",
   "lab.f.scrollSync": "Scroll sync",
+  "lab.f.sourceLineNumbers": "Source line numbers",
+  "lab.f.sourceActiveLine": "Highlight active line",
+  "lab.f.sourceWordWrap": "Source word wrap",
+  "lab.f.sourceMonospace": "Source monospace font",
   "lab.f.readOnly": "Read-only",
   "lab.c.bubbleMenu": "Bubble menu",
   "lab.c.slashMenu": "Slash menu",

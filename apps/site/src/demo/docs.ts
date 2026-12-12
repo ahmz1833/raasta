@@ -35,7 +35,7 @@ export interface BugCase {
 }
 
 export const ARABIC_PASTE_SAMPLE =
-  "اين يك متن عربي با حروف ي و ك است كه در كد `const key = 'ي'` و پیوند https://example.com/ك دست‌نخورده می‌ماند.";
+  "اين يك متن عربي با حروف ي و ك است كه در كد `const key = 'ي'` و پیوند https://example.com/كتاب/عليكم دست‌نخورده می‌ماند.";
 
 export const BUG_CASES: Record<BugId, BugCase> = {
   parens: {
@@ -142,7 +142,7 @@ createEditor(el, { mode: "split", locale: "fa" });
 | نمایش KaTeX | \`@raasta/renderer\` | $100\\%$ |
 `,
 
-  math: `# فرمول‌های ریاضی با KaTeX
+  math: `# فرمول‌های ریاضی و نمودارهای Mermaid
 
 روی هر فرمول کلیک کنید تا همان‌جا ویرایشش کنید. معادلهٔ درجه دوم $ax^2 + bx + c = 0$ دارای ریشه‌های زیر است:
 
@@ -150,11 +150,14 @@ $$
 x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}
 $$
 
-تبدیل فوریهٔ گسسته نیز برای دنبالهٔ $x_0, \\dots, x_{N-1}$ به شکل زیر تعریف می‌شود:
+بلوک‌های \`mermaid\` نیز به‌صورت زنده در WYSIWYG و پیش‌نمایش رسم می‌شوند:
 
-$$
-X_k = \\sum_{n=0}^{N-1} x_n e^{-i 2\\pi k n / N}
-$$`,
+\`\`\`mermaid
+graph TD
+  A["نویسنده (Author)"] --> B["تجزیه‌گر @raasta/core"]
+  B --> C["ProseMirror WYSIWYG"]
+  B --> D["پیش‌نمایش KaTeX + Mermaid"]
+\`\`\``,
 
   mdx: `# کامپوننت‌های MDX با فرم ویژگی‌ها
 
