@@ -43,7 +43,7 @@ export function openDialog(
     ),
     h(doc, "div", { class: "rst-dialog-body" }, ...body),
   );
-  const previous = doc.activeElement as HTMLElement | null;
+  const previous = (layer.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
   let closed = false;
   function close() {
     if (closed) return;
@@ -98,6 +98,12 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
     actions,
   );
   let dialog: DialogHandle;
+  const setBusy = (busy: boolean) => {
+    form.setAttribute("aria-busy", String(busy));
+    for (const button of form.querySelectorAll<HTMLButtonElement>('button:not([data-action="cancel"])')) {
+      button.disabled = busy;
+    }
+  };
   const done = (ref: AssetRef) => {
     if (!dialog.el.isConnected) return;
     src.value = ref.url;
@@ -110,9 +116,10 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
     up.addEventListener("click", () => file.click());
     file.addEventListener("change", async () => {
       const files = [...(file.files ?? [])];
-      if (!files.length) return;
+      if (!files.length || form.ariaBusy === "true") return;
+      file.value = "";
       status.textContent = t("image.uploading", { percent: 0 });
-      form.dataset.busy = "true";
+      setBusy(true);
       try {
         const refs = await d.upload(files);
         if (refs[0]) done(refs[0]);
@@ -120,7 +127,7 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
       } catch {
         status.textContent = t("image.uploadFailed");
       } finally {
-        delete form.dataset.busy;
+        setBusy(false);
       }
     });
     sources.append(up, file);
@@ -128,16 +135,16 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
   if (d.canPick) {
     const lib = h(doc, "button", { type: "button", class: "rst-btn", "data-action": "library" }, icon(doc, ICONS.library), t("image.pick"));
     lib.addEventListener("click", async () => {
-      if (form.dataset.busy) return;
-      form.dataset.busy = "true";
+      if (form.ariaBusy === "true") return;
+      setBusy(true);
       try {
         const refs = await d.pick();
         if (refs?.[0]) done(refs[0]);
-        else if (dialog.el.isConnected) lib.focus();
       } catch {
-        if (dialog.el.isConnected) lib.focus();
+        status.textContent = t("image.uploadFailed");
       } finally {
-        delete form.dataset.busy;
+        setBusy(false);
+        if (dialog.el.isConnected) lib.focus();
       }
     });
     sources.append(lib);
@@ -150,6 +157,7 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
   );
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (form.ariaBusy === "true") return;
     const url = src.value.trim();
     if (!url) {
       src.focus();
@@ -207,7 +215,7 @@ export function componentDialog(
   }
   list.addEventListener("keydown", (e) => {
     const buttons = [...list.querySelectorAll("button")];
-    const i = buttons.indexOf(doc.activeElement as HTMLButtonElement);
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
     if (i < 0) return;
     const target = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1 }[e.key];
     if (target == null) return;

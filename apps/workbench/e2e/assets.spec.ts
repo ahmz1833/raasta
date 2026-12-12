@@ -94,3 +94,22 @@ test("image command opens the host picker and inserts the chosen asset", async (
   }
   await expectValue(page, (v) => v.includes("](mock://samples/sample-2.svg)"));
 });
+
+test("image dialog cancellation aborts a pending upload without inserting the result", async ({ page }) => {
+  await openWorkbench(page, { mode: "wysiwyg" });
+  await configure(page, { latency: 6000 });
+  await focusEnd(page, "wysiwyg");
+  await page.evaluate(() => window.__raasta.editor.exec("image"));
+  const dialog = page.locator('.rst-dialog[data-dialog="image"]');
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "test.png", mimeType: "image/png", buffer: Buffer.from(TINY_PNG, "base64"),
+  });
+  for (const action of ["insert", "upload", "library"]) {
+    await expect(dialog.locator(`button[data-action="${action}"]`)).toBeDisabled();
+  }
+  await dialog.locator('[data-action="cancel"]').click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await loggedEvents(page, "uploadEnd")).length, { timeout: 2500 }).toBe(1);
+  expect(await getValue(page)).toBe("");
+  expect(await page.evaluate(() => window.__raasta.assets.uploads[0]?.url)).toBeUndefined();
+});

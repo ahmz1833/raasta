@@ -657,6 +657,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   function openImageDialog() {
     closeDialog();
     const a = o.assets;
+    const pending = new AbortController();
     dialog = imageDialog(
       overlay,
       {
@@ -674,10 +675,13 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
           engine.insertMarkdown(formatImageMarkdown(ref));
           return true;
         },
-        upload: uploadFiles,
+        upload: (files) => uploadFiles(files, pending.signal),
         pick: () => pickAssets("image"),
       },
-      () => (dialog = null),
+      () => {
+        pending.abort();
+        dialog = null;
+      },
     );
   }
 
@@ -704,7 +708,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   }
 
   /* ------------------------------------------------------------- assets */
-  async function uploadFiles(files: File[]): Promise<AssetRef[]> {
+  async function uploadFiles(files: File[], signal?: AbortSignal): Promise<AssetRef[]> {
     const a = o.assets;
     if (!a?.upload || o.readOnly) return [];
     const accept = a.accept ?? "image/*";
@@ -717,6 +721,8 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         }
         const id = `u${++uploadSeq}`;
         const ac = new AbortController();
+        const cancel = () => ac.abort();
+        signal?.addEventListener("abort", cancel, { once: true });
         uploads.set(id, ac);
         const kind: AssetKind = file.type.startsWith("image/") ? "image" : "file";
         const note = notices.show({ kind: `upload:${id}`, tone: "info", message: `${file.name} — ${t("image.uploading", { percent: 0 })}` });
@@ -741,6 +747,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
             notices.show({ kind: "upload-error", tone: "error", message: `${t("image.uploadFailed")}: ${file.name}`, timeout: 6000 });
           return null;
         } finally {
+          signal?.removeEventListener("abort", cancel);
           uploads.delete(id);
           note.remove();
         }

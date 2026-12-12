@@ -142,6 +142,34 @@ export function trackViewport(view: EditorView, fn: () => void): () => void {
   };
 }
 
+/** Keep node editors inside the visible main pane while retaining their node-view event boundary. */
+export function trackNodePopover(view: EditorView, anchor: HTMLElement, panel: HTMLElement): () => void {
+  const position = () => {
+    if (!panel.isConnected) return;
+    const boundary = boundaryFor(view);
+    const width = Math.max(0, boundary.right - boundary.left - 10);
+    const height = Math.max(0, boundary.bottom - boundary.top - 10);
+    panel.style.maxWidth = `${width}px`;
+    panel.style.minWidth = `min(16rem, ${width}px)`;
+    panel.style.maxHeight = `min(26rem, ${height}px)`;
+    panel.style.right = "auto";
+    placeFloating(panel, anchor.getBoundingClientRect(), {
+      side: "bottom", align: "start", dir: panel.dir === "rtl" ? "rtl" : "ltr", boundary,
+    });
+  };
+  position();
+  const stop = trackViewport(view, position);
+  const Observer = panel.ownerDocument.defaultView?.ResizeObserver;
+  const resize = Observer && new Observer(position);
+  resize?.observe(floatingHost(view));
+  resize?.observe(anchor);
+  resize?.observe(panel);
+  return () => {
+    resize?.disconnect();
+    stop();
+  };
+}
+
 let idCounter = 0;
 export function uid(prefix: string): string {
   idCounter += 1;

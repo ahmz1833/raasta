@@ -80,6 +80,7 @@ export class ImageView extends InlineAtomView {
 
   protected buildEditor(popover: HTMLElement) {
     const t = this.t;
+    popover.setAttribute("aria-label", t("cmd.image"));
     const field = (name: "alt" | "src" | "title", label: string, dir: string) => {
       const input = h("input", { type: name === "src" ? "url" : "text", dir, "aria-label": label, placeholder: label, "data-field": name });
       input.value = this.node.attrs[name] ?? "";

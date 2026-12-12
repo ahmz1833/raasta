@@ -439,7 +439,7 @@ export class Toolbar {
 
   private onKey(e: KeyboardEvent) {
     const list = this.focusables();
-    const i = list.indexOf(this.host.doc.activeElement as HTMLElement);
+    const i = list.indexOf(e.target as HTMLElement);
     if (i < 0) return;
     const rtl = getDir(this.el) === "rtl";
     let next: HTMLElement | undefined;
@@ -557,6 +557,13 @@ export class Toolbar {
     let visible = Math.min(n, this.items.length);
     while (visible > 0 && this.items[visible - 1]!.separator) visible--;
     const from = visible >= this.items.length ? Infinity : visible;
+    const previous = this.hiddenFrom;
+    const active = (this.el.getRootNode() as Document | ShadowRoot).activeElement;
+    const staleMenu = previous !== from && this.menu?.el.dataset.menu === "overflow";
+    const restore = (active === this.moreBtn && from === Infinity)
+      || (staleMenu && this.menu?.el.contains(active))
+      || this.items.some((it, i) => i >= visible && active === it.el);
+    if (staleMenu) this.closeMenu();
     this.items.forEach((it, i) => {
       const hide = i >= visible && from !== Infinity;
       if (hide && !it.el.dataset.overflowed) it.el.dataset.overflowed = "true";
@@ -566,7 +573,11 @@ export class Toolbar {
     this.moreBtn.hidden = from === Infinity;
     this.el.dataset.overflowing = String(from !== Infinity);
     this.syncTabStops();
-    if (from === Infinity && this.menu?.el.dataset.menu === "overflow") this.closeMenu();
+    if (restore) {
+      const revealed = this.items.slice(previous).find(({ separator, el }) => !separator && !el.matches(":disabled"));
+      const target = this.moreBtn.hidden ? revealed?.el ?? this.focusables()[0] : this.moreBtn;
+      target?.focus({ preventScroll: true });
+    }
   }
 
   /** Re-measure after fonts/locale changes. */

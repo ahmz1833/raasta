@@ -61,3 +61,20 @@ for (const locale of ["en", "fa"] as const) {
     expect(await getValue(page)).toBe(original);
   });
 }
+
+test("image and component editors stay inside a short, narrow pane", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openWorkbench(page, { mode: "wysiwyg", width: 308, locale: "fa", params: { height: "400px" } });
+  const prefix = "A line of text.\n\n".repeat(12);
+  await loadText(page, prefix + '![Sample](mock://samples/sample-1.svg)\n\n<Alert type="info">\n\nSample\n\n</Alert>');
+  const image = page.locator(".rst-image img").first();
+  await image.click();
+  await checkPanel(page.locator(".rst-image .rst-popover"));
+  await page.keyboard.press("Escape");
+  await page.locator(".rst-component-props-button").first().click();
+  const props = page.locator(".rst-props-popover");
+  await checkPanel(props);
+  await expect(props.locator("button[type=submit]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(props).toBeHidden();
+});

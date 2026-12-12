@@ -60,3 +60,26 @@ for (const locale of ["en", "fa"] as const) {
     }
   });
 }
+
+test("overflow returns keyboard focus to a visible command when resizing", async ({ page }) => {
+  await openWorkbench(page, { mode: "wysiwyg", width: 1200 });
+  const resize = (width: number) => page.evaluate((w) => window.__raasta.setWidth(w), width);
+  const more = page.locator(SEL.toolbarMore);
+  await page.locator('.rst-toolbar-items [data-command="toggleDir"]').focus();
+  await resize(650);
+  await expect(more).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const menu = page.locator(SEL.overflowMenu);
+  await expect(menu).toBeVisible();
+  const count = await menu.locator("[data-command]").count();
+  await resize(300);
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu).toBeVisible();
+  expect(await menu.locator("[data-command]").count()).toBeGreaterThan(count);
+  await resize(1200);
+  await expect(menu).toBeHidden();
+  await expect(more).toBeHidden();
+  await expect(page.locator(".rst-toolbar-items button:focus")).toBeVisible();
+});

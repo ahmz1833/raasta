@@ -353,7 +353,7 @@ ${LIGHT}
 .rst-btn-primary:hover { background: color-mix(in srgb, var(--rst-accent) 88%, black); }
 .rst-dialog-status { color: var(--rst-fg-muted); min-height: 1em; }
 .rst-dialog-status:empty { display: none; }
-.rst-form[data-busy] { opacity: 0.7; pointer-events: none; }
+.rst-form .rst-btn:disabled { opacity: 0.5; cursor: wait; }
 .rst-dialog[data-dialog="component"] .rst-dialog-body { padding: 8px; }
 .rst-component-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .rst-component-option .rst-dialog-symbol { background: var(--rst-surface-2); color: var(--rst-fg-muted); }
