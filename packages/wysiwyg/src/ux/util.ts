@@ -208,13 +208,13 @@ export function normalizeSearch(text: string): string {
   return text
     .normalize("NFC")
     .toLowerCase()
-    .replace(/[‌‍‎‏ـ]/g, "")
-    .replace(/[ً-ٰٟ]/g, "")
-    .replace(/[يى]/g, "ی")
-    .replace(/ك/g, "ک")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u200c\u200d\u200e\u200f\u0640]/g, "")
+    .replace(/[\u064b-\u065f\u0670]/g, "")
+    .replace(/[\u064a\u0649]/g, "\u06cc")
+    .replace(/\u0643/g, "\u06a9")
+    .replace(/[\u0623\u0625\u0622]/g, "\u0627")
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/\s+/g, " ")
     .trim();
 }

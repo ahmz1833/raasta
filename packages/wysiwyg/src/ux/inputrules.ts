@@ -10,7 +10,7 @@ import { charAfter, features, findParent, isSafeUrl, parseDigits, types, type No
 
 type Handler = (state: EditorState, match: RegExpMatchArray, start: number, end: number, text: string) => Transaction | null;
 
-const WORD_CHAR = /[\p{L}\p{N}‌‍_]/u;
+const WORD_CHAR = /[\p{L}\p{N}\u200c\u200d_]/u;
 
 function inputRulesPlugin(state: EditorState): Plugin | undefined {
   return state.plugins.find((p) => (p.spec as { isInputRules?: boolean }).isInputRules);
@@ -136,7 +136,7 @@ function buildRules(ctx: WysiwygPluginContext, t: NodeTypes): InputRule[] {
     wrapBlock(state, start, end, t.bullet_list, { bullet: m[1] }),
   );
 
-  const orderedRule = rule(/^(\d{1,9}|[۰-۹]{1,9}|[٠-٩]{1,9})([.)])\s$/, (state, m, start, end) => {
+  const orderedRule = rule(/^(\d{1,9}|[\u06f0-\u06f9]{1,9}|[\u0660-\u0669]{1,9})([.)])\s$/, (state, m, start, end) => {
     const order = parseDigits(m[1]!);
     return wrapBlock(
       state,
@@ -189,7 +189,7 @@ function buildRules(ctx: WysiwygPluginContext, t: NodeTypes): InputRule[] {
 
   const strongStar = markRule(/(?:^|[^*\\])(\*\*([^*\s](?:[^*]*[^*\s])?)\*\*)$/, 2, () => t.strong.create());
   const strongUnderscore = markRule(
-    /(?:^|[^\p{L}\p{N}_\\‌‍])(__([^_\s](?:[^_]*[^_\s])?)__)$/u,
+    /(?:^|[^\p{L}\p{N}_\\\u200c\u200d])(__([^_\s](?:[^_]*[^_\s])?)__)$/u,
     2,
     () => t.strong.create(),
     undefined,
@@ -197,7 +197,7 @@ function buildRules(ctx: WysiwygPluginContext, t: NodeTypes): InputRule[] {
   );
   const emStar = markRule(/(?:^|[^*\\])(\*([^*\s](?:[^*]*[^*\s])?)\*)$/, 1, () => t.em.create());
   const emUnderscore = markRule(
-    /(?:^|[^\p{L}\p{N}_\\‌‍])(_([^_\s](?:[^_]*[^_\s])?)_)$/u,
+    /(?:^|[^\p{L}\p{N}_\\\u200c\u200d])(_([^_\s](?:[^_]*[^_\s])?)_)$/u,
     1,
     () => t.em.create(),
     undefined,
@@ -275,7 +275,7 @@ function buildRules(ctx: WysiwygPluginContext, t: NodeTypes): InputRule[] {
     /(?:^|[\s(«"'])(https?:\/\/[^\s<>]+)\s$/,
     (state, m, start, end, text) => {
       let url = m[1]!;
-      url = url.replace(/[.,;:!?)\]»"'،؛؟]+$/u, "");
+      url = url.replace(/[.,;:!?)\]»"'\u060c\u061b\u061f]+$/u, "");
       if (url.length < 10 || !isSafeUrl(url)) return null;
       const s = start + m[0].length - text.length - m[1]!.length;
       if (state.doc.rangeHasMark(s, s + url.length, t.link)) return null;

@@ -308,7 +308,7 @@ export interface ToolbarItemSpec {
 export interface SlashCommandSpec {
   id: string;
   label: string | Partial<Record<Locale, string>>;
-  /** Extra search terms in any locale (e.g. `["h1", "تیتر"]`). */
+  /** Extra search terms in any locale. */
   keywords?: string[];
   icon?: string;
   group?: string;

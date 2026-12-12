@@ -33,6 +33,11 @@ import { installHooks, type WorkbenchHooks } from "./hooks";
 
 type CreateEditor = (target: HTMLElement, options?: EditorOptions) => EditorController;
 
+const labels = {
+  en: { language: "en — English", placeholder: "Write something… (/ for commands)" },
+  fa: { language: "fa — فارسی", placeholder: "چیزی بنویسید… («/» برای فرمان‌ها)" },
+} as const;
+
 const state = readState();
 const mock = createMockAssets();
 const appEl = document.getElementById("wb-app")!;
@@ -196,7 +201,7 @@ function buildOptions(value: string): EditorOptions {
     layout: { ...state.layout, ...heightLayout() },
     components: sampleComponents,
     assets: mock.adapter,
-    placeholder: state.locale === "fa" ? "چیزی بنویسید… («/» برای فرمان‌ها)" : "Write something… (/ for commands)",
+    placeholder: labels[state.locale].placeholder,
   };
   return mergeOptions(base, extraOptions);
 }
@@ -456,7 +461,7 @@ function buildChromeSection(): HTMLElement {
 }
 
 function buildThemeSection(): HTMLElement {
-  const locale = selectField("Locale", [["fa", "fa — فارسی"], ["en", "en — English"]] as const, state.locale, (v) => {
+  const locale = selectField("Locale", [["fa", labels.fa.language], ["en", labels.en.language]] as const, state.locale, (v) => {
     state.locale = v;
     writeState(state);
     updateOptions({ locale: v });
