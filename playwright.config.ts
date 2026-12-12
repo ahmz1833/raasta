@@ -16,11 +16,11 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    // npx keeps this independent of a global pnpm on PATH; the config pins the workbench root.
-    command: `RAASTA_E2E=1 npx vite --config apps/workbench/vite.config.ts --port ${PORT} --strictPort`,
+    // Serve a stable bundle so lazy editor imports cannot trigger a dependency optimizer reload mid-test.
+    command: `vite build --config apps/workbench/vite.config.ts && vite preview --config apps/workbench/vite.config.ts --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 120_000,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

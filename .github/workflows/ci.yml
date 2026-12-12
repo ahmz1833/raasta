@@ -58,6 +58,11 @@ jobs:
       - name: Typecheck packages
         run: pnpm typecheck
 
+      - name: Typecheck apps and browser tests
+        run: |
+          pnpm exec tsc --noEmit -p apps/workbench
+          pnpm exec tsc --noEmit -p apps/site
+
   unit:
     name: Unit tests (Node ${{ matrix.node-version }})
     needs: install
@@ -159,6 +164,10 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OPEN: never
         run: pnpm e2e --project=${{ matrix.browser }} --reporter=github,html
+
+      - name: Run site smoke tests
+        if: matrix.browser == 'chromium'
+        run: pnpm --filter @raasta/site e2e
 
       - name: Upload Playwright report
         if: failure()

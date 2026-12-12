@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+import { SEL, focusEnd, getMode, getValue, loadText, openWorkbench, paste, setMode } from "./utils";
+
+const RLM = "\u200f";
+const LRM = "\u200e";
+const ALM = "\u061c";
+const paragraph = "a متن فارسی";
+const heading = "عنوان فارسی";
+const item = "مورد فارسی";
+const href = "https://example.com/كي";
+const mixed = [
+  "a `longEnglishIdentifier` متن فارسی",
+  "a $abcdefghijklmnopqrstuvwxyz$ متن فارسی",
+  "a [متن فارسی](https://example.com/long-english-destination)",
+];
+
+for (const mode of ["source", "wysiwyg"] as const) {
+  const other = mode === "source" ? "wysiwyg" : "source";
+
+  test(`${mode} cycles automatic and forced direction with the keyboard and toolbar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await openWorkbench(page, { mode, width: "100%", preset: "cms" });
+    await loadText(page, paragraph);
+    await focusEnd(page, mode);
+    const button = page.locator(`${SEL.toolbar} button[data-command="toggleDir"]`);
+    const block = page.locator(mode === "source" ? SEL.sourceLine : `${SEL.wysiwyg} p`);
+    for (const control of ["keyboard", "toolbar"]) {
+      for (const [mark, override, dir] of [
+        [LRM, "ltr", "ltr"],
+        [RLM, "rtl", "rtl"],
+        ["", "auto", "rtl"],
+      ] as const) {
+        if (control === "keyboard") await page.keyboard.press("Control+Shift+KeyD");
+        else await button.click();
+        await expect.poll(async () => (await getValue(page)).trimEnd()).toBe(mark + paragraph);
+        await expect(block).toHaveCSS("direction", dir);
+        await expect(button).toHaveAttribute("data-dir-override", override);
+        await expect(button).toHaveAttribute("aria-pressed", String(override !== "auto"));
+      }
+    }
+  });
+
+  test(`${mode} replaces conflicting marks inside Markdown structures across mode changes`, async ({ page }) => {
+    await openWorkbench(page, { mode });
+    await loadText(page, `## ${LRM}${heading}\n\n> - ${LRM}${RLM}${ALM}${item}`);
+    await focusEnd(page, mode);
+    await page.keyboard.press("Control+Shift+KeyD");
+    const expected = `## ${LRM}${heading}\n\n> - ${RLM}${item}`;
+    await expect.poll(async () => (await getValue(page)).trimEnd()).toBe(expected);
+    await setMode(page, other);
+    await expect.poll(() => getMode(page)).toBe(other);
+    const line = page.locator(other === "source" ? SEL.sourceLine : `${SEL.wysiwyg} blockquote li p`).last();
+    await expect(line).toContainText(item);
+    await expect(line).toHaveCSS("direction", "rtl");
+    await setMode(page, mode);
+    await expect.poll(() => getMode(page)).toBe(mode);
+    await expect.poll(async () => (await getValue(page)).trimEnd()).toBe(expected);
+  });
+
+  test(`${mode} normalizes pasted link labels and preserves their destination across modes`, async ({ page }) => {
+    await openWorkbench(page, { mode, preset: "cms" });
+    await focusEnd(page, mode);
+    const markdown = `كي [كي](${href})`;
+    await paste(
+      page,
+      mode === "source" ? { text: markdown } : { text: markdown, html: `<p>كي <a href="${href}">كي</a></p>` },
+    );
+    const expected = `کی [کی](${href})`;
+    await expect.poll(async () => (await getValue(page)).trimEnd()).toBe(expected);
+    await setMode(page, other);
+    await expect.poll(() => getMode(page)).toBe(other);
+    await expect.poll(async () => (await getValue(page)).trimEnd()).toBe(expected);
+  });
+}
+
+test("majority prose determines direction across source, preview and rich text", async ({ page }) => {
+  await openWorkbench(page, { mode: "split" });
+  const english = "API دو؟؟؟";
+  await loadText(page, [...mixed, english].join("\n\n"));
+  for (const selector of [SEL.sourceLine, `${SEL.preview} p`]) {
+    await expect(page.locator(selector).filter({ hasText: english })).toHaveCSS("direction", "ltr");
+    const blocks = page.locator(selector).filter({ hasText: "متن فارسی" });
+    await expect(blocks).toHaveCount(mixed.length);
+    for (const block of await blocks.all()) await expect(block).toHaveCSS("direction", "rtl");
+  }
+  await setMode(page, "wysiwyg");
+  await expect(page.locator(`${SEL.wysiwyg} p`).filter({ hasText: english })).toHaveCSS("direction", "ltr");
+  const paragraphs = page.locator(`${SEL.wysiwyg} p`).filter({ hasText: "متن فارسی" });
+  await expect(paragraphs).toHaveCount(mixed.length);
+  for (const block of await paragraphs.all()) await expect(block).toHaveCSS("direction", "rtl");
+});
