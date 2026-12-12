@@ -26,6 +26,8 @@ export interface RenderOptions {
   contentLanguage?: string;
   /** Add `data-source-line` / `data-source-end-line` to block elements (scroll sync). */
   sourceLines?: boolean;
+  /** Justify prose paragraphs. Defaults to false. */
+  justifyParagraphs?: boolean;
   /** Render KaTeX (math nodes stay as escaped TeX when false). */
   math?: boolean;
   /** Render fenced `mermaid` code blocks as live diagrams in DOM/preview. Default true. */
@@ -63,6 +65,7 @@ export interface RenderContext {
   lang: string | undefined;
   messages: Messages;
   sourceLines: boolean;
+  justifyParagraphs: boolean;
   math: boolean;
   mermaid: boolean;
   rawHtml: boolean;
@@ -105,6 +108,7 @@ export function resolveRenderContext(options: RenderOptions = {}): RenderContext
     lang: options.contentLanguage || options.locale,
     messages: getMessages(locale),
     sourceLines: options.sourceLines ?? false,
+    justifyParagraphs: options.justifyParagraphs ?? false,
     math: options.math ?? pipeline.options.math ?? true,
     mermaid: options.mermaid ?? true,
     rawHtml: options.rawHtml ?? pipeline.options.rawHtml ?? true,

@@ -252,6 +252,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       dir: o.dir,
       locale: o.locale,
       contentLanguage: o.contentLanguage,
+      justifyParagraphs: o.features.justifyParagraphs,
       math: o.features.math,
       mermaid: o.features.mermaid,
       rawHtml: o.features.rawHtml,

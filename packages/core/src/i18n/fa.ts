@@ -157,6 +157,7 @@ export const fa: Record<MessageKey, string> = {
   "placeholder": "بنویسید، یا برای فرمان‌ها / را بزنید…",
   "placeholder.emptyBlock": "برای فرمان‌ها / را بزنید…",
   "editor.label": "ویرایشگر",
+  "preview.scrollTable": "پیمایش افقی جدول",
   "preview.label": "پیش‌نمایش",
   "shortcuts.title": "میان‌برهای صفحه‌کلید",
   "close": "بستن",

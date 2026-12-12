@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Enable `features.justifyParagraphs` for justified paragraphs in visual editing and split preview. Standalone renderers accept `justifyParagraphs`. Both default to off.
+- The toolbar now moves complete commands into the overflow menu. Mode buttons use labeled icons and a high-contrast active state. Image, link and component dialogs have clearer actions and respect reduced motion.
+- RTL tables put the first column on the right in visual editing and preview. Wide preview tables have a visible scroll control, and foldable callouts show their open or closed state.
+- Adjacent inline JSX shortcuts stay in visual order when moving the source caret across mixed-direction text.
+- Split view keeps both panes together at the start and end of the document, including when tables make the preview taller.
+- Large split documents reflow on divider release. The Lab skips hidden previews and reuses diagnostics while typing.
+
 - Editors now start in English with an LTR layout. Automatic line numbers start on the left for empty documents and follow the direction of the document's prose. Set `locale: "fa"` to retain the previous Persian defaults or `contentLanguage: "fa"` for Persian editing with English controls.
 - In source mode, consecutive Markdown heading markers stay aligned with their selection highlights in RTL text, including when using programming fonts with ligatures.
 - Fenced code now uses the same language registry in visual editing, source and preview. Python, Bash and the other languages in the picker have syntax colors for light and dark themes.

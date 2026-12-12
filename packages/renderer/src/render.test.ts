@@ -85,8 +85,43 @@ describe("bidi", () => {
     expect(html).toContain('<li dir="ltr">item</li>');
     expect(html).toContain('<th dir="ltr">a</th>');
     expect(html).toContain('<th dir="rtl">ب</th>');
-    // neutral cell inherits from the previous block
     expect(html).toContain('<td dir="rtl">۱</td>');
+  });
+
+  it("orders columns by the first row with prose, independently of cell direction", () => {
+    const md = [
+      "| Key | نام خانوادگی |",
+      "| --- | --- |",
+      "| Name | 123 |",
+      "",
+      "| 1 | 2 |",
+      "| --- | --- |",
+      "| کتاب | 4 |",
+      "",
+      "| English | Name |",
+      "| --- | --- |",
+      "| فارسی | 5 |",
+    ].join("\n");
+    const tables = renderToDom(md).querySelectorAll("table");
+    expect([...tables].map((table) => table.dir)).toEqual(["rtl", "rtl", "ltr"]);
+    expect([...tables[0]!.querySelectorAll("td")].map((cell) => cell.dir)).toEqual(["ltr", "rtl"]);
+    expect([...tables[2]!.querySelectorAll("td")].map((cell) => cell.dir)).toEqual(["rtl", "ltr"]);
+  });
+
+  it("respects explicit HTML table direction and skips inline code when counting header text", () => {
+    const src = '<table dir="ltr"><tr><td>فارسی</td></tr></table>';
+    expect(renderToDom(src, { format: "md" }).querySelector("table")?.dir).toBe("ltr");
+    const md = "|`aVeryLongIdentifier`| نام |\n|---|---|\n|1|2|";
+    const table = renderToDom(md).querySelector("table")!;
+    expect(table.dir).toBe("rtl");
+    expect(table.querySelector("th")?.dir).toBe("ltr");
+  });
+
+  it("opts into paragraph justification independently of the wrapper", () => {
+    expect(renderToHtml("Text")).not.toContain("data-rst-justify");
+    const html = renderToHtml("# Title\n\nText", { justifyParagraphs: true, wrapper: false });
+    expect(html).toContain('<p dir="ltr" data-rst-justify="">Text</p>');
+    expect(html).toContain('<h1 dir="ltr">Title</h1>');
   });
 
   it("falls back to options.dir for neutral leading blocks", () => {
@@ -146,7 +181,7 @@ describe("source lines", () => {
     expect(html).toContain('<h1 data-source-line="1" data-source-end-line="1"');
     expect(html).toContain('<p data-source-line="3" data-source-end-line="4"');
     expect(html).toContain('<li data-source-line="7" data-source-end-line="7"');
-    expect(html).toContain('<table data-source-line="9" data-source-end-line="12">');
+    expect(html).toContain('<table data-source-line="9" data-source-end-line="12" dir="ltr">');
     expect(html).toContain('<tr data-source-line="12" data-source-end-line="12">');
   });
   it("is off by default", () => {

@@ -75,7 +75,6 @@ function collectStrongCounts(node: Nodes, counts: DirectionCounts): void {
   }
 }
 
-
 function blockDirection(el: Element): TextDirection | null {
   if (el.tagName === "li") {
     // Tight items have inline children. Loose items wrap the same label in a paragraph.
@@ -102,22 +101,44 @@ function blockDirection(el: Element): TextDirection | null {
     c.type === "element" && (isLtrIsland(c) || isUrlLink(c))) ? "ltr" : null);
 }
 
+// Match the source editor: one English key or a code sample must not reverse a Persian header.
+function tableDirection(table: Element): TextDirection | null {
+  for (const section of table.children) {
+    if (section.type !== "element") continue;
+    const rows = section.tagName === "tr" ? [section] : section.children;
+    for (const row of rows) {
+      if (row.type !== "element" || row.tagName !== "tr") continue;
+      const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+      for (const cell of row.children) {
+        if (cell.type === "element" && (cell.tagName === "th" || cell.tagName === "td")) collectStrongCounts(cell, counts);
+      }
+      const dir = detectMajorityDirection(counts);
+      if (dir) return dir;
+    }
+  }
+  return null;
+}
+
 /**
  * Neutral blocks inherit direction from the previous block.
  * Returns the last block direction for chaining.
  */
 export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirection {
   let last = fallback;
-  const visit = (node: Nodes) => {
+  const visit = (node: Nodes, tableDir?: TextDirection) => {
     if (node.type !== "element" && node.type !== "root") return;
     if (node.type === "element") {
       const el = node;
       const p = el.properties;
-      if (el.tagName === "pre" || el.tagName === "code") {
+      if (el.tagName === "table") {
+        tableDir = p.dir === "rtl" || p.dir === "ltr" ? p.dir : tableDirection(el) ?? last;
+        p.dir = last = tableDir;
+      } else if (el.tagName === "pre" || el.tagName === "code") {
         p.dir = "ltr";
       } else if (el.tagName === "a" && p.dir == null && URL_TEXT_RE.test(textOf(el).trim())) {
         p.dir = "ltr";
       } else if (isBlock(el)) {
+        if (tableDir && (el.tagName === "td" || el.tagName === "th")) last = tableDir;
         if (p.dir === "rtl" || p.dir === "ltr") {
           last = p.dir;
         } else {
@@ -128,7 +149,8 @@ export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirec
       }
       if (isLtrIsland(el)) return;
     }
-    for (const child of node.children as ElementContent[]) visit(child);
+    for (const child of node.children as ElementContent[]) visit(child, tableDir);
+    if (node.type === "element" && node.tagName === "table" && tableDir) last = tableDir;
     // Nested content must not change the fallback direction of the next sibling item.
     if (node.type === "element" && node.tagName === "li") last = node.properties.dir as TextDirection;
   };

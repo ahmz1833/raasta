@@ -3,6 +3,7 @@ import { toDom } from "hast-util-to-dom";
 import { fromHtml } from "hast-util-from-html";
 import type { ComponentMountHandle, ComponentRenderContext, TextDirection } from "@raasta/core";
 import type { BuildState } from "./render.js";
+import { mountTableScroll } from "./table-scroll.js";
 import { mountMermaidDiagram } from "./mermaid.js";
 import { isSafeUrl, sanitizeTree } from "./sanitize.js";
 
@@ -60,6 +61,10 @@ function fillSlot(el: HTMLElement, children: DocumentFragment, fallbackAppend: b
 export function hydrate(root: DocumentFragment | HTMLElement, st: BuildState, doc: Document): MountedComponent[] {
   const { ctx } = st;
   const mounted: MountedComponent[] = [];
+  for (const table of root.querySelectorAll("table")) {
+    const handle = mountTableScroll(table, ctx.messages["preview.scrollTable"] ?? "Scroll table horizontally");
+    if (handle) mounted.push({ el: table, handle });
+  }
   const placeholders = [...root.querySelectorAll<HTMLElement>("[data-rst-ph]")].reverse();
   for (const el of placeholders) {
     const [nonce, idx] = (el.getAttribute("data-rst-ph") ?? "").split(":");

@@ -2,7 +2,7 @@
  * Table editing UX on top of prosemirror-tables.
  *
  * Direction rule (see bidi.ts): the table element takes the direction of its
- * first strong header text (else explicit/inherited document direction), so
+ * first row with prose (else explicit/inherited document direction), so
  * columns are laid out in the reading order of the header; every cell gets its
  * own computed `dir` for its content only, never reordering columns.
  */

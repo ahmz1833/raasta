@@ -31,6 +31,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   normalizePersianOnPaste: false,
   pasteDigits: "keep",
   scrollSync: true,
+  justifyParagraphs: false,
   spellcheck: false,
   sourceLineNumbers: true,
   sourceActiveLine: true,

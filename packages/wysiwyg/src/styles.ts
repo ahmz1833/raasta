@@ -34,6 +34,7 @@ export const wysiwygCoreCss = /* css */ `
   text-align: start;
 }
 .rst-wysiwyg .ProseMirror p { margin-block: 0.95em 0.85em; }
+.rst-wysiwyg[data-rst-justify] .ProseMirror p:not(:where(table *)) { text-align: justify; text-align-last: start; }
 .rst-wysiwyg .ProseMirror :is(h2, h3, h4, h5, h6) { font-weight: 700; }
 .rst-wysiwyg .ProseMirror h1 { margin-block: 2.1em 0.9em; line-height: 1.25; font-size: 1.9em; font-weight: 800; }
 .rst-wysiwyg .ProseMirror h2 { margin-block: 1.9em 0.8em; line-height: 1.3; font-size: 1.5em; }

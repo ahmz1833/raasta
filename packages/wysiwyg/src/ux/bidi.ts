@@ -11,8 +11,7 @@
  *      are transparent and never break this chain;
  *   4. else the parent's effective direction (top level: `options.dir`).
  *
- * Tables: the table's direction follows rule (1)–(4) where (2) scans cells in
- * order, header row first, so columns are ordered by the header language and
+ * Tables use the first row with prose, so columns follow the header language and
  * never flip because one body cell changes. Each cell then resolves its own
  * direction with rule (1)/(2) and falls back to the table direction (no
  * sibling inheritance between cells), which keeps LTR snippets in an RTL table
@@ -98,8 +97,7 @@ export function blockDirOverride(node: PMNode): TextDirection | null {
 }
 
 /** Count prose across mark boundaries, ignoring direction controls and isolated content. */
-export function naturalBlockDirection(node: PMNode): TextDirection | null {
-  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+function collectProse(node: PMNode, counts: DirectionCounts): boolean {
   const urls = urlLinkRanges(node.content);
   let urlIndex = 0;
   let hasIsland = false;
@@ -112,7 +110,23 @@ export function naturalBlockDirection(node: PMNode): TextDirection | null {
       countStrongDirections(child.text!, 0, child.nodeSize, counts);
     }
   });
+  return hasIsland;
+}
+
+export function naturalBlockDirection(node: PMNode): TextDirection | null {
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+  const hasIsland = collectProse(node, counts);
   return detectMajorityDirection(counts) ?? (hasIsland ? "ltr" : null);
+}
+
+function tableDirection(table: PMNode): TextDirection | null {
+  for (const row of table.children) {
+    const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+    for (const cell of row.children) collectProse(cell, counts);
+    const dir = detectMajorityDirection(counts);
+    if (dir) return dir;
+  }
+  return null;
 }
 
 /** Explicit or content-derived direction of a node, or null when it has no strong text. */
@@ -121,7 +135,9 @@ export function ownDirection(node: PMNode): TextDirection | null {
   if (cached !== undefined) return cached;
   let result = blockDirOverride(node);
   if (!result) {
-    if (node.isTextblock) {
+    if (node.type.name === "table") {
+      result = tableDirection(node);
+    } else if (node.isTextblock) {
       result = naturalBlockDirection(node);
     } else if (!node.isLeaf && participates(node)) {
       node.forEach((child) => {

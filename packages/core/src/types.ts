@@ -254,6 +254,8 @@ export interface FeatureFlags {
   /** Normalize Arabic-Indic / Latin digits on paste. `keep` leaves digits untouched. */
   pasteDigits: "keep" | "persian" | "latin";
   scrollSync: boolean;
+  /** Justify prose in visual editing and rendered output. Source text stays start-aligned. */
+  justifyParagraphs: boolean;
   spellcheck: boolean;
   sourceLineNumbers: boolean;
   sourceActiveLine: boolean;

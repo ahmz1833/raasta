@@ -333,6 +333,7 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
   const walk = (node: Nodes) => {
     if (node.type === "element") {
       const p = node.properties;
+      if (ctx.justifyParagraphs && node.tagName === "p") p.dataRstJustify = "";
       if (node.tagName === "pre") highlightCodeBlock(node);
       if (node.tagName === "img") p.loading = "lazy";
       if (node.tagName === "ol") {

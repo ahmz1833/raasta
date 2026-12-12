@@ -40,6 +40,7 @@ const FEATURE_KEYS: Array<{ key: keyof LabFeatureState; labelKey: MessageKey }> 
   { key: "showInvisibles", labelKey: "lab.f.showInvisibles" },
   { key: "normalizePersianOnPaste", labelKey: "lab.f.normalizePersianOnPaste" },
   { key: "scrollSync", labelKey: "lab.f.scrollSync" },
+  { key: "justifyParagraphs", labelKey: "lab.f.justifyParagraphs" },
   { key: "sourceLineNumbers", labelKey: "lab.f.sourceLineNumbers" },
   { key: "sourceActiveLine", labelKey: "lab.f.sourceActiveLine" },
   { key: "sourceWordWrap", labelKey: "lab.f.sourceWordWrap" },
@@ -242,6 +243,7 @@ async function bootLab(): Promise<void> {
     }
     preview?.setOptions({
       format: state.format,
+      justifyParagraphs: state.features.justifyParagraphs,
       math: state.features.math,
       mermaid: state.features.mermaid,
       rawHtml: state.features.rawHtml,
@@ -414,6 +416,7 @@ async function bootLab(): Promise<void> {
   function mountPreview() {
     preview = renderer.createPreview(previewHost, {
       format: state.format,
+      justifyParagraphs: state.features.justifyParagraphs,
       math: state.features.math,
       mermaid: state.features.mermaid,
       rawHtml: state.features.rawHtml,
