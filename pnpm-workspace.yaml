@@ -3,3 +3,6 @@ packages:
   - apps/*
 allowBuilds:
   esbuild: true
+overrides:
+  # The math parser still requests a KaTeX version affected by GHSA-238p-pmpm-9mq7.
+  "micromark-extension-math>katex": "^0.19.1"
