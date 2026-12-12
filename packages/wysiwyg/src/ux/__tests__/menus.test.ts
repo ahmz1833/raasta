@@ -43,6 +43,9 @@ describe("slash filtering", () => {
     expect(ids(list)).not.toContain("table");
     expect(ids(list)).not.toContain("component:Secret");
     expect(ids(list)).toContain("component:Video");
+    expect(ids(list)).toContain("mermaid");
+    expect(ids(items({ features: { mermaid: false } }).list)).not.toContain("mermaid");
+    expect(ids(items({ features: { codeBlocks: false } }).list)).not.toContain("mermaid");
 
     ({ list } = items({ features: { customJsx: false } }));
     expect(ids(list).some((i) => i.startsWith("component:"))).toBe(false);
@@ -63,6 +66,17 @@ describe("slash filtering", () => {
 });
 
 describe("slash menu UI", () => {
+  it("inserts an editable starter diagram with /mermaid", () => {
+    const v = (tv = makeView(doc(p()), { cursor: 1 }));
+    v.type("/mermaid");
+    expect(v.press("Enter")).toBe(true);
+    const block = v.view.state.doc.firstChild!;
+    expect(block.type.name).toBe("code_block");
+    expect(block.attrs.lang).toBe("mermaid");
+    expect(block.textContent).toBe("graph TD\n  A[Start] --> B[End]");
+    expect(v.view.state.selection.$from.parent).toBe(block);
+  });
+
   it("opens on / at block start, filters, runs with Enter and removes the query", () => {
     const v = (tv = makeView(doc(p()), { cursor: 1 }));
     v.type("/");

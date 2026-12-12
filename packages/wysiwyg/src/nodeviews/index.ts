@@ -4,7 +4,7 @@ import { CalloutView } from "./callout.js";
 import { CodeIslandView, ISLAND_TYPES } from "./code-island.js";
 import { ComponentBlockView, ComponentInlineView } from "./component.js";
 import { ImageView } from "./image.js";
-import { ListItemView } from "./list-item.js";
+import { bulletListView, ListItemView } from "./list-item.js";
 import { MathInlineView } from "./math-inline.js";
 import { RawInlineView } from "./raw-inline.js";
 
@@ -25,6 +25,7 @@ export function createNodeViews(pctx: WysiwygPluginContext): Record<string, Node
     component_block: (node, view, getPos) => new ComponentBlockView(node, view, getPos, pctx),
     component_inline: (node, view, getPos) => new ComponentInlineView(node, view, getPos, pctx),
     image: (node, view, getPos) => new ImageView(node, view, getPos, pctx),
+    bullet_list: bulletListView,
     list_item: (node, view, getPos) => new ListItemView(node, view, getPos, pctx),
     math_inline: (node, view, getPos) => new MathInlineView(node, view, getPos, pctx),
     raw_inline: (node, view, getPos) => new RawInlineView(node, view, getPos, pctx),

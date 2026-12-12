@@ -3,6 +3,7 @@ import { Fragment, Slice, type Mark, type Node as PMNode } from "prosemirror-mod
 import { Plugin, PluginKey } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
+import { urlLinkRanges } from "../url-text.js";
 
 export const pastePluginKey = new PluginKey("rst-paste");
 
@@ -187,17 +188,24 @@ export function markdownSlice(markdown: string, pctx: WysiwygPluginContext): Sli
 
 // Sentinels keep ZWNJ cleanup from treating text-node edges (mark boundaries) as line edges.
 const SENTINEL = "";
+const BARE_URL = /(\b(?:(?:https?|ftps?):\/\/|www\.|mailto:)[^\s<>()[\]"'«»،؛]+)/gi;
 
 function normalizeText(text: string, digits: FeatureFlags["pasteDigits"]): string {
-  const out = normalizePersianText(`${SENTINEL}${text}${SENTINEL}`, { digits });
-  return out.slice(1, -1);
+  return text.split(BARE_URL).map((part, index) => {
+    if (index % 2 === 1 || !part) return part;
+    return normalizePersianText(`${SENTINEL}${part}${SENTINEL}`, { digits }).slice(1, -1);
+  }).join("");
 }
 
 function normalizeFragment(fragment: Fragment, digits: FeatureFlags["pasteDigits"]): Fragment {
   const out: PMNode[] = [];
-  fragment.forEach((node) => {
+  const urls = urlLinkRanges(fragment);
+  let urlIndex = 0;
+  fragment.forEach((node, offset) => {
+    if (urls[urlIndex]?.[1] === offset) urlIndex++;
     if (node.isText) {
-      if (node.marks.some((m) => m.type.spec.code)) return void out.push(node);
+      const url = urls[urlIndex];
+      if ((url && offset >= url[0]) || node.marks.some((m) => m.type.spec.code)) return void out.push(node);
       const text = normalizeText(node.text ?? "", digits);
       if (text) out.push(node.type.schema.text(text, node.marks));
       return;

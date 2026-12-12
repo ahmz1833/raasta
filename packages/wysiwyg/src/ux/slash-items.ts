@@ -58,6 +58,7 @@ const BUILT_INS: BuiltIn[] = [
   { id: "image", labelKey: "cmd.image", kwKey: "slash.kw.image", group: "media", icon: "image", action: { kind: "image" }, requires: (f) => f.images },
   { id: "table", labelKey: "cmd.table", kwKey: "slash.kw.table", group: "advanced", icon: "table", action: { kind: "command", command: "table", args: { rows: 3, cols: 3 } }, requires: (f) => f.gfmTables },
   { id: "codeBlock", labelKey: "cmd.codeBlock", kwKey: "slash.kw.codeBlock", group: "advanced", icon: "codeBlock", action: { kind: "command", command: "codeBlock" }, requires: (f) => f.codeBlocks },
+  { id: "mermaid", labelKey: "cmd.mermaid", kwKey: "slash.kw.mermaid", group: "advanced", icon: "mermaid", action: { kind: "command", command: "mermaid" }, requires: (f) => f.mermaid && f.codeBlocks },
   { id: "mathBlock", labelKey: "cmd.mathBlock", kwKey: "slash.kw.mathBlock", group: "advanced", icon: "mathBlock", action: { kind: "command", command: "mathBlock" }, requires: (f) => f.math },
   { id: "inlineMath", labelKey: "cmd.inlineMath", kwKey: "slash.kw.inlineMath", group: "advanced", icon: "inlineMath", action: { kind: "command", command: "inlineMath" }, requires: (f) => f.math },
   ...CALLOUT_KINDS.map(

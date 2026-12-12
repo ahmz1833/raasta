@@ -3,11 +3,11 @@
  * menus and E2E selectors all depend on these node/mark names and attrs.
  * Additive changes only; coordinate before renaming.
  */
-import { Schema, type DOMOutputSpec, type NodeSpec, type MarkSpec } from "prosemirror-model";
+import { Schema, type DOMOutputSpec, type Node, type NodeSpec, type MarkSpec } from "prosemirror-model";
 import { tableNodes } from "prosemirror-tables";
 import { isSafeUrl } from "@raasta/core";
 
-/** Block direction override. `auto` = first strong char (computed by the bidi plugin). */
+/** Legacy block direction override. The bidi plugin resolves automatic direction. */
 const dirAttr = { dir: { default: "auto" as "auto" | "rtl" | "ltr" } };
 
 function withDir(attrs: Record<string, unknown>, dir: string): Record<string, unknown> {
@@ -18,6 +18,10 @@ const getDir = (el: HTMLElement) => {
   const d = el.getAttribute("dir");
   return d === "rtl" || d === "ltr" ? d : "auto";
 };
+
+export function hasTaskItems(list: Node): boolean {
+  return list.children.some((item) => typeof item.attrs.checked === "boolean");
+}
 
 export const nodes: Record<string, NodeSpec> = {
   doc: { content: "frontmatter? block+" },
@@ -188,7 +192,14 @@ export const nodes: Record<string, NodeSpec> = {
     group: "block",
     attrs: { tight: { default: true }, bullet: { default: "-" }, ...dirAttr },
     parseDOM: [{ tag: "ul", getAttrs: (el) => ({ dir: getDir(el as HTMLElement) }) }],
-    toDOM: (n): DOMOutputSpec => ["ul", withDir({ "data-tight": n.attrs.tight ? "true" : null }, n.attrs.dir), 0],
+    toDOM: (n): DOMOutputSpec => [
+      "ul",
+      withDir({
+        "data-tight": n.attrs.tight ? "true" : null,
+        "data-task-list": hasTaskItems(n) ? "true" : null,
+      }, n.attrs.dir),
+      0,
+    ],
   },
 
   ordered_list: {

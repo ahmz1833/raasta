@@ -1,7 +1,25 @@
-import type { Node as PMNode } from "prosemirror-model";
+import { DOMSerializer, type Node as PMNode } from "prosemirror-model";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { h } from "./dom.js";
+import { hasTaskItems } from "../schema.js";
+
+/** ProseMirror reuses a list's DOM when only its children change. */
+export function bulletListView(node: PMNode, view: EditorView): NodeView {
+  const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
+  return {
+    dom, contentDOM,
+    update(next) {
+      if (!node.sameMarkup(next)) return false;
+      const list = dom as HTMLElement;
+      const task = hasTaskItems(next);
+      if (task && !list.hasAttribute("data-task-list")) list.dataset.taskList = "true";
+      if (!task && list.hasAttribute("data-task-list")) delete list.dataset.taskList;
+      node = next;
+      return true;
+    },
+  };
+}
 
 /** List item; task items (`checked` boolean) get a checkbox that toggles the attribute. */
 export class ListItemView implements NodeView {
@@ -9,6 +27,7 @@ export class ListItemView implements NodeView {
   contentDOM: HTMLElement;
   private appliedDir: string | null = null;
   private checkbox: HTMLInputElement | null = null;
+  private checkWrap: HTMLElement | null = null;
 
   constructor(
     private node: PMNode,
@@ -20,13 +39,18 @@ export class ListItemView implements NodeView {
     this.dom = h("li");
     if (task) {
       this.checkbox = h("input", { type: "checkbox", "aria-label": pctx.engine.t("cmd.taskList"), tabindex: "-1" });
-      this.checkbox.addEventListener("mousedown", (e) => e.preventDefault());
-      this.checkbox.addEventListener("click", (e) => {
+      this.checkbox.addEventListener("mousedown", (e) => {
         e.preventDefault();
-        this.toggle();
+        e.stopPropagation();
+      });
+      this.checkbox.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!this.view.editable) e.preventDefault();
+        else this.toggle();
       });
       this.dom.className = "rst-task-item";
-      this.dom.append(h("span", { class: "rst-task-check", contenteditable: "false" }, this.checkbox));
+      this.checkWrap = h("span", { class: "rst-task-check", contenteditable: "false" }, this.checkbox);
+      this.dom.append(this.checkWrap);
       this.contentDOM = h("div", { class: "rst-task-content" });
     } else {
       this.contentDOM = this.dom;
@@ -65,7 +89,7 @@ export class ListItemView implements NodeView {
   }
 
   stopEvent(event: Event): boolean {
-    return event.target === this.checkbox;
+    return event.target === this.checkbox || (event.target instanceof Node && !!this.checkWrap?.contains(event.target));
   }
 
   ignoreMutation(mutation: ViewMutationRecord): boolean {

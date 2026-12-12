@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { EditorState, TextSelection } from "prosemirror-state";
-import { bidiKey, computeDirections, isUrlLinkText } from "../bidi.js";
+import { bidiKey, computeDirections, isUrlLinkText, leadingBlockDirMark } from "../bidi.js";
 import { schema } from "../../schema.js";
 import { bq, code, doc, h, li, makeView, p, pd, table, td, th, tr, txt, ul, type TestView } from "./harness.js";
 
@@ -14,8 +14,19 @@ const dirs = (d: ReturnType<typeof doc>, base: "rtl" | "ltr" = "rtl") =>
   computeDirections(d, base).map((x) => `${x.type}:${x.dir}`);
 
 describe("block direction", () => {
-  it("uses the first strong character", () => {
-    expect(dirs(doc(p("Hello سلام"), p("سلام Hello")), "rtl")).toEqual(["paragraph:ltr", "paragraph:rtl"]);
+  it("takes the majority across text and formatting, breaking ties with the first strong character", () => {
+    const blocks = doc(
+      p("Hello سلام"), p("سلام Hello"), p("سلام دنیا Hello"), p("Hello world سلام"),
+      p("Hello ", txt("سلام", ["em"]), " دنیا"), p("سلام test"), p("test سلام"),
+    );
+    expect(dirs(blocks)).toEqual(["paragraph:ltr", "paragraph:ltr", "paragraph:rtl", "paragraph:ltr", "paragraph:rtl", "paragraph:rtl", "paragraph:ltr"]);
+  });
+
+  it("gives a leading control run priority over prose and legacy attrs, stopping at inline atoms", () => {
+    const marked = pd("rtl", txt("\u200E", ["em"]), "\u200F\u061Cسلام");
+    expect(leadingBlockDirMark(marked)).toEqual({ dir: "ltr", len: 3 });
+    expect(dirs(doc(marked, p("\u200FEnglish"), p("\u061CHello")))).toEqual(["paragraph:ltr", "paragraph:rtl", "paragraph:rtl"]);
+    expect(leadingBlockDirMark(p(schema.nodes.hard_break!.create(), "\u200E"))).toBeNull();
   });
 
   it("empty lines inherit from the previous block (no flip to LTR)", () => {
@@ -32,6 +43,15 @@ describe("block direction", () => {
     expect(dirs(doc(p(math, " سلام")), "ltr")).toEqual(["paragraph:rtl"]);
     const link = schema.marks.link!.create({ href: "https://x.com" });
     expect(dirs(doc(p(schema.text("پیوند", [link]))), "ltr")).toEqual(["paragraph:rtl"]);
+  });
+
+  it("resolves isolated code, math and URL labels as LTR, excluding them from the prose majority", () => {
+    const link = schema.marks.link!.create({ href: "https://example.org/كتاب" });
+    const label = [schema.text("example.org/", [link]), schema.text("كتاب", [link, schema.marks.em!.create()])];
+    const math = schema.nodes.math_inline!.create({ tex: "x" });
+    expect(dirs(doc(p("سلام ", ...label), p(...label), p(txt("سلام", ["code"])), p(math)))).toEqual([
+      "paragraph:rtl", "paragraph:ltr", "paragraph:ltr", "paragraph:ltr",
+    ]);
   });
 
   it("explicit dir wins and is inherited by following empty lines", () => {
@@ -73,7 +93,7 @@ describe("bidi plugin", () => {
     v.type("Hi");
     expect(ps()).toEqual(["rtl", "ltr"]);
     // Change the first paragraph: the second (now strong LTR) keeps its own direction.
-    v.view.dispatch(v.view.state.tr.insertText("A", 1));
+    v.view.dispatch(v.view.state.tr.insertText("Hello", 1));
     expect(ps()).toEqual(["ltr", "ltr"]);
   });
 
@@ -176,7 +196,7 @@ describe("bidi plugin", () => {
   });
 
   it("steps logically across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
-    const v = (tv = makeView(doc(p("Hi می‌خواهم ok")), { options: { dir: "ltr" }, cursor: 1 }));
+    const v = (tv = makeView(doc(p("Hi می‌خواهم welcome")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
     while (v.press("ArrowRight")) visited.push(v.view.state.selection.from);
     // "ی‌" (U+06CC + ZWNJ) is stepped as a single grapheme cluster (offset 4 -> 6, i.e. pos 5 -> 7).
@@ -191,7 +211,7 @@ describe("bidi plugin", () => {
     expect(pure.press("ArrowLeft")).toBe(false);
     pure.destroy();
 
-    const mixed = (tv = makeView(doc(p("سلام ", schema.nodes.math_inline!.create({ tex: "x" }), " React")), {
+    const mixed = (tv = makeView(doc(p("سلام ", schema.nodes.math_inline!.create({ tex: "x" }), " code")), {
       options: { dir: "rtl" },
       cursor: 1,
     }));

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { TextSelection } from "prosemirror-state";
-import type { MdxComponentSpec } from "@raasta/core";
+import { createPipeline, type MdxComponentSpec } from "@raasta/core";
+import { docToMarkdown, parseDocument } from "../../bridge/index.js";
 import { canRunCommand, getSelectionState, runCommand } from "../index.js";
 import { bq, code, doc, h, li, makeView, p, pd, table, td, th, tr, txt, ul, type TestView } from "./harness.js";
 
@@ -136,23 +137,56 @@ describe("blocks", () => {
     expect(first(v).type.name).toBe("frontmatter");
   });
 
-  it("toggleDir cycles auto → rtl → ltr → auto, or applies args", () => {
-    const v = open(doc(p("x")), { cursor: 1 });
-    run(v, "toggleDir");
-    expect(first(v).attrs.dir).toBe("rtl");
-    run(v, "toggleDir");
-    expect(first(v).attrs.dir).toBe("ltr");
+  it.each([
+    ["سلام", "ltr", "\u200E", "rtl", "\u200F"],
+    ["Hello", "rtl", "\u200F", "ltr", "\u200E"],
+  ])("cycles direction for %s, preserving each override in Markdown", (text, opposite, a, natural, b) => {
+    const v = open(doc(p(text)), { cursor: 1 });
+    const bridge = { pipeline: createPipeline(), registry: v.h.engine.registry };
+    for (const [dir, mark] of [[opposite, a], [natural, b], ["auto", ""]]) {
+      expect(run(v, "toggleDir")).toBe(true);
+      expect(first(v).attrs.dir).toBe("auto");
+      expect(getSelectionState(v.view.state, v.h.ctx)).toMatchObject({
+        dirOverride: dir, active: { toggleDir: dir === "auto" ? false : dir },
+      });
+      expect(v.view.state.selection.from).toBe(1 + mark!.length);
+      const markdown = docToMarkdown(v.view.state.doc, bridge);
+      expect(markdown).toBe(mark + text + "\n");
+      expect(parseDocument(markdown, bridge).doc.eq(v.view.state.doc)).toBe(true);
+    }
+  });
+
+  it("replaces conflicting controls across marks and selected blocks, migrating legacy attrs", () => {
+    const d = doc(pd("rtl", txt("\u200E", ["em"]), txt("\u061C\u200Fسلام", ["strong"])), h(2, "Hello"), ul(li(p("\u200Ftask"))));
+    const v = open(d, { select: [1, d.content.size - 3] });
+    const bridge = { pipeline: createPipeline(), registry: v.h.engine.registry };
     expect(getSelectionState(v.view.state, v.h.ctx).dirOverride).toBe("ltr");
+    for (let i = 0; i < 2; i++) {
+      run(v, "toggleDir", { dir: "rtl" });
+      expect(first(v).firstChild!.marks).toHaveLength(0);
+      expect(first(v).attrs.dir).toBe("auto");
+      expect(docToMarkdown(v.view.state.doc, bridge)).toBe("\u200F**سلام**\n\n## \u200FHello\n\n- \u200Ftask\n");
+    }
+    run(v, "toggleDir", { dir: "auto" });
+    expect(docToMarkdown(v.view.state.doc, bridge)).toBe("**سلام**\n\n## Hello\n\n- task\n");
+  });
+
+  it("uses the editor direction for a neutral block, and the content direction inside an island-only block", () => {
+    const v = open(doc(p("123"), p(txt("فارسی", ["code"]))), { cursor: 1, options: { dir: "rtl" } });
     run(v, "toggleDir");
-    expect(first(v).attrs.dir).toBe("auto");
-    run(v, "toggleDir", { dir: "ltr" });
-    expect(first(v).attrs.dir).toBe("ltr");
+    expect(first(v).textContent).toBe("\u200E123");
+    v.view.dispatch(v.view.state.tr.setSelection(TextSelection.atEnd(v.view.state.doc)));
+    run(v, "toggleDir");
+    expect(v.view.state.doc.lastChild!.textContent).toBe("\u200Fفارسی");
   });
 
   it("respects feature flags and readOnly", () => {
     const v = open(doc(p("x")), { cursor: 1, options: { features: { math: false, gfmTables: false } } });
     expect(canRunCommand(v.view.state, "inlineMath", v.h.ctx)).toBe(false);
     expect(run(v, "table")).toBe(false);
+    v.h.setOptions({ features: { codeBlocks: false } });
+    expect(canRunCommand(v.view.state, "mermaid", v.h.ctx)).toBe(false);
+    expect(run(v, "mermaid")).toBe(false);
     v.h.setOptions({ readOnly: true });
     expect(run(v, "bold")).toBe(false);
     expect(canRunCommand(v.view.state, "toggleInvisibles", v.h.ctx)).toBe(true);

@@ -13,6 +13,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import { Slice } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { EditorView as CMView } from "@codemirror/view";
+import * as renderer from "@raasta/renderer";
 import { createWysiwygEngine } from "./engine.js";
 import { cleanPastedHtml, looksLikeMarkdown, normalizePastedSlice, sanitizePastedSlice } from "./plugins/paste.js";
 import { schema } from "./schema.js";
@@ -228,6 +229,54 @@ describe("wysiwyg engine", () => {
     expect((parent.querySelector(".rst-island-lang") as HTMLInputElement).value).toBe("ts");
   });
 
+  it("debounces Mermaid edits and cancels renders on language, option and lifecycle changes", () => {
+    vi.useFakeTimers();
+    const cancel = vi.fn();
+    const mount = vi.spyOn(renderer, "mountMermaidDiagram").mockImplementation(() => cancel);
+    try {
+      const { engine, ctx, parent, view } = setup("~~~MeRmAiD\ngraph TD\n~~~\n", { theme: "auto", styleNonce: "test-nonce" });
+      parent.dataset.theme = "dark";
+      const preview = parent.querySelector<HTMLElement>(".rst-mermaid-preview")!;
+      expect(preview).toBeTruthy();
+      vi.advanceTimersByTime(180);
+      expect(mount).toHaveBeenCalledWith(preview, "graph TD", {
+        theme: "dark", styleNonce: "test-nonce", loadingMessage: ctx.t("mermaid.loading"), errorMessage: ctx.t("mermaid.error"),
+      });
+      preview.click();
+      const cm = CMView.findFromDOM(parent.querySelector<HTMLElement>(".cm-editor")!)!;
+      expect(cm.hasFocus).toBe(true);
+      cm.dispatch({ changes: { from: 8, insert: "\nA" } });
+      cm.dispatch({ changes: { from: 10, insert: "-->B" } });
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(mount).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(180);
+      expect(mount.mock.lastCall?.[1]).toBe("graph TD\nA-->B");
+
+      view.dispatch(view.state.tr.setNodeAttribute(0, "lang", "js"));
+      expect(cancel).toHaveBeenCalledTimes(2);
+      expect(preview.isConnected).toBe(false);
+      view.dispatch(view.state.tr.setNodeAttribute(0, "lang", "mermaid"));
+      engine.updateOptions({ ...ctx.options, features: { ...ctx.options.features, mermaid: false } });
+      expect(parent.querySelector(".rst-mermaid-preview")).toBeNull();
+      expect(engine.can("mermaid")).toBe(false);
+      expect(engine.exec("mermaid")).toBe(false);
+      vi.advanceTimersByTime(180);
+      expect(mount).toHaveBeenCalledTimes(2);
+
+      engine.updateOptions({ ...ctx.options, theme: "light" });
+      vi.advanceTimersByTime(180);
+      expect(mount.mock.lastCall?.[2]?.theme).toBe("light");
+      view.dispatch(view.state.tr.insertText("C", 1));
+      engine.destroy();
+      vi.advanceTimersByTime(180);
+      expect(mount).toHaveBeenCalledTimes(3);
+      expect(cancel).toHaveBeenCalledTimes(3);
+    } finally {
+      mount.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("opens the inline math editor on node selection and commits live", () => {
     const { engine, view, parent } = setup("فرمول $x$ اینجا\n");
     let pos = 0;
@@ -243,10 +292,32 @@ describe("wysiwyg engine", () => {
     expect(parent.querySelector(".rst-math-inline-input")).toBe(input);
   });
 
-  it("toggles task items", () => {
-    const { engine, parent } = setup("- [ ] کار\n");
-    parent.querySelector<HTMLInputElement>(".rst-task-item input")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(engine.getValue()).toBe("- [x] کار\n");
+  it("keeps the native checkbox, list item and Markdown in sync on each click", () => {
+    const { engine, parent, view, ctx } = setup("- عادی\n- [ ] کار\n");
+    const item = parent.querySelector<HTMLElement>('ul[data-task-list="true"] > li.rst-task-item')!;
+    const box = item.querySelector<HTMLInputElement>("input")!;
+    const selection = view.state.selection.from;
+    for (const checked of [true, false]) {
+      box.click();
+      expect(box.checked).toBe(checked);
+      expect(item.dataset.checked).toBe(String(checked));
+      expect(engine.getValue()).toBe(checked ? "- عادی\n- [x] کار\n" : "- عادی\n- [ ] کار\n");
+      expect(view.state.selection.from).toBe(selection);
+    }
+    engine.updateOptions({ ...ctx.options, readOnly: true });
+    const locked = parent.querySelector<HTMLInputElement>(".rst-task-check input")!;
+    expect(locked.disabled).toBe(true);
+    locked.click();
+    expect(locked.checked).toBe(false);
+    expect(engine.getValue()).toBe("- عادی\n- [ ] کار\n");
+  });
+
+  it("keeps task-list attributes current when converting an existing list", () => {
+    const { engine, parent } = setup("- regular\n");
+    expect(engine.exec("taskList")).toBe(true);
+    expect(parent.querySelector("ul")!.dataset.taskList).toBe("true");
+    expect(engine.exec("bulletList")).toBe(true);
+    expect(parent.querySelector("ul")!.hasAttribute("data-task-list")).toBe(false);
   });
 
   it("applies component props from the props form", () => {
@@ -273,6 +344,18 @@ describe("wysiwyg engine", () => {
 });
 
 describe("paste helpers", () => {
+  it("preserves Arabic kaf and yeh in URL labels, destinations and bare pasted URLs", () => {
+    const { view } = setup("", { features: { normalizePersianOnPaste: true, pasteDigits: "persian" } });
+    const url = "https://example.org/كتاب/ي123";
+    const href = encodeURI(url);
+    const event = new Event("paste") as ClipboardEvent;
+    view.pasteHTML('<p>كتاب <a href="' + href + '">example.org/<em>كتاب/ي123</em></a>، <a href="' + href + '">پيوند</a></p>', event);
+    expect(view.state.doc.textContent).toBe("کتاب example.org/كتاب/ي123، پیوند");
+    expect(view.dom.querySelector("a")!.getAttribute("href")).toBe(href);
+    view.pasteText(" يك " + url + "،كتاب", event);
+    expect(view.state.doc.textContent).toContain(" یک " + url + "،کتاب");
+  });
+
   it("strips Word / Google Docs / Telegram bloat", () => {
     const word = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><style>p{}</style></head><body><!--StartFragment--><p class=MsoNormal dir=RTL style='mso-margin-top-alt:auto'><span lang=FA style='font-family:"B Nazanin";mso-ascii-font-family:Calibri'>متن <b>پررنگ</b><o:p></o:p></span></p><p class=MsoNormal><o:p>&nbsp;</o:p></p><!--EndFragment--></body></html>`;
     expect(cleanPastedHtml(word)).toBe('<p dir="rtl">متن <b>پررنگ</b></p>');

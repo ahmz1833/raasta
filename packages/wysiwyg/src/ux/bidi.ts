@@ -3,11 +3,10 @@
  *
  * Effective direction of a directional node (textblocks, quotes, callouts,
  * lists, list items, tables, cells):
- *   1. explicit `attrs.dir` when not `auto`;
- *   2. else the first strong character of its own text. Inline code, inline
- *      math, raw inline islands, inline components and images are skipped;
- *      link *text* counts (URLs live in attrs and never count). Containers use
- *      the first descendant that yields (1) or (2);
+ *   1. a leading directional mark, then the legacy explicit `attrs.dir`;
+ *   2. else the majority of strong prose characters (first strong character
+ *      breaks ties). Inline islands and URL labels are isolated; blocks with
+ *      only LTR islands resolve LTR. Containers use the first resolved child;
  *   3. else the effective direction of the previous directional sibling, so an
  *      empty line typed after Persian text stays RTL. Code/math/raw/hr blocks
  *      are transparent and never break this chain;
@@ -23,9 +22,11 @@
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
-import { detectDirection, type BlockDirection, type TextDirection } from "@raasta/core";
+import { countStrongDirections, detectMajorityDirection, leadingDirMarkSpan, type DirectionCounts, type TextDirection } from "@raasta/core";
+import { urlLinkRanges } from "../url-text.js";
 import type { WysiwygPluginContext } from "./contract.js";
 import { changedRanges, intersects, uxRefreshKey } from "./util.js";
+export { isUrlLinkText } from "../url-text.js";
 
 /** Nodes that receive a `dir` decoration. */
 const DIRECTIONAL = new Set([
@@ -47,8 +48,7 @@ const TRANSPARENT_CONTAINERS = new Set(["component_block", "table_row"]);
 /** Cells do not inherit from neighbouring cells; rows do not inherit from rows. */
 const NO_SIBLING_INHERIT = new Set(["table", "table_row"]);
 
-/** Inline nodes whose content is LTR-isolated and must not decide paragraph direction. */
-const SKIPPED_INLINE = new Set(["math_inline", "raw_inline", "component_inline", "image", "hard_break"]);
+const LTR_INLINE_ISLANDS = new Set(["math_inline", "raw_inline", "component_inline"]);
 
 type DecoSpec = [from: number, to: number, dir: TextDirection];
 type InlineRange = [from: number, to: number];
@@ -59,7 +59,6 @@ interface Computed {
   inlines: InlineRange[];
 }
 
-const URL_TEXT_RE = /^(?:(?:https?|ftps?):\/\/\S+|(?:mailto|tel):\S+|www\.[^\s/$.?#]\S*|[^\s@]+@[^\s@]+\.[^\s@]+)$/i;
 const RTL_CHAR_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LTR_OR_NUM_RE = /[A-Za-z\u00C0-\u02B8\u0370-\u052F0-9\u0660-\u0669\u06F0-\u06F9]/;
 const GRAPHEME_SEGMENTER =
@@ -67,62 +66,11 @@ const GRAPHEME_SEGMENTER =
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : null;
 
-function stripUrlWrapper(s: string): string {
-  return s
-    .trim()
-    .replace(/^(?:https?:\/\/|mailto:)/i, "")
-    .replace(/\/+$/, "")
-    .toLowerCase();
-}
-
-/** True when link text itself is a URL or autolink literal and should render as an LTR isolate. */
-export function isUrlLinkText(text: string, href: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed || /\s/.test(trimmed)) return false;
-  if (URL_TEXT_RE.test(trimmed)) return true;
-  if (!href || RTL_CHAR_RE.test(trimmed)) return false;
-  const normText = stripUrlWrapper(trimmed);
-  const normHref = stripUrlWrapper(href);
-  return normText.length > 0 && normText === normHref && /[.:]/.test(normText);
-}
-
-function collectUrlLinks(node: PMNode, out: InlineRange[]): void {
-  let runFrom = -1;
-  let runTo = -1;
-  let runHref = "";
-  let runText = "";
-  const flush = () => {
-    if (runFrom >= 0 && isUrlLinkText(runText, runHref)) out.push([runFrom, runTo]);
-    runFrom = -1;
-    runTo = -1;
-    runHref = "";
-    runText = "";
-  };
-  node.forEach((child, offset) => {
-    const link = child.isText ? child.marks.find((m) => m.type.name === "link") : undefined;
-    const href = link ? String(link.attrs.href ?? "") : "";
-    const pos = offset + 1;
-    if (link && runFrom >= 0 && href === runHref && pos === runTo) {
-      runTo = pos + child.nodeSize;
-      runText += child.text ?? "";
-    } else {
-      flush();
-      if (link) {
-        runFrom = pos;
-        runTo = pos + child.nodeSize;
-        runHref = href;
-        runText = child.text ?? "";
-      }
-    }
-  });
-  flush();
-}
-
 const strongCache = new WeakMap<PMNode, TextDirection | null>();
 const computeCache = new WeakMap<PMNode, Partial<Record<TextDirection, Computed>>>();
 
 function explicitDir(node: PMNode): TextDirection | null {
-  const d = node.attrs.dir as BlockDirection | undefined;
+  const d = node.attrs.dir;
   return d === "rtl" || d === "ltr" ? d : null;
 }
 
@@ -130,18 +78,52 @@ function participates(node: PMNode): boolean {
   return DIRECTIONAL.has(node.type.name) || TRANSPARENT_CONTAINERS.has(node.type.name);
 }
 
+/** The complete leading control run, including text split by formatting marks. */
+export function leadingBlockDirMark(node: PMNode): { dir: TextDirection; len: number } | null {
+  if (!node.isTextblock) return null;
+  let len = 0;
+  let dir: TextDirection | null = null;
+  for (const child of node.children) {
+    if (!child.isText) break;
+    const span = leadingDirMarkSpan(child.text!);
+    if (!span) break;
+    dir ??= span.dir;
+    len += span.to;
+    if (span.to < child.nodeSize) break;
+  }
+  return dir ? { dir, len } : null;
+}
+
+export function blockDirOverride(node: PMNode): TextDirection | null {
+  return leadingBlockDirMark(node)?.dir ?? explicitDir(node);
+}
+
+/** Count prose across mark boundaries, ignoring direction controls and isolated content. */
+export function naturalBlockDirection(node: PMNode): TextDirection | null {
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+  const urls = urlLinkRanges(node.content);
+  let urlIndex = 0;
+  let hasIsland = false;
+  node.forEach((child, offset) => {
+    if (urls[urlIndex]?.[1] === offset) urlIndex++;
+    const url = urls[urlIndex];
+    if ((url && offset >= url[0]) || LTR_INLINE_ISLANDS.has(child.type.name) || child.marks.some((m) => m.type.spec.code)) {
+      hasIsland = true;
+    } else if (child.isText) {
+      countStrongDirections(child.text!, 0, child.nodeSize, counts);
+    }
+  });
+  return detectMajorityDirection(counts) ?? (hasIsland ? "ltr" : null);
+}
+
 /** Explicit or content-derived direction of a node, or null when it has no strong text. */
 export function ownDirection(node: PMNode): TextDirection | null {
   const cached = strongCache.get(node);
   if (cached !== undefined) return cached;
-  let result = explicitDir(node);
+  let result = blockDirOverride(node);
   if (!result) {
     if (node.isTextblock) {
-      node.forEach((child) => {
-        if (result || !child.isText || SKIPPED_INLINE.has(child.type.name)) return;
-        if (child.marks.some((m) => m.type.spec.code)) return;
-        result = detectDirection(child.text ?? "");
-      });
+      result = naturalBlockDirection(node);
     } else if (!node.isLeaf && participates(node)) {
       node.forEach((child) => {
         if (!result && participates(child)) result = ownDirection(child);
@@ -161,7 +143,7 @@ function compute(node: PMNode, inherited: TextDirection): Computed {
   const inlines: InlineRange[] = [];
   if (DIRECTIONAL.has(node.type.name)) decos.push([0, node.nodeSize, dir]);
   if (node.isTextblock) {
-    collectUrlLinks(node, inlines);
+    for (const [from, to] of urlLinkRanges(node.content)) inlines.push([from + 1, to + 1]);
   } else if (!node.isLeaf) {
     const resetEach = NO_SIBLING_INHERIT.has(node.type.name);
     // Rows are not directional: cells fall back to the table's direction.

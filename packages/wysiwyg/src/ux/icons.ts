@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   blockquote: "M6 17h3l2-4V7H5v6h3zM14 17h3l2-4V7h-6v6h3z",
   callout: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
   codeBlock: "M4 4h16v16H4zM10 10l-2 2 2 2M14 10l2 2-2 2",
+  mermaid: "M9 3h6v5H9zM12 8v4M6 16v-4h12v4M3 16h6v5H3zM15 16h6v5h-6z",
   mathBlock: "M4 4h16v16H4zM15 8H9l3 4-3 4h6",
   table: "M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18",
   hr: "M3 12h18",

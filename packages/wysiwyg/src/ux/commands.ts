@@ -5,6 +5,7 @@ import { lift, wrapIn } from "prosemirror-commands";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
 import { liftTarget } from "prosemirror-transform";
 import { redo, undo } from "prosemirror-history";
+import { LRM, RLM, nextDirectionOverride } from "@raasta/core";
 import type {
   BlockDirection,
   CommandArg,
@@ -16,7 +17,7 @@ import type {
   SelectionInfo,
 } from "@raasta/core";
 import type { WysiwygPluginContext } from "./contract.js";
-import { directionAt } from "./bidi.js";
+import { blockDirOverride, directionAt, leadingBlockDirMark, naturalBlockDirection } from "./bidi.js";
 import { linkPopoverKey } from "./link-popover-state.js";
 import { createTable } from "./table-model.js";
 import { tableCommand, TABLE_COMMANDS } from "./tables.js";
@@ -29,6 +30,7 @@ const REQUIRES: Partial<Record<CommandId, (f: FeatureFlags) => boolean>> = {
   taskList: (f) => f.taskLists,
   callout: (f) => f.callouts,
   codeBlock: (f) => f.codeBlocks,
+  mermaid: (f) => f.mermaid && f.codeBlocks,
   mathBlock: (f) => f.math,
   inlineMath: (f) => f.math,
   table: (f) => f.gfmTables,
@@ -217,16 +219,15 @@ function toggleList(kind: ListKind): Command {
 }
 
 function textblocksInSelection(state: EditorState): Array<{ node: PMNode; pos: number }> {
-  const out: Array<{ node: PMNode; pos: number }> = [];
-  const { from, to } = state.selection;
-  state.doc.nodesBetween(from, to, (node, pos) => {
-    if (node.isTextblock) {
-      if (node.type.spec.attrs && "dir" in node.type.spec.attrs) out.push({ node, pos });
+  const blocks = new Map<number, PMNode>();
+  for (const { $from, $to } of state.selection.ranges) {
+    state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+      if (!node.isTextblock) return true;
+      if ("dir" in node.attrs) blocks.set(pos, node);
       return false;
-    }
-    return true;
-  });
-  return out;
+    });
+  }
+  return Array.from(blocks, ([pos, node]) => ({ pos, node })).sort((a, b) => a.pos - b.pos);
 }
 
 function propDefaults(spec: MdxComponentSpec): Record<string, PropValue> {
@@ -500,15 +501,25 @@ function frontmatterCommand(): Command {
   };
 }
 
-function toggleDirCommand(args: CommandArgs["toggleDir"] | undefined): Command {
+function toggleDirCommand(args: CommandArgs["toggleDir"] | undefined, ctx: WysiwygPluginContext): Command {
   return (state, dispatch) => {
     const blocks = textblocksInSelection(state);
     if (!blocks.length) return false;
-    const first = blocks[0]!.node.attrs.dir as BlockDirection;
-    const next: BlockDirection = args?.dir ?? (first === "auto" ? "rtl" : first === "rtl" ? "ltr" : "auto");
     if (dispatch) {
+      const first = blocks[0]!.node;
+      const current = blockDirOverride(first) ?? "auto";
+      const clean = first.cut(leadingBlockDirMark(first)?.len ?? 0);
+      const natural = naturalBlockDirection(clean) ?? ctx.getOptions().dir;
+      const next = args?.dir ?? nextDirectionOverride(current, natural);
       const tr = state.tr;
-      for (const b of blocks) if (b.node.attrs.dir !== next) tr.setNodeAttribute(b.pos, "dir", next);
+      for (const { pos, node } of blocks) {
+        const blockPos = tr.mapping.map(pos);
+        const start = blockPos + 1;
+        if (node.attrs.dir !== "auto") tr.setNodeAttribute(blockPos, "dir", "auto");
+        const len = leadingBlockDirMark(node)?.len ?? 0;
+        if (len) tr.delete(start, start + len);
+        if (next !== "auto") tr.insert(start, state.schema.text(next === "rtl" ? RLM : LRM));
+      }
       dispatch(tr);
     }
     return true;
@@ -563,6 +574,11 @@ export function buildCommand(id: CommandId, args: unknown, ctx: WysiwygPluginCon
       return calloutCommand(a as CommandArgs["callout"]);
     case "codeBlock":
       return codeBlockCommand(a as CommandArgs["codeBlock"]);
+    case "mermaid":
+      return (state, dispatch) => {
+        const diagram = types(state.schema).code_block.create({ lang: "mermaid" }, state.schema.text("graph TD\n  A[Start] --> B[End]"));
+        return insertBlock(diagram, "inside")(state, dispatch);
+      };
     case "mathBlock":
       return mathBlockCommand();
     case "inlineMath":
@@ -584,7 +600,7 @@ export function buildCommand(id: CommandId, args: unknown, ctx: WysiwygPluginCon
     case "insertZwnj":
       return insertZwnj;
     case "toggleDir":
-      return toggleDirCommand(a as CommandArgs["toggleDir"]);
+      return toggleDirCommand(a as CommandArgs["toggleDir"], ctx);
     case "toggleInvisibles":
       return toggleInvisibles;
     case "clearFormatting":
@@ -674,8 +690,8 @@ export function getSelectionState(state: EditorState, ctx: WysiwygPluginContext)
   active.table = !!findParent($from, (n) => n.type.spec.tableRole === "table");
   active.toggleInvisibles = invisiblesEnabled(state, ctx);
 
-  const block = parent.isTextblock ? parent : findParent($from, (n) => n.isTextblock)?.node;
-  const override = ((block?.attrs.dir as BlockDirection | undefined) ?? "auto") as BlockDirection;
+  const block = parent.isTextblock ? parent : textblocksInSelection(state)[0]?.node;
+  const override: BlockDirection = (block && "dir" in block.attrs ? blockDirOverride(block) : null) ?? "auto";
   active.toggleDir = override === "auto" ? false : override;
   if (active.table) {
     const cell = findParent($from, (n) => n.type === t.table_cell || n.type === t.table_header);

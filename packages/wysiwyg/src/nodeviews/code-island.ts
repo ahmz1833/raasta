@@ -6,6 +6,7 @@ import { classHighlighter } from "@lezer/highlight";
 import { javascript } from "@codemirror/lang-javascript";
 import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
+import { mountMermaidDiagram } from "@raasta/renderer";
 import { exitCode } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -38,7 +39,7 @@ const RAW_LABEL_KEY: Record<string, string> = {
 
 export const COMMON_LANGUAGES = [
   "js", "ts", "jsx", "tsx", "json", "html", "css", "md", "mdx", "bash", "sh", "python", "go", "rust", "java", "c",
-  "cpp", "csharp", "php", "ruby", "sql", "yaml", "toml", "diff", "text",
+  "cpp", "csharp", "php", "ruby", "sql", "yaml", "toml", "diff", "mermaid", "text",
 ];
 
 function languageFor(node: PMNode): Extension {
@@ -102,6 +103,9 @@ export class CodeIslandView implements NodeView {
   private kind: IslandKind;
   private header: HTMLElement;
   private preview: HTMLElement | null = null;
+  private previewTimer?: ReturnType<typeof setTimeout>;
+  private cancelRender?: () => void;
+  private colorScheme?: MediaQueryList;
   private langInput: HTMLInputElement | null = null;
   private badge: HTMLElement | null = null;
 
@@ -153,15 +157,7 @@ export class CodeIslandView implements NodeView {
       body,
     );
     if (this.kind === "raw") this.dom.dataset.format = node.attrs.format;
-    if (this.kind === "math") {
-      this.preview = h("div", { class: "rst-island-preview rst-math-preview", "aria-live": "polite" });
-      this.preview.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        this.cm.focus();
-      });
-      this.dom.append(this.preview);
-      this.renderPreview();
-    }
+    this.renderPreview();
   }
 
   private label(): string {
@@ -222,12 +218,67 @@ export class CodeIslandView implements NodeView {
     this.view.dispatch(this.view.state.tr.setNodeAttribute(pos, name, value));
   }
 
-  private renderPreview() {
-    if (!this.preview) return;
-    const tex = this.node.textContent;
-    this.preview.hidden = !tex.trim();
-    renderTex(this.preview, tex, true, this.pctx.engine.t("math.error"));
+  private isMermaid(): boolean {
+    return this.kind === "code" && this.pctx.getOptions().features.mermaid && /^mermaid$/i.test(String(this.node.attrs.lang ?? "").trim());
   }
+
+  private resolvedTheme(): "dark" | "light" {
+    const { theme } = this.pctx.getOptions();
+    if (theme !== "auto") return theme;
+    const hostTheme = this.dom.closest<HTMLElement>("[data-theme]")?.dataset.theme;
+    if (hostTheme === "dark" || hostTheme === "light") return hostTheme;
+    return this.colorScheme?.matches ? "dark" : "light";
+  }
+
+  private cancelPreview() {
+    clearTimeout(this.previewTimer);
+    this.cancelRender?.();
+    this.cancelRender = undefined;
+  }
+
+  private removePreview() {
+    this.cancelPreview();
+    this.colorScheme?.removeEventListener("change", this.renderPreview);
+    this.colorScheme = undefined;
+    this.preview?.remove();
+    this.preview = null;
+  }
+
+  private renderPreview = () => {
+    const mermaid = this.isMermaid();
+    if (!mermaid && this.kind !== "math") {
+      if (this.preview) this.removePreview();
+      return;
+    }
+    if (!this.preview) {
+      const kind = mermaid ? "mermaid" : "math";
+      this.preview = h("div", { class: `rst-island-preview rst-${kind}-preview`, "aria-live": "polite", contenteditable: "false" });
+      this.preview.addEventListener("mousedown", (e) => e.preventDefault());
+      this.preview.addEventListener("click", () => this.cm.focus());
+      this.dom.append(this.preview);
+      if (mermaid && this.pctx.getOptions().theme === "auto") {
+        this.colorScheme = this.dom.ownerDocument.defaultView?.matchMedia?.("(prefers-color-scheme: dark)");
+        this.colorScheme?.addEventListener("change", this.renderPreview);
+      }
+    }
+    const preview = this.preview;
+    const code = this.node.textContent;
+    preview.hidden = !code.trim();
+    const t = this.pctx.engine.t;
+    if (!mermaid) {
+      renderTex(preview, code, true, t("math.error"));
+      return;
+    }
+    this.cancelPreview();
+    this.previewTimer = setTimeout(() => {
+      this.cancelRender = mountMermaidDiagram(preview, code, {
+        theme: this.resolvedTheme(),
+        styleNonce: this.pctx.getOptions().styleNonce,
+        errorMessage: t("mermaid.error"),
+        loadingMessage: t("mermaid.loading"),
+      });
+    }, 180);
+  };
 
   private forwardUpdate(update: ViewUpdate) {
     if (this.updating || !this.cm.hasFocus) return;
@@ -350,8 +401,12 @@ export class CodeIslandView implements NodeView {
       if (this.badge) this.badge.textContent = this.label();
       if (this.kind === "raw") this.dom.dataset.format = node.attrs.format;
     }
-    if (this.updating) return true;
     const newText = node.textContent;
+    const needsPreview = this.kind === "math" || this.isMermaid();
+    if (prev.content !== node.content || needsPreview !== !!this.preview) {
+      this.renderPreview();
+    }
+    if (this.updating) return true;
     const curText = this.cm.state.doc.toString();
     if (newText !== curText) {
       let start = 0;
@@ -366,7 +421,6 @@ export class CodeIslandView implements NodeView {
       this.cm.dispatch({ changes: { from: start, to: curEnd, insert: newText.slice(start, newEnd) } });
       this.updating = false;
     }
-    if (prev.textContent !== newText) this.renderPreview();
     return true;
   }
 
@@ -379,6 +433,7 @@ export class CodeIslandView implements NodeView {
   }
 
   destroy() {
+    this.removePreview();
     this.cm.destroy();
   }
 
