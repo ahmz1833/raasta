@@ -7,6 +7,7 @@ describe("sanitizeMermaidSvg", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 80" onclick="alert(1)">',
       '<style>@import url(https://evil.test/x.css); .node { fill: red; }</style>',
       "<script>alert(1)</script>",
+      "<animate/><set/><g xmlns='http://www.w3.org/1999/xhtml'><span>Other namespace</span></g>",
       "<foreignObject width='100' height='50'><div>xss</div></foreignObject>",
       '<a href="javascript:alert(1)"><text x="10" y="20">Bad</text></a>',
       '<a href="#node-a"><text x="10" y="40">Anchor</text></a>',
@@ -23,7 +24,7 @@ describe("sanitizeMermaidSvg", () => {
     expect(styleSetAttrs).toEqual([]);
     expect(out!.getAttribute("role")).toBe("img");
     expect(out!.getAttribute("onclick")).toBeNull();
-    expect(out!.querySelector("script")).toBeNull();
+    expect(out!.querySelector("script, animate, set, span")).toBeNull();
     expect(out!.querySelector("foreignObject, foreignobject")).toBeNull();
 
     const styleEl = out!.querySelector("style")!;
@@ -91,6 +92,8 @@ describe("mountMermaidDiagram", () => {
 
   it("hydrates mermaid fences in renderToDom and preview with theme, styleNonce, and cancellation", async () => {
     const initSpy = vi.fn();
+    const originalAppend = Node.prototype.appendChild;
+    const originalSetAttribute = Element.prototype.setAttribute;
     let resolvePending: ((v: { svg: string }) => void) | null = null;
     const renderSpy = vi.fn(async (_id: string, code: string) => {
       if (code.includes("SLOW")) {
@@ -139,6 +142,8 @@ describe("mountMermaidDiagram", () => {
     await vi.waitFor(() => {
       expect(resolvePending).not.toBeNull();
     });
+    expect(Node.prototype.appendChild).toBe(originalAppend);
+    expect(Element.prototype.setAttribute).toBe(originalSetAttribute);
     resolvePending!({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>STALE</text></svg>' });
 
     await vi.waitFor(() => {

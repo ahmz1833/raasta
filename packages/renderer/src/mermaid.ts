@@ -14,9 +14,15 @@ export interface MermaidMountOptions extends MermaidRenderOptions {
 
 const DEFAULT_FONT = 'Vazirmatn, Vazir, "Segoe UI", Tahoma, system-ui, sans-serif';
 const MAX_CACHE = 64;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const FORBIDDEN_SVG_TAGS = new Set([
   "script",
   "foreignobject",
+  "animate",
+  "animatemotion",
+  "animatetransform",
+  "set",
+  "discard",
   "iframe",
   "object",
   "embed",
@@ -54,72 +60,41 @@ function setCache(key: string, value: string): void {
   }
 }
 
-function applyNonceDeep(node: Node, nonce: string, setAttr: Element["setAttribute"]): void {
-  if (node.nodeType === 1) {
-    const el = node as Element;
-    if (el.tagName.toLowerCase() === "style") {
-      (el as unknown as { nonce: string }).nonce = nonce;
-      setAttr.call(el, "nonce", nonce);
-    }
-    for (const styleEl of el.querySelectorAll("style")) {
-      (styleEl as unknown as { nonce: string }).nonce = nonce;
-      setAttr.call(styleEl, "nonce", nonce);
-    }
-  } else if (node.nodeType === 11) {
-    for (const child of (node as DocumentFragment).childNodes) applyNonceDeep(child, nonce, setAttr);
-  }
-}
-
-/**
- * Mermaid v12 inserts an un-nonced `<style>` and uses `setAttribute("style", ...)` on its
- * temporary measurement container in `document.body`. Scoping CSSOM + nonce interception strictly
- * to nodes inside our offscreen host avoids global side effects while preventing CSP violations.
- */
-async function withScopedCspGuard<T>(host: HTMLElement, nonce: string | undefined, run: () => Promise<T>): Promise<T> {
-  if (!nonce) return run();
-
-  const origSetAttribute = Element.prototype.setAttribute;
-  const origInsertBefore = Node.prototype.insertBefore;
-  const origAppendChild = Node.prototype.appendChild;
-  const origAppend = Element.prototype.append;
-
-  Element.prototype.setAttribute = function patchedSetAttribute(this: Element, name: string, value: string) {
-    if (name.toLowerCase() === "style" && host.contains(this) && "style" in this && (this as HTMLElement).style) {
-      (this as HTMLElement).style.cssText = String(value);
+// Mermaid measures styled nodes before returning the SVG. Only its disposable subtree
+// gets these hooks, so an async draw never changes DOM methods for the embedding app.
+function prepareMeasurementHost(host: HTMLElement, nonce: string): void {
+  const prepared = new WeakSet<Element>();
+  function prepare(node: Node): void {
+    if (node.nodeType === 11) {
+      for (const child of node.childNodes) prepare(child);
       return;
     }
-    return origSetAttribute.call(this, name, value);
-  };
+    if (node.nodeType !== 1) return;
+    const el = node as HTMLElement | SVGElement;
+    if (prepared.has(el)) return;
+    prepared.add(el);
+    if (el.localName === "style") el.nonce = nonce;
+    for (const child of el.children) prepare(child);
 
-  Node.prototype.insertBefore = function patchedInsertBefore<N extends Node>(
-    this: Node,
-    node: N,
-    child: Node | null,
-  ): N {
-    if (host.contains(this)) applyNonceDeep(node, nonce, origSetAttribute);
-    return origInsertBefore.call(this, node, child) as N;
-  };
-
-  Node.prototype.appendChild = function patchedAppendChild<N extends Node>(this: Node, node: N): N {
-    if (host.contains(this)) applyNonceDeep(node, nonce, origSetAttribute);
-    return origAppendChild.call(this, node) as N;
-  };
-
-  Element.prototype.append = function patchedAppend(this: Element, ...nodes: Array<Node | string>) {
-    if (host.contains(this)) {
-      for (const n of nodes) if (typeof n !== "string") applyNonceDeep(n, nonce, origSetAttribute);
-    }
-    return origAppend.apply(this, nodes);
-  };
-
-  try {
-    return await run();
-  } finally {
-    Element.prototype.setAttribute = origSetAttribute;
-    Node.prototype.insertBefore = origInsertBefore;
-    Node.prototype.appendChild = origAppendChild;
-    Element.prototype.append = origAppend;
+    const { setAttribute, appendChild, insertBefore, append } = el;
+    el.setAttribute = (name, value) => {
+      if (name.toLowerCase() === "style") el.style.cssText = value;
+      else setAttribute.call(el, name, value);
+    };
+    el.appendChild = <N extends Node>(child: N): N => {
+      prepare(child);
+      return appendChild.call(el, child) as N;
+    };
+    el.insertBefore = <N extends Node>(child: N, before: Node | null): N => {
+      prepare(child);
+      return insertBefore.call(el, child, before) as N;
+    };
+    el.append = (...children) => {
+      for (const child of children) if (typeof child !== "string") prepare(child);
+      append.apply(el, children);
+    };
   }
+  prepare(host);
 }
 
 /** Render Mermaid source to raw SVG markup (cached & serialized; throws on invalid diagram). */
@@ -138,7 +113,10 @@ export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}):
     if (!doc?.body) throw new Error("[raasta] Mermaid rendering requires a browser Document with body");
 
     const mermaid = await loadMermaid();
-    const id = `rst-mmd-${++nextRenderId}`;
+    let id: string;
+    do {
+      id = `rst-mmd-${++nextRenderId}`;
+    } while (doc.getElementById(id) || doc.getElementById(`d${id}`));
     const host = doc.createElement("div");
     host.style.position = "fixed";
     host.style.left = "-99999px";
@@ -148,24 +126,21 @@ export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}):
     doc.body.append(host);
 
     try {
-      const result = await withScopedCspGuard(host, opts.styleNonce, async () => {
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          suppressErrorRendering: true,
-          htmlLabels: false,
-          flowchart: { htmlLabels: false },
-          theme: theme === "dark" ? "dark" : "default",
-          fontFamily,
-        });
-        return mermaid.render(id, code, host);
+      if (opts.styleNonce) prepareMeasurementHost(host, opts.styleNonce);
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        suppressErrorRendering: true,
+        htmlLabels: false,
+        flowchart: { htmlLabels: false },
+        theme: theme === "dark" ? "dark" : "default",
+        fontFamily,
       });
+      const result = await mermaid.render(id, code, host);
       setCache(cacheKey, result.svg);
       return result.svg;
     } finally {
       host.remove();
-      doc.getElementById(id)?.remove();
-      doc.getElementById(`d${id}`)?.remove();
     }
   });
 }
@@ -186,14 +161,14 @@ export function sanitizeMermaidSvg(svgMarkup: string, doc: Document, styleNonce?
   const parsed = new DOMParser().parseFromString(svgMarkup, "image/svg+xml");
   if (parsed.querySelector("parsererror")) return null;
   const root = parsed.documentElement;
-  if (!root || root.tagName.toLowerCase() !== "svg") return null;
+  if (!root || root.namespaceURI !== SVG_NAMESPACE || root.localName !== "svg") return null;
 
   const inlineStyles: string[] = [];
   const elements = [root, ...root.querySelectorAll("*")];
   for (const el of elements) {
     if (el !== root && !root.contains(el)) continue;
-    const tag = el.tagName.toLowerCase();
-    if (FORBIDDEN_SVG_TAGS.has(tag)) {
+    const tag = el.localName.toLowerCase();
+    if (el.namespaceURI !== SVG_NAMESPACE || FORBIDDEN_SVG_TAGS.has(tag)) {
       el.remove();
       continue;
     }

@@ -213,7 +213,8 @@ ${LIGHT}
 .rst-overlay > * { pointer-events: auto; }
 .rst-menu {
   position: absolute;
-  min-width: 12rem;
+  width: max-content;
+  min-width: min(12rem, 100%);
   max-width: min(22rem, calc(100% - 16px));
   max-height: 22rem;
   overflow: auto;

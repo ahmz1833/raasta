@@ -23,14 +23,12 @@ export interface OpenMenu {
 export function positionPopup(popup: HTMLElement, anchor: HTMLElement, layer: HTMLElement, rtl: boolean): void {
   const a = anchor.getBoundingClientRect();
   const l = layer.getBoundingClientRect();
+  const maxOffset = Math.max(0, l.width - popup.getBoundingClientRect().width);
+  const start = rtl ? l.right - a.right : a.left - l.left;
+  const offset = Math.min(maxOffset, Math.max(0, Math.round(start)));
   popup.style.top = `${Math.round(a.bottom - l.top + 4)}px`;
-  if (rtl) {
-    popup.style.right = `${Math.max(0, Math.round(l.right - a.right))}px`;
-    popup.style.left = "";
-  } else {
-    popup.style.left = `${Math.max(0, Math.round(a.left - l.left))}px`;
-    popup.style.right = "";
-  }
+  popup.style.right = rtl ? `${offset}px` : "";
+  popup.style.left = rtl ? "" : `${offset}px`;
 }
 
 /**

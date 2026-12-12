@@ -97,8 +97,8 @@ const CONTENT_CSS = /* css */ `
 .rst-content hr { border: 0; height: 1px; background: var(--_border); margin-block: 2.1em 1.8em; }
 
 /* lists */
-.rst-content ul, .rst-content ol { padding-inline-start: 1.6em; margin-block: 1.1em 0.95em; }
-.rst-content li { margin-block: 0; }
+.rst-content ul, .rst-content ol { padding-inline: 0; margin-block: 1.1em 0.95em; }
+.rst-content li { margin-block: 0; margin-inline: 1.65em; }
 .rst-content li + li { margin-block-start: 0.45em; }
 .rst-content li > p { margin-block: 0.45em 0.35em; }
 .rst-content li > :first-child { margin-block-start: 0; }
@@ -106,13 +106,11 @@ const CONTENT_CSS = /* css */ `
 .rst-content li::marker { color: var(--_muted); }
 .rst-content ol:lang(fa), .rst-content[lang="fa"] ol { list-style-type: persian; }
 .rst-content ul ul, .rst-content ol ol, .rst-content ul ol, .rst-content ol ul { margin-block: 0.45em 0.25em; }
-.rst-content .contains-task-list { list-style: none; padding-inline-start: 0.25em; }
-.rst-content .task-list-item { list-style: none; }
+.rst-content .task-list-item { position: relative; list-style: none; }
 .rst-content .task-list-item input[type="checkbox"] {
-  inline-size: 1.05em; block-size: 1.05em; margin: 0; margin-inline-end: 0.5em;
-  vertical-align: -0.15em; accent-color: var(--_accent);
+  position: absolute; inset-inline-end: calc(100% + 0.45em); inset-block-start: 0.5lh;
+  transform: translateY(-50%); font: inherit; inline-size: 0.9em; block-size: 0.9em; margin: 0; accent-color: var(--_accent);
 }
-.rst-content .task-list-item .contains-task-list { padding-inline-start: 1.5em; }
 
 /* blockquote */
 .rst-content blockquote {
