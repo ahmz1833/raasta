@@ -42,7 +42,7 @@ import {
 } from "@raasta/core";
 import { autocompleteExtension } from "./autocomplete.js";
 import { baseDirection, bidiExtension } from "./bidi.js";
-import { buildCommand, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, type CommandEnv } from "./commands.js";
+import { buildCommand, canToggleLineDirection, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, type CommandEnv } from "./commands.js";
 import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
 import { linkClickExtension } from "./links.js";
@@ -471,6 +471,8 @@ class SourceEngine implements EditorEngine {
     if (state.readOnly) return false;
     if (!featureAllows(command, this.features)) return false;
     switch (command) {
+      case "toggleDir":
+        return canToggleLineDirection(state);
       case "undo":
         return undoDepth(state) > 0;
       case "redo":

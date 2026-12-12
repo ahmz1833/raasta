@@ -2,7 +2,7 @@ import { StateEffect, StateField, type EditorState, type Extension } from "@code
 import { EditorView } from "@codemirror/view";
 import { normalizePastedText, type AssetRef, type FeatureFlags, type MdxPipeline } from "@raasta/core";
 import { imageMarkdown } from "./commands.js";
-import { inVerbatimContext } from "./syntax.js";
+import { enclosing, inVerbatimContext, treeUpTo } from "./syntax.js";
 
 export interface PasteEnv {
   features: FeatureFlags;
@@ -17,9 +17,13 @@ export interface PasteEnv {
 /** Normalized text for a paste at `pos`, or null when it must be inserted verbatim. */
 export function normalizePaste(state: EditorState, pos: number, text: string, env: Pick<PasteEnv, "features" | "pipeline">): string | null {
   if (!env.features.normalizePersianOnPaste) return null;
-  const inCode = inVerbatimContext(state, pos);
-  if (inCode) return null;
-  const out = normalizePastedText(text, env.pipeline, { digits: env.features.pasteDigits }, { inCode });
+  const line = state.doc.lineAt(pos);
+  const tree = treeUpTo(state, line.to);
+  if (inVerbatimContext(state, pos, tree) || enclosing(tree, pos, pos, "URL")) return null;
+  // Empty link destinations and URL fragments may have no syntax node yet.
+  const before = line.text.slice(0, pos - line.from);
+  if (/\]\(\s*<?[^\s)<>]*$|\b(?:(?:https?|ftps?):\/\/|www\.|mailto:)[^\s<>()[\]"'«»،؛]*$/i.test(before)) return null;
+  const out = normalizePastedText(text, env.pipeline, { digits: env.features.pasteDigits });
   return out === text ? null : out;
 }
 

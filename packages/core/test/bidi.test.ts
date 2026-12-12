@@ -170,6 +170,11 @@ describe("leading direction mark helpers", () => {
     expect(detectMajorityDirection(counts)).toBe("ltr");
     expect(detectDirection(`  ${RLM}  `)).toBeNull();
   });
+
+  it("ignores punctuation in both scripts when counting prose letters", () => {
+    expect(countStrongDirections("abc اب؟؟؛")).toEqual({ rtl: 2, ltr: 3, first: "ltr" });
+    expect(detectLineDirection("Hi سلام???!!")).toBe("rtl");
+  });
 });
 
 describe("detectSourceLineDirections", () => {

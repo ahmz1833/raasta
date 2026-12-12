@@ -140,7 +140,8 @@ export function countStrongDirections(
     if (cp > 0xffff) i++;
     if (isDirMarkCodePoint(cp)) continue;
     const d = strongDirection(cp);
-    if (d === "rtl") {
+    // Arabic punctuation can have a strong bidi class without being a letter of the prose.
+    if (d === "rtl" && LETTER.test(String.fromCodePoint(cp))) {
       acc.rtl++;
       if (!acc.first) acc.first = "rtl";
     } else if (d === "ltr") {

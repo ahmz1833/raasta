@@ -206,7 +206,7 @@ describe("source engine", () => {
     }
   });
 
-  it("uses the primary head's direction once for all selected lines, including shared and empty lines", () => {
+  it("uses the primary head's direction once per selected line and preserves blank separators", () => {
     const value = "# title\n> \u200f\u200e\u061cپایان\n\n- [ ] مورد\nlast";
     const { engine, view, calls } = mount(value, { extensions: { source: [EditorState.allowMultipleSelections.of(true)] } });
     const doc = view.state.doc;
@@ -224,7 +224,7 @@ describe("source engine", () => {
     expect(engine.exec("toggleDir")).toBe(true);
     expect(engine.getValue()).toBe(value.replace("\u200f\u200e\u061c", ""));
     expect(engine.exec("toggleDir")).toBe(true);
-    expect(engine.getValue()).toBe("# \u200etitle\n> \u200eپایان\n\u200e\n- [ ] \u200eمورد\nlast");
+    expect(engine.getValue()).toBe("# \u200etitle\n> \u200eپایان\n\n- [ ] \u200eمورد\nlast");
     expect(view.state.selection.ranges.map((r) => r.head)).toEqual([3, heading.to + 1, quote.from + 4]);
     expect(view.state.selection.main.anchor).toBe(view.state.doc.line(5).from);
     expect(view.state.selection.mainIndex).toBe(2);
@@ -232,6 +232,24 @@ describe("source engine", () => {
     expect(engine.exec("undo")).toBe(true);
     expect(view.state.doc.line(4).text).toBe(selectedText);
     expect(engine.getValue()).toBe(value.replace("\u200f\u200e\u061c", ""));
+  });
+
+  it("leaves structural and verbatim lines intact when applying a direction to a selection", () => {
+    const protectedBlocks = [
+      "---\ntitle: Example\n---",
+      "```mermaid\ngraph LR\nA-->B\n```",
+      "$$\nx = 1\n$$",
+      "| a | b |\n|---|---|\n| 1 | 2 |",
+      "<Note />",
+    ];
+    for (const block of protectedBlocks) {
+      const { engine, view } = mount(block + "\n\nProse");
+      expect(engine.can("toggleDir"), block).toBe(false);
+      expect(engine.exec("toggleDir"), block).toBe(false);
+      view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+      expect(engine.exec("toggleDir", { dir: "rtl" })).toBe(true);
+      expect(engine.getValue()).toBe(block + "\n\n\u200fProse");
+    }
   });
 
   it("sets explicit overrides idempotently, removes only leading marks, and respects read-only", () => {

@@ -22,6 +22,7 @@ import {
   type PropValue,
 } from "@raasta/core";
 import { baseDirection } from "./bidi.js";
+import { VERBATIM_BLOCKS } from "./language.js";
 import {
   fenceFor,
   formatJsxAttributes,
@@ -519,26 +520,47 @@ export function insertZwnj(state: EditorState): TransactionSpec {
   return { ...state.replaceSelection(ZWNJ), userEvent: "input.type", scrollIntoView: true };
 }
 
-function toggleLineDirection(state: EditorState, dir?: BlockDirection): TransactionSpec {
-  const line = state.doc.lineAt(state.selection.main.head);
+function* directionLines(state: EditorState) {
+  const ranges = state.selection.ranges;
+  const tree = treeUpTo(state, state.doc.lineAt(ranges[ranges.length - 1]!.to).to);
+  let lastLine = 0;
+  for (const range of ranges) {
+    for (const line of selectedLines(state, range)) {
+      if (line.number === lastLine) continue;
+      lastLine = line.number;
+      // An invisible mark would turn a paragraph separator into a non-empty line.
+      if (!range.empty && !line.text.trim()) continue;
+      if (line.to > tree.length) continue;
+      let node: SyntaxNode | null = tree.resolve(line.to, line.length ? -1 : 1);
+      while (node && !VERBATIM_BLOCKS.has(node.name) && node.name !== "Table" && node.name !== "HorizontalRule") {
+        node = node.parent;
+      }
+      if (!node) yield line;
+    }
+  }
+}
+
+export function canToggleLineDirection(state: EditorState): boolean {
+  return !directionLines(state).next().done;
+}
+
+function toggleLineDirection(state: EditorState, dir?: BlockDirection): TransactionSpec | null {
+  const lines = [...directionLines(state)];
+  if (!lines.length) return null;
+  const head = state.selection.main.head;
+  const line = lines.find((l) => l.from <= head && head <= l.to) ?? lines[0]!;
   const current = leadingDirMark(line.text, blockPrefixLength(line.text)) ?? "auto";
   const natural = detectLineDirection(applyLineDirectionMark(line.text, "auto").text) ?? state.facet(baseDirection);
   const target = dir ?? nextDirectionOverride(current, natural);
   const edits: ChangeSpec[] = [];
   const markEnds = new Map<number, number>();
-  let lastLine = 0;
-  // CodeMirror orders ranges by position. Disjoint ranges can still touch the same line.
-  for (const range of state.selection.ranges) {
-    for (const selected of selectedLines(state, range)) {
-      if (selected.number === lastLine) continue;
-      lastLine = selected.number;
-      const mark = applyLineDirectionMark(selected.text, target);
-      if (mark.text === selected.text) continue;
-      const from = selected.from + mark.markStart;
-      const to = selected.from + mark.oldMarkEnd;
-      edits.push({ from, to, insert: mark.text.slice(mark.markStart, mark.newMarkEnd) });
-      if (target !== "auto") markEnds.set(from, to);
-    }
+  for (const selected of lines) {
+    const mark = applyLineDirectionMark(selected.text, target);
+    if (mark.text === selected.text) continue;
+    const from = selected.from + mark.markStart;
+    const to = selected.from + mark.oldMarkEnd;
+    edits.push({ from, to, insert: mark.text.slice(mark.markStart, mark.newMarkEnd) });
+    if (target !== "auto") markEnds.set(from, to);
   }
   const changes = state.changes(edits);
   const ranges = state.selection.ranges.map((range) => {
