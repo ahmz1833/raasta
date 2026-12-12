@@ -9,7 +9,7 @@ import { MathInlineView } from "./math-inline.js";
 import { RawInlineView } from "./raw-inline.js";
 
 export { CodeIslandView, islandArrowPlugin, ISLAND_TYPES, COMMON_LANGUAGES } from "./code-island.js";
-export { ComponentBlockView, ComponentInlineView, openEditorFor } from "./component.js";
+export { ComponentBlockView, ComponentInlineView, componentFocusPlugin, openEditorFor } from "./component.js";
 export { CalloutView, CALLOUT_KINDS } from "./callout.js";
 export { ImageView } from "./image.js";
 export { ListItemView } from "./list-item.js";

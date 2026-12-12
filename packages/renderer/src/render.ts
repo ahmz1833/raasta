@@ -176,7 +176,11 @@ function handlers(st: BuildState): Record<string, Handler> {
         state.patch(node, el);
         return el;
       }
-      return defaultHandlers.code(state, node as never);
+      const pre = defaultHandlers.code(state, node as never) as Element;
+      const header = h("div.rst-code-header", node.lang ? [h("span.rst-code-language", node.lang)] : []);
+      const block = h("div.rst-code-block", { dir: "ltr" }, [header, pre]);
+      state.patch(node, block);
+      return block;
     },
     math(state, node: { value: string } & MdastNodes) {
       const el: Element = ctx.math

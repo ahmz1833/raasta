@@ -71,6 +71,7 @@ test("image and component editors stay inside a short, narrow pane", async ({ pa
   await image.click();
   await checkPanel(page.locator(".rst-image .rst-popover"));
   await page.keyboard.press("Escape");
+  await page.locator(".rst-component-children p").first().click();
   await page.locator(".rst-component-props-button").first().click();
   const props = page.locator(".rst-props-popover");
   await checkPanel(props);

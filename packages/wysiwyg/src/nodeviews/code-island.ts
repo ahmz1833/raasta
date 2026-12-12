@@ -7,7 +7,7 @@ import { javascript } from "@codemirror/lang-javascript";
 import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
 import { FENCE_LANGUAGES, fenceLanguage } from "@raasta/core/code";
-import { mountMermaidDiagram } from "@raasta/renderer";
+import { createCodeCopyButton, mountMermaidDiagram, renderToDom } from "@raasta/renderer";
 import { exitCode } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
@@ -16,7 +16,7 @@ import { Plugin, Selection, TextSelection, type Command } from "prosemirror-stat
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { N } from "../schema-types.js";
-import { button, computedDir, h } from "./dom.js";
+import { computedDir, h } from "./dom.js";
 import { renderTex } from "./katex.js";
 
 export type IslandKind = "code" | "math" | "raw" | "frontmatter";
@@ -40,6 +40,19 @@ const RAW_LABEL_KEY: Record<string, string> = {
 
 export const COMMON_LANGUAGES = [...FENCE_LANGUAGES, "mermaid"];
 
+// CodeMirror's unlayered defaults take priority over the editor's scoped CSS layer.
+const caret = "var(--rst-fg, #1f2328)";
+const islandTheme = CMView.theme({
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": {
+    fontFamily: "var(--rst-font-mono, ui-monospace, Menlo, Consolas, monospace)",
+    lineHeight: "1.6",
+  },
+  ".cm-content": { padding: "0.875rem 0", caretColor: caret },
+  ".cm-line": { padding: "0 1rem", direction: "ltr", textAlign: "left", unicodeBidi: "isolate" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: caret, borderRightColor: caret, borderInlineStartColor: caret },
+});
+
 function languageFor(node: PMNode): Extension {
   const kind = ISLAND_KIND[node.type.name];
   if (kind === "raw") {
@@ -48,6 +61,7 @@ function languageFor(node: PMNode): Extension {
     if (f === "markdown") return markdown();
     return javascript({ jsx: true, typescript: true });
   }
+  if (kind === "frontmatter") return fenceLanguage("yaml") ?? [];
   if (kind !== "code") return [];
   return fenceLanguage(String(node.attrs.lang ?? "")) ?? [];
 }
@@ -72,7 +86,9 @@ export class CodeIslandView implements NodeView {
   private appliedNonce: string | undefined;
   private kind: IslandKind;
   private header: HTMLElement;
+  private body: HTMLElement;
   private preview: HTMLElement | null = null;
+  private rawFallback = false;
   private previewTimer?: ReturnType<typeof setTimeout>;
   private cancelRender?: () => void;
   private colorScheme?: MediaQueryList;
@@ -103,6 +119,7 @@ export class CodeIslandView implements NodeView {
         extensions: [
           this.cspNonce.of(nonce ? CMView.cspNonce.of(nonce) : []),
           cmKeymap.of([...this.islandKeys(), ...(this.kind === "code" ? [indentWithTab] : []), ...defaultKeymap]),
+          islandTheme,
           syntaxHighlighting(classHighlighter),
           bracketMatching(),
           this.language.of(languageFor(node)),
@@ -119,13 +136,16 @@ export class CodeIslandView implements NodeView {
     this.header = h("div", { class: "rst-island-header", contenteditable: "false" });
     this.buildHeader();
 
-    const body = h("div", { class: "rst-island-editor" }, this.cm.dom);
+    this.body = h("div", { class: "rst-island-editor" }, this.cm.dom);
     this.dom = h(
       "div",
       { class: `rst-island rst-island-${this.kind}`, "data-island": this.kind, dir: "ltr" },
       this.header,
-      body,
+      this.body,
     );
+    this.dom.addEventListener("focusout", (event) => {
+      if (this.preview && !this.dom.contains(event.relatedTarget as Node | null)) this.setEditing(false);
+    });
     if (this.kind === "raw") this.dom.dataset.format = node.attrs.format;
     this.renderPreview();
   }
@@ -168,13 +188,8 @@ export class CodeIslandView implements NodeView {
           this.cm.focus();
         }
       });
-      const copy = button(t("code.copy"), { class: "rst-island-copy", "data-action": "copy" });
-      copy.addEventListener("click", () => {
-        void navigator.clipboard?.writeText(this.cm.state.doc.toString()).then(() => {
-          copy.textContent = t("code.copied");
-          setTimeout(() => (copy.textContent = t("code.copy")), 1500);
-        });
-      });
+      const copy = createCodeCopyButton(this.header.ownerDocument, () => this.cm.state.doc.toString(), t);
+      copy.classList.add("rst-island-copy");
       this.header.append(this.langInput, list, copy);
     } else {
       this.badge = h("span", { class: "rst-island-badge" }, this.label());
@@ -212,34 +227,112 @@ export class CodeIslandView implements NodeView {
     this.colorScheme = undefined;
     this.preview?.remove();
     this.preview = null;
+    this.setEditing(false);
+  }
+
+  private setEditing(editing: boolean) {
+    const collapsed = !!this.preview && !editing;
+    this.header.hidden = this.body.hidden = collapsed;
+    this.dom.toggleAttribute("data-collapsed", collapsed);
+    if (this.preview) {
+      this.preview.tabIndex = collapsed && this.view.editable ? 0 : -1;
+      this.preview.hidden = editing && (this.rawFallback || !this.node.textContent.trim());
+    }
+    if (!collapsed) this.cm.requestMeasure();
+  }
+
+  private focusEditor = () => {
+    if (!this.view.editable) return;
+    if (this.body.hidden) this.setEditing(true);
+    this.cm.focus();
+  };
+
+  private createPreview(kind: string) {
+    const preview = h("div", {
+      class: `rst-island-preview rst-${kind}-preview`,
+      "aria-live": "polite",
+      contenteditable: "false",
+    });
+    this.preview = preview;
+    this.dom.append(preview);
+    if (this.view.editable) {
+      preview.setAttribute("role", "button");
+      preview.setAttribute("aria-label", `${this.pctx.engine.t("island.edit")} ${this.label()}`);
+      preview.addEventListener("mousedown", (e) => e.preventDefault());
+      preview.addEventListener("click", this.focusEditor);
+      preview.addEventListener("focus", () => {
+        if (!this.body.hidden) return;
+        // Let the browser finish moving focus before handing it to the nested editor.
+        queueMicrotask(() => {
+          if (preview.matches(":focus")) this.focusEditor();
+        });
+      });
+      preview.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          this.focusEditor();
+        } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          if (this.escape(e.key === "ArrowUp" ? -1 : 1, false)) e.preventDefault();
+        }
+      });
+    }
+    this.setEditing(this.dom.matches(":focus-within"));
+    return preview;
+  }
+
+  private renderRaw(preview: HTMLElement, code: string) {
+    const { features, locale, assets } = this.pctx.getOptions();
+    const html = this.node.attrs.format === "html";
+    // In MDX even ordinary HTML elements arrive as JSX. Unknown components stay literal.
+    if (features.rawHtml && (html || (this.node.attrs.format === "jsx" && /^\s*<[a-z]/.test(code)))) {
+      const content = renderToDom(code, {
+        pipeline: this.pctx.engine.pipeline,
+        locale,
+        wrapper: false,
+        mermaid: false,
+        math: features.math,
+        resolveUrl: assets?.resolvePreviewUrl,
+      }, preview.ownerDocument);
+      if (content.textContent?.trim() || content.querySelector("img, hr")) {
+        this.rawFallback = false;
+        preview.hidden = false;
+        preview.replaceChildren(h("div", { class: "rst-html-content", dir: "auto", inert: true }, content));
+        return;
+      }
+    }
+    this.rawFallback = true;
+    preview.hidden = !this.body.hidden;
+    preview.replaceChildren(h("span", { class: "rst-island-badge" }, this.label()), h("pre", { dir: "ltr" }, code));
   }
 
   private renderPreview = () => {
     const mermaid = this.isMermaid();
-    if (!mermaid && this.kind !== "math") {
+    if (!mermaid && this.kind !== "math" && this.kind !== "raw") {
       if (this.preview) this.removePreview();
       return;
     }
-    if (!this.preview) {
-      const kind = mermaid ? "mermaid" : "math";
-      this.preview = h("div", { class: `rst-island-preview rst-${kind}-preview`, "aria-live": "polite", contenteditable: "false" });
-      this.preview.addEventListener("mousedown", (e) => e.preventDefault());
-      this.preview.addEventListener("click", () => this.cm.focus());
-      this.dom.append(this.preview);
-      if (mermaid && this.pctx.getOptions().theme === "auto") {
-        this.colorScheme = this.dom.ownerDocument.defaultView?.matchMedia?.("(prefers-color-scheme: dark)");
-        this.colorScheme?.addEventListener("change", this.renderPreview);
-      }
+    const preview = this.preview ?? this.createPreview(mermaid ? "mermaid" : this.kind);
+    if (mermaid && !this.colorScheme && this.pctx.getOptions().theme === "auto") {
+      this.colorScheme = this.dom.ownerDocument.defaultView?.matchMedia?.("(prefers-color-scheme: dark)");
+      this.colorScheme?.addEventListener("change", this.renderPreview);
     }
-    const preview = this.preview;
     const code = this.node.textContent;
-    preview.hidden = !code.trim();
     const t = this.pctx.engine.t;
+    this.cancelPreview();
+    preview.hidden = !this.body.hidden && (this.rawFallback || !code.trim());
+    if (!code.trim()) {
+      preview.textContent = this.label();
+      return;
+    }
+    if (this.kind === "raw") {
+      if (this.body.hidden) this.renderRaw(preview, code);
+      else this.previewTimer = setTimeout(() => this.renderRaw(preview, code), 160);
+      return;
+    }
     if (!mermaid) {
       renderTex(preview, code, true, t("math.error"));
       return;
     }
-    this.cancelPreview();
     this.previewTimer = setTimeout(() => {
       this.cancelRender = mountMermaidDiagram(preview, code, {
         theme: this.resolvedTheme(),
@@ -269,8 +362,8 @@ export class CodeIslandView implements NodeView {
   }
 
   setSelection(anchor: number, head: number) {
-    this.cm.focus();
     this.updating = true;
+    this.focusEditor();
     const len = this.cm.state.doc.length;
     this.cm.dispatch({ selection: { anchor: Math.min(anchor, len), head: Math.min(head, len) } });
     this.updating = false;
@@ -278,7 +371,7 @@ export class CodeIslandView implements NodeView {
 
   selectNode() {
     this.dom.classList.add("ProseMirror-selectednode");
-    this.cm.focus();
+    this.focusEditor();
   }
 
   deselectNode() {
@@ -304,6 +397,13 @@ export class CodeIslandView implements NodeView {
 
   private exit(createAfter = true): boolean {
     const view = this.view;
+    if (!createAfter && this.preview) {
+      // Escape must not insert a paragraph just to leave a final display block.
+      this.preview.hidden = false;
+      this.preview.focus({ preventScroll: true });
+      this.setEditing(false);
+      return true;
+    }
     if (createAfter && view.editable && exitCode(view.state, view.dispatch)) {
       view.focus();
       return true;
@@ -367,13 +467,13 @@ export class CodeIslandView implements NodeView {
     }
     if (prev.attrs.lang !== node.attrs.lang || prev.attrs.format !== node.attrs.format) {
       this.cm.dispatch({ effects: this.language.reconfigure(languageFor(node)) });
-      if (this.langInput && document.activeElement !== this.langInput) this.langInput.value = node.attrs.lang;
+      if (this.langInput && !this.langInput.matches(":focus")) this.langInput.value = node.attrs.lang;
       if (this.badge) this.badge.textContent = this.label();
       if (this.kind === "raw") this.dom.dataset.format = node.attrs.format;
     }
     const newText = node.textContent;
-    const needsPreview = this.kind === "math" || this.isMermaid();
-    if (prev.content !== node.content || needsPreview !== !!this.preview) {
+    const needsPreview = this.kind === "math" || this.kind === "raw" || this.isMermaid();
+    if (prev.content !== node.content || prev.attrs.format !== node.attrs.format || needsPreview !== !!this.preview) {
       this.renderPreview();
     }
     if (this.updating) return true;

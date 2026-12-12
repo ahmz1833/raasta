@@ -94,11 +94,11 @@ test("collapsible callouts show the current disclosure state, including in RTL",
   expect(before).not.toBe("none");
   await summary.click();
   await expect(closed.locator(".rst-callout-body")).toBeVisible();
-  expect(await indicator(summary)).toBe(await indicator(open.locator("summary")));
+  await expect.poll(() => indicator(summary)).toBe(await indicator(open.locator("summary")));
   expect(await indicator(summary)).not.toBe(before);
   await summary.press("Enter");
   await expect(closed.locator(".rst-callout-body")).toBeHidden();
-  expect(await indicator(summary)).toBe(before);
+  await expect.poll(() => indicator(summary)).toBe(before);
 });
 
 test("justification is opt-in, updates live and leaves source, headings and cells alone", async ({ page }) => {

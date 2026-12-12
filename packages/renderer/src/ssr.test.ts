@@ -11,3 +11,10 @@ it("renders without a DOM", () => {
   expect(html).toContain("katex");
   expect(html).toContain('<span class="rst-component" data-component="Card"');
 });
+
+it("renders a language label without an inactive clipboard control on the server", () => {
+  const html = renderToHtml("```tsx title=example\n<Component />\n```");
+  expect(html).toContain('<span class="rst-code-language">tsx</span>');
+  expect(html).not.toContain("<button");
+  expect(html).not.toContain("<Component");
+});

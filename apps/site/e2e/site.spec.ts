@@ -174,6 +174,23 @@ test("long inline code stays inside the Lab editor and preview", async ({ page }
   expect(await fence.evaluate((el) => el.scrollWidth)).toBeGreaterThan(await fence.evaluate((el) => el.clientWidth));
 });
 
+test("Lab code fences inside RTL lists keep a single aligned frame", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 900 });
+  await page.goto("/lab/?lang=fa");
+  await expect(page.locator("#lab-editor")).toHaveAttribute("data-state", "ready");
+  await page.locator("#lab-sample").selectOption("lists-tasks");
+  const block = page.locator("#lab-preview li[dir=rtl] .rst-code-block").first();
+  await expect(block.locator(".rst-code-language")).toHaveText("bash");
+  await expect(block.locator(".rst-code-copy svg")).toBeVisible();
+  await expect(block.locator("pre code")).toHaveCSS("border-width", "0px");
+  await expect(block.locator("pre code")).toHaveCSS("direction", "ltr");
+  const height = await block
+    .locator("pre code")
+    .evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+  expect(height).toBeCloseTo(1, 1);
+  await expect(page.locator("#lab-editor .rst-island-copy svg").first()).toBeVisible();
+});
+
 test("RTL heading hashes stay separate when a single hash is selected in the Lab", async ({ page }) => {
   const value = ["## ۱. مقدمه", "", "### چه مواردی خارج هستند؟", "", "## ۲. بخش دوم", "", "### **عنوان**"].join("\n");
   const state = Buffer.from(JSON.stringify({ value, mode: "source" })).toString("base64url");

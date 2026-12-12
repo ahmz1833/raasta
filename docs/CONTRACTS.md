@@ -86,6 +86,8 @@ regions as raw islands. Untouched documents never re-serialize (dirty tracking +
 | Source surface | `.rst-source .cm-editor .cm-content` |
 | Split | `.rst-split[data-collapsed="true|false"]`, tabs `button[data-split-tab="source|preview"]` |
 | Preview | `.rst-preview .rst-content` (blocks carry `data-source-line`) |
+| Preview code | `.rst-code-block` contains `.rst-code-header`, an optional `.rst-code-language` and `pre > code` |
+| Copy code | `button.rst-code-copy[data-action="copy"]` in browser previews and visual code blocks |
 | Status bar | `.rst-statusbar` items `[data-status="words|chars|mode|dir|zwnj|diagnostics"]` |
 | Slash menu | `.rst-slash-menu[role=listbox]` items `[role=option][data-slash-id]` (`aria-selected`) |
 | Bubble menu | `.rst-bubble-menu` buttons `button[data-command]` |
@@ -94,6 +96,7 @@ regions as raw islands. Untouched documents never re-serialize (dirty tracking +
 | Component dialog | `.rst-dialog[data-dialog="component"]` items `button.rst-component-option[data-component="<Name>"]` |
 | Help dialog | `.rst-dialog[data-dialog="help"]` |
 | Islands | `.rst-island[data-island="code|math|raw|frontmatter"]` containing a `.cm-editor` |
+| Display preview | `.rst-island[data-collapsed] > .rst-island-preview` while the source editor is hidden |
 | Inline math | `.rst-math-inline` |
 | Component | `.rst-component[data-component="<Name>"]` |
 | Callout | `.rst-callout[data-callout="<kind>"]` |

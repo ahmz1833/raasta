@@ -1,6 +1,7 @@
 import { isSafeUrl, localize, URL_ATTRIBUTES, type ComponentMountHandle, type ComponentRenderContext, type MdxComponentSpec, type PropValue } from "@raasta/core";
 import type { Node as PMNode } from "prosemirror-model";
-import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
+import { NodeSelection, Plugin } from "prosemirror-state";
+import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { trackNodePopover } from "../ux/popover.js";
 import { button, dismissOn, h } from "./dom.js";
@@ -78,6 +79,23 @@ export function openEditorFor(dom: Node | null): boolean {
   return true;
 }
 
+// ProseMirror keeps DOM focus on its root as the caret moves between editable slots.
+export function componentFocusPlugin(): Plugin {
+  return new Plugin({
+    props: {
+      decorations({ doc, selection }) {
+        const { $head } = selection;
+        for (let depth = $head.depth; depth > 0; depth--) {
+          if ($head.node(depth).type.name !== "component_block") continue;
+          const active = Decoration.node($head.before(depth), $head.after(depth), { class: "rst-component-active" });
+          return DecorationSet.create(doc, [active]);
+        }
+        return null;
+      },
+    },
+  });
+}
+
 export class ComponentBlockView implements NodeView {
   dom: HTMLElement;
   contentDOM?: HTMLElement;
@@ -103,6 +121,8 @@ export class ComponentBlockView implements NodeView {
     const label = this.spec ? localize(this.spec.label, locale) || name : t("component.unknown", { name });
 
     const propsButton = button(t("component.props"), { class: "rst-component-props-button", "data-action": "props" });
+    // Keep the caret in the slot until the dialog takes focus.
+    propsButton.addEventListener("mousedown", (event) => event.preventDefault());
     propsButton.addEventListener("click", () => this.openEditor());
     this.header = h(
       "div",
@@ -124,12 +144,35 @@ export class ComponentBlockView implements NodeView {
       this.preview,
       this.body,
     );
+    if (this.view.editable) {
+      this.dom.tabIndex = 0;
+      this.dom.setAttribute("aria-label", label);
+      this.dom.addEventListener("keydown", (event) => {
+        if (event.target !== this.dom || event.key !== "Enter") return;
+        event.preventDefault();
+        this.openEditor();
+      });
+      // The header may appear between pointer down and click, moving the slot under the pointer.
+      this.preview.addEventListener("mousedown", (event) => {
+        if (event.button !== 0) return;
+        const target = event.target as Element;
+        if (this.contentDOM?.contains(target) || target.closest("a, button, input, select, textarea, summary, [role=button]")) return;
+        const pos = this.getPos();
+        if (pos == null) return;
+        event.preventDefault();
+        this.view.dispatch(this.view.state.tr.setSelection(NodeSelection.create(this.view.state.doc, pos)));
+        this.view.focus();
+      });
+    }
     editors.set(this.dom, this);
     this.renderPreview(true);
   }
 
   private placeContent() {
-    if (!this.contentDOM) return;
+    if (!this.contentDOM) {
+      this.body.hidden = true;
+      return;
+    }
     const slot = this.preview.querySelector<HTMLElement>(SLOT);
     if (slot) {
       if (this.contentDOM.parentElement !== slot) slot.append(this.contentDOM);
@@ -175,7 +218,7 @@ export class ComponentBlockView implements NodeView {
   }
 
   openEditor() {
-    if (this.popover) return;
+    if (this.popover || !this.view.editable) return;
     const close = () => this.closeEditor();
     const form = buildPropsForm({
       spec: this.spec,
@@ -202,6 +245,9 @@ export class ComponentBlockView implements NodeView {
     });
     this.popover = h("div", { class: "rst-popover rst-props-popover", role: "dialog", dir: this.pctx.getOptions().uiDir }, form);
     this.header.append(this.popover);
+    this.popover.addEventListener("focusout", (event) => {
+      if (event.relatedTarget && !this.popover?.contains(event.relatedTarget as Node)) close();
+    });
     this.popover.setAttribute("aria-label", this.pctx.engine.t("component.props"));
     const dismiss = dismissOn(this.popover, close);
     const untrack = trackNodePopover(this.view, this.header, this.popover);
@@ -209,7 +255,9 @@ export class ComponentBlockView implements NodeView {
       dismiss();
       untrack();
     };
-    setTimeout(() => firstField(form)?.focus(), 0);
+    setTimeout(() => {
+      if (form.isConnected) firstField(form)?.focus();
+    }, 0);
   }
 
   private closeEditor() {
@@ -238,7 +286,7 @@ export class ComponentBlockView implements NodeView {
   stopEvent(event: Event): boolean {
     const target = event.target as Node;
     if (this.contentDOM?.contains(target)) return false;
-    return this.header.contains(target);
+    return this.header.contains(target) || target === this.dom || this.preview.contains(target);
   }
 
   ignoreMutation(mutation: ViewMutationRecord): boolean {

@@ -107,7 +107,7 @@
   }
 
   p code,
-  li code,
+  li code:not(pre code),
   h3 code,
   h2 code,
   span > code {

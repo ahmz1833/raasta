@@ -132,6 +132,7 @@ export const fa: Record<MessageKey, string> = {
   "code.language": "زبان",
   "code.copy": "رونوشت",
   "code.copied": "رونوشت شد",
+  "code.copyFailed": "رونوشت ناموفق بود",
   "callout.title": "عنوان",
   "callout.note": "یادداشت",
   "callout.tip": "نکته",

@@ -230,6 +230,22 @@ describe("wysiwyg engine", () => {
     expect((parent.querySelector(".rst-island-lang") as HTMLInputElement).value).toBe("ts");
   });
 
+  it("renders sanitized Markdown HTML and keeps disabled HTML or unknown JSX literal", () => {
+    const html = '<div onclick="bad()"><strong>Text</strong><script>bad()</script></div>';
+    for (const rawHtml of [true, false]) {
+      const { parent, engine } = setup(html, { format: "md", features: { rawHtml } });
+      const preview = parent.querySelector<HTMLElement>(".rst-raw-preview")!;
+      expect(preview.querySelector("script, [onclick]")).toBeNull();
+      expect(!!preview.querySelector("strong")).toBe(rawHtml);
+      if (!rawHtml) expect(preview.textContent).toContain(html);
+      expect(engine.getValue()).toBe(html);
+    }
+    const unknown = '<NotRegistered name="Example" />';
+    const { parent, engine } = setup(unknown);
+    expect(parent.querySelector(".rst-raw-preview pre")?.textContent).toBe(unknown);
+    expect(engine.getValue()).toBe(unknown);
+  });
+
   it("debounces Mermaid edits and cancels renders on language, option and lifecycle changes", () => {
     vi.useFakeTimers();
     const cancel = vi.fn();
