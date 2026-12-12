@@ -51,6 +51,14 @@ describe("normalizeMarkdownSource", () => {
     expect(normalizeMarkdownSource(src, pipeline)).toBe(`www.example.com/${AR} [${FA}](www.x.com)\n`);
   });
 
+  it("preserves Arabic kaf and yeh inside URLs across bare links, bracket links, autolinks, and disabled autolinks", () => {
+    const url = `https://example.com/path/${AR}`;
+    const src = `ببینید ${url} و <${url}> و [${url}](${url}) و [متن ${AR}](${url}) و \`${AR}\`\n`;
+    const expected = `ببینید ${url} و <${url}> و [${url}](${url}) و [متن ${FA}](${url}) و \`${AR}\`\n`;
+    expect(normalizeMarkdownSource(src, pipeline)).toBe(expected);
+    expect(normalizeMarkdownSource(src, createPipeline({ autolinks: false }))).toBe(expected);
+  });
+
   it("normalizes callout titles", () => {
     expect(normalizeMarkdownSource(`> [!note] ${AR}\n> ${AR}\n`, pipeline)).toBe(`> [!note] ${FA}\n> ${FA}\n`);
   });

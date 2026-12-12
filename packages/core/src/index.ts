@@ -14,6 +14,14 @@ export { getMessages, createTranslator, localize, LOCALE_DIR, en, fa, type Messa
 export { COMMAND_KEYS, HEADING_KEY_PREFIX, MODE_KEYS } from "./keymap.js";
 export {
   strongDirection,
+  leadingDirMarkSpan,
+  leadingDirMark,
+  stripLeadingDirMarks,
+  applyLeadingDirMark,
+  applyLineDirectionMark,
+  nextDirectionOverride,
+  countStrongDirections,
+  detectMajorityDirection,
   detectDirection,
   detectLineDirection,
   detectSourceLineDirections,
@@ -22,6 +30,9 @@ export {
   findLtrIslands,
   hasRtl,
   resolveDirection,
+  type DirectionCounts,
+  type LeadingDirMarkSpan,
+  type LineDirectionMarkResult,
   type TextRange,
 } from "./bidi.js";
 export {

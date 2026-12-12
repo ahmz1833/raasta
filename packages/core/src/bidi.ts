@@ -1,9 +1,35 @@
-import type { TextDirection } from "./types.js";
+import type { BlockDirection, TextDirection } from "./types.js";
 
 const LRM = 0x200e;
 const RLM = 0x200f;
 const ALM = 0x061c;
+const LRM_CHAR = "\u200E";
+const RLM_CHAR = "\u200F";
+const DIR_MARKS_RE = /^[\u200E\u200F\u061C]+/;
 const LETTER = /\p{L}|\p{Nl}/u;
+
+export interface LeadingDirMarkSpan {
+  dir: TextDirection;
+  from: number;
+  to: number;
+}
+
+export interface LineDirectionMarkResult {
+  text: string;
+  markStart: number;
+  oldMarkEnd: number;
+  newMarkEnd: number;
+}
+
+export interface DirectionCounts {
+  rtl: number;
+  ltr: number;
+  first: TextDirection | null;
+}
+
+function isDirMarkCodePoint(cp: number): boolean {
+  return cp === LRM || cp === RLM || cp === ALM;
+}
 
 function isRtlCodePoint(cp: number): boolean {
   return (
@@ -37,15 +63,107 @@ export function strongDirection(cp: number): TextDirection | null {
   return LETTER.test(String.fromCodePoint(cp)) ? "ltr" : null;
 }
 
-/** Direction of the first strong character (UAX #9 rules P2/P3). */
-export function detectDirection(text: string, from = 0, to = text.length): TextDirection | null {
-  for (let i = from; i < to; i++) {
+/**
+ * Inspect leading explicit direction marks (`LRM` / `RLM` / `ALM`) starting at `from`.
+ * Spans the whole contiguous run so duplicate or conflicting marks are replaced cleanly.
+ */
+export function leadingDirMarkSpan(text: string, from = 0, to = text.length): LeadingDirMarkSpan | null {
+  let i = from;
+  let dir: TextDirection | null = null;
+  while (i < to) {
+    const cp = text.codePointAt(i)!;
+    if (!isDirMarkCodePoint(cp)) break;
+    if (dir === null) dir = cp === LRM ? "ltr" : "rtl";
+    i++;
+  }
+  return dir ? { dir, from, to: i } : null;
+}
+
+/** Leading explicit direction mark at `from`, if any. */
+export function leadingDirMark(text: string, from = 0, to = text.length): TextDirection | null {
+  return leadingDirMarkSpan(text, from, to)?.dir ?? null;
+}
+
+/** Strip leading `LRM` / `RLM` / `ALM` marks from the start of a string. */
+export function stripLeadingDirMarks(text: string): string {
+  return text.replace(DIR_MARKS_RE, "");
+}
+
+/** Apply an explicit leading `LRM` / `RLM`, or strip marks cleanly when `auto`. */
+export function applyLeadingDirMark(text: string, dir: BlockDirection): string {
+  const cleaned = stripLeadingDirMarks(text);
+  if (dir === "rtl") return RLM_CHAR + cleaned;
+  if (dir === "ltr") return LRM_CHAR + cleaned;
+  return cleaned;
+}
+
+/** Apply `RLM` / `LRM` (or remove all leading direction marks in `auto`) after Markdown block prefixes. */
+export function applyLineDirectionMark(line: string, dir: BlockDirection): LineDirectionMarkResult {
+  const markStart = blockPrefixLength(line);
+  const span = leadingDirMarkSpan(line, markStart);
+  const oldMarkEnd = span ? span.to : markStart;
+  const mark = dir === "rtl" ? RLM_CHAR : dir === "ltr" ? LRM_CHAR : "";
+  return {
+    text: line.slice(0, markStart) + mark + line.slice(oldMarkEnd),
+    markStart,
+    oldMarkEnd,
+    newMarkEnd: markStart + mark.length,
+  };
+}
+
+/**
+ * Tri-state direction cycle:
+ * first toggle flips away from the line's natural direction so the effect is immediately visible;
+ * second forces the natural direction explicitly;
+ * third returns to `auto` with no hidden marks.
+ */
+export function nextDirectionOverride(current: BlockDirection, natural: TextDirection): BlockDirection {
+  const opposite: TextDirection = natural === "rtl" ? "ltr" : "rtl";
+  if (current === "auto") return opposite;
+  if (current === opposite) return natural;
+  return "auto";
+}
+
+/**
+ * Accumulate strong prose character counts across `text[from..to)`.
+ * Explicit `LRM`/`RLM`/`ALM` control marks are skipped here so they do not skew language majority.
+ */
+export function countStrongDirections(
+  text: string,
+  from = 0,
+  to = text.length,
+  acc: DirectionCounts = { rtl: 0, ltr: 0, first: null },
+): DirectionCounts {
+  const limit = Math.min(to, text.length);
+  for (let i = Math.max(0, from); i < limit; i++) {
     const cp = text.codePointAt(i)!;
     if (cp > 0xffff) i++;
+    if (isDirMarkCodePoint(cp)) continue;
     const d = strongDirection(cp);
-    if (d) return d;
+    if (d === "rtl") {
+      acc.rtl++;
+      if (!acc.first) acc.first = "rtl";
+    } else if (d === "ltr") {
+      acc.ltr++;
+      if (!acc.first) acc.first = "ltr";
+    }
   }
-  return null;
+  return acc;
+}
+
+/** Return RTL when >50% of strong chars are RTL, LTR when >50% are LTR, or first strong on an exact tie. */
+export function detectMajorityDirection(counts: DirectionCounts): TextDirection | null {
+  if (counts.rtl === 0 && counts.ltr === 0) return null;
+  if (counts.rtl > counts.ltr) return "rtl";
+  if (counts.ltr > counts.rtl) return "ltr";
+  return counts.first;
+}
+
+/** Leading explicit direction mark wins; otherwise >50% majority over strong characters (tie -> first strong). */
+export function detectDirection(text: string, from = 0, to = text.length): TextDirection | null {
+  const explicit = leadingDirMark(text, from, to);
+  if (explicit) return explicit;
+  return detectMajorityDirection(countStrongDirections(text, from, to));
 }
 
 /** True if text contains any strong RTL character. */
@@ -137,28 +255,34 @@ export function stripBlockPrefix(line: string): string {
 const IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
 
 /**
- * Direction of a single Markdown source line, decided by the first strong
- * character of its *content*: block markers (`#`, `>`, `-`, `1.`, `- [ ]`,
- * `> [!note]`), images and LTR islands (code, URLs, math, tags) are skipped.
- * A line made only of islands is `ltr`; a line with no strong text is null.
+ * Direction of a single Markdown source line:
+ * 1. Explicit leading `RLM`/`LRM`/`ALM` right after block prefixes (`#`, `>`, `-`, `1.`, `- [ ]`, `> [!note]`).
+ * 2. >50% majority over strong prose characters (skipping images, code, math, URLs, tags, and expressions).
+ * 3. Islands-only lines resolve to `ltr`; neutral lines return `null`.
  */
 export function detectLineDirection(line: string): TextDirection | null {
   const prefix = blockPrefixLength(line);
+  const explicit = leadingDirMark(line, prefix);
+  if (explicit) return explicit;
+
   const islands = findLtrIslands(line);
   IMAGE_RE.lastIndex = 0;
   for (let m = IMAGE_RE.exec(line); m; m = IMAGE_RE.exec(line)) {
     islands.push({ from: m.index, to: m.index + m[0].length });
   }
-  islands.sort((a, b) => a.from - b.from);
+  islands.sort((a, b) => a.from - b.from || b.to - a.to);
+
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
   let pos = prefix;
   for (const island of islands) {
     if (island.to <= pos) continue;
-    const d = detectDirection(line, pos, Math.max(pos, island.from));
-    if (d) return d;
+    if (island.from > pos) countStrongDirections(line, pos, island.from, counts);
     pos = Math.max(pos, island.to);
   }
-  const rest = detectDirection(line, pos);
-  if (rest) return rest;
+  if (pos < line.length) countStrongDirections(line, pos, line.length, counts);
+
+  const majority = detectMajorityDirection(counts);
+  if (majority) return majority;
   return islands.some((r) => r.to > prefix) ? "ltr" : null;
 }
 

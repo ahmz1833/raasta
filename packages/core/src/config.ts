@@ -23,6 +23,7 @@ const ITEM_REQUIRES: Partial<Record<CommandId | "mode", (f: FeatureFlags) => boo
   strike: (f) => f.strikethrough,
   mathBlock: (f) => f.math,
   inlineMath: (f) => f.math,
+  mermaid: (f) => f.mermaid && f.codeBlocks,
   callout: (f) => f.callouts,
   codeBlock: (f) => f.codeBlocks,
   image: (f) => f.images,

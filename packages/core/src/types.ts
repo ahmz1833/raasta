@@ -49,6 +49,11 @@ export type CommandId =
   | "insertZwnj"
   | "toggleDir"
   | "toggleInvisibles"
+  | "toggleLineNumbers"
+  | "toggleActiveLine"
+  | "toggleWordWrap"
+  | "toggleMonospace"
+  | "mermaid"
   | "addRowBefore"
   | "addRowAfter"
   | "deleteRow"
@@ -222,6 +227,8 @@ export interface FeatureFlags {
   strikethrough: boolean;
   autolinks: boolean;
   math: boolean;
+  /** Render `mermaid` fenced code blocks as live diagrams in WYSIWYG and preview. */
+  mermaid: boolean;
   callouts: boolean;
   codeBlocks: boolean;
   images: boolean;
@@ -247,6 +254,10 @@ export interface FeatureFlags {
   pasteDigits: "keep" | "persian" | "latin";
   scrollSync: boolean;
   spellcheck: boolean;
+  sourceLineNumbers: boolean;
+  sourceActiveLine: boolean;
+  sourceWordWrap: boolean;
+  sourceMonospace: boolean;
 }
 
 export interface StatusBarConfig {

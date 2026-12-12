@@ -27,12 +27,69 @@ function normalizeSlice(
 }
 
 const isEdgeChar = (c: string | undefined) => c === undefined || c === " " || c === "\t" || c === "\n" || c === "\r";
+const BARE_URL_RE = /\b(?:(?:https?|ftps?):\/\/|www\.|mailto:)[^\s<>()[\]"'«»،؛]+/gi;
+const URL_LITERAL_RE = /^(?:(?:https?|ftps?):\/\/|www\.|mailto:|tel:)\S+$/i;
 
-/** A GFM autolink literal (`https://…` typed bare) keeps its text verbatim: it *is* the URL. */
+function safeDecodeURI(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Normalize prose text while keeping inline bare URLs intact (covers hosts
+ * with `autolinks: false` or URLs abutting punctuation).
+ */
+function normalizeProseWithUrls(
+  text: string,
+  options: PersianNormalizeOptions,
+  edgeBefore: boolean,
+  edgeAfter: boolean,
+): string {
+  if (!/(?:https?|ftps?):\/\/|www\.|mailto:/i.test(text)) {
+    return normalizeSlice(text, options, edgeBefore, edgeAfter);
+  }
+  let out = "";
+  let last = 0;
+  BARE_URL_RE.lastIndex = 0;
+  for (let m = BARE_URL_RE.exec(text); m; m = BARE_URL_RE.exec(text)) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (start > last) {
+      out += normalizeSlice(
+        text.slice(last, start),
+        options,
+        last === 0 ? edgeBefore : isEdgeChar(text[last - 1]),
+        isEdgeChar(text[start]),
+      );
+    }
+    out += m[0];
+    last = end;
+  }
+  if (last < text.length) {
+    out += normalizeSlice(text.slice(last), options, last === 0 ? edgeBefore : isEdgeChar(text[last - 1]), edgeAfter);
+  }
+  return out;
+}
+
+/** A link whose visible text *is* a URL keeps its text verbatim (including percent-decoded Arabic URLs). */
 function isUrlText(link: Link): boolean {
   const t = link.children.length === 1 ? link.children[0] : undefined;
   if (t?.type !== "text") return false;
-  return t.value === link.url || "http://" + t.value === link.url || "mailto:" + t.value === link.url;
+  if (URL_LITERAL_RE.test(t.value.trim())) return true;
+  const decoded = safeDecodeURI(link.url);
+  return (
+    t.value === link.url ||
+    t.value === decoded ||
+    "http://" + t.value === link.url ||
+    "http://" + t.value === decoded ||
+    "https://" + t.value === link.url ||
+    "https://" + t.value === decoded ||
+    "mailto:" + t.value === link.url ||
+    "mailto:" + t.value === decoded
+  );
 }
 
 /** Visit prose `text` nodes; `cb` receives the node and its parent. */
@@ -95,7 +152,7 @@ export function normalizeMarkdownSource(
   for (const [s, e] of ranges) {
     if (s < last) continue;
     out += source.slice(last, s);
-    out += normalizeSlice(source.slice(s, e), options, isEdgeChar(source[s - 1]), isEdgeChar(source[e]));
+    out += normalizeProseWithUrls(source.slice(s, e), options, isEdgeChar(source[s - 1]), isEdgeChar(source[e]));
     last = e;
   }
   return out + source.slice(last);
@@ -109,7 +166,7 @@ export function normalizeMdastText(tree: Root, options: PersianNormalizeOptions 
     const next = siblings[index + 1];
     const edgeBefore = !prev || prev.type === "break";
     const edgeAfter = !next || next.type === "break";
-    node.value = normalizeSlice(node.value, options, edgeBefore, edgeAfter);
+    node.value = normalizeProseWithUrls(node.value, options, edgeBefore, edgeAfter);
   });
 }
 

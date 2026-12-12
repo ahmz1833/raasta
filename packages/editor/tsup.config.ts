@@ -21,6 +21,7 @@ async function writeCss() {
     platform: "node",
     target: "node20",
     noExternal: [/.*/],
+    external: ["mermaid"],
     dts: false,
     sourcemap: false,
     clean: true,

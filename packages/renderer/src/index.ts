@@ -13,6 +13,13 @@ import { hastToFragment, hydrate } from "./dom.js";
 export type { RenderOptions } from "./options.js";
 export { createPreview, type PreviewHandle } from "./preview.js";
 export { rendererCss, buildRendererCss, katexCss, KATEX_FONTS_CDN } from "./css.js";
+export {
+  renderMermaidSvg,
+  mountMermaidDiagram,
+  sanitizeMermaidSvg,
+  type MermaidRenderOptions,
+  type MermaidMountOptions,
+} from "./mermaid.js";
 export { isSafeUrl } from "./sanitize.js";
 
 export function toHast(input: string | Root, options?: RenderOptions): HastRoot {

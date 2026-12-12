@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  LRM,
+  RLM,
+  applyLeadingDirMark,
+  applyLineDirectionMark,
   blockPrefixLength,
+  countStrongDirections,
   detectDirection,
   detectLineDirection,
+  detectMajorityDirection,
   detectSourceLineDirections,
   findLtrIslands,
   hasRtl,
+  leadingDirMark,
+  nextDirectionOverride,
   resolveDirection,
   stripBlockPrefix,
+  stripLeadingDirMarks,
   strongDirection,
 } from "../src/index.js";
 
@@ -74,10 +83,16 @@ describe("findLtrIslands", () => {
 
 describe("detectLineDirection", () => {
   it.each([
-    ["**سلام** world", "rtl"],
+    ["**سلام** دنیا world", "rtl"],
+    ["**سلام** world", "ltr"],
     ["**Hello** دنیا", "ltr"],
     ["[لینک](https://x.com) متن", "rtl"],
     ["[link](https://x.com) متن", "ltr"],
+    ["[React](https://react.dev) یک کتابخانهٔ فارسی است", "rtl"],
+    ["React یک کتابخانهٔ فارسی است", "rtl"],
+    ["Hello دنیا، این یک متن فارسی است", "rtl"],
+    ["سلام test", "rtl"],
+    ["test سلام", "ltr"],
     ["![image](x.png) متن فارسی", "rtl"],
     ["![تصویر](x.png) English text", "ltr"],
     ["`npm i` را اجرا کنید", "rtl"],
@@ -86,8 +101,10 @@ describe("detectLineDirection", () => {
     ["۱. اول", "rtl"],
     ["1. اول", "rtl"],
     ["| ستون | col |", "rtl"],
-    ["| col | ستون |", "ltr"],
+    ["| col | ستون |", "rtl"],
+    ["| column | ستون |", "ltr"],
     ["$x$ برابر است با", "rtl"],
+    ["$E=mc^2$ قانون انیشتین است", "rtl"],
     ["https://fa.wikipedia.org/wiki/ایران متن", "rtl"],
     ["https://fa.wikipedia.org/wiki/ایران", "ltr"],
     ["🎉 جشن", "rtl"],
@@ -96,6 +113,11 @@ describe("detectLineDirection", () => {
     ["> [!note] Title", "ltr"],
     ["- [x] کار", "rtl"],
     ["{/* note */} متن", "rtl"],
+    [`${RLM}React docs`, "rtl"],
+    [`${LRM}سلام دنیا`, "ltr"],
+    [`# ${LRM}سلام دنیا`, "ltr"],
+    [`- [x] ${RLM}Task item`, "rtl"],
+    [`> [!note] ${LRM}عنوان`, "ltr"],
   ])("%s → %s", (line, dir) => {
     expect(detectLineDirection(line)).toBe(dir);
   });
@@ -105,6 +127,48 @@ describe("detectLineDirection", () => {
     expect(detectLineDirection("---")).toBeNull();
     expect(detectLineDirection("۱۲۳ ، «»")).toBeNull();
     expect(detectLineDirection("")).toBeNull();
+  });
+});
+
+describe("leading direction mark helpers", () => {
+  it("inspects, strips, and applies RLM/LRM without duplication or conflict", () => {
+    expect(leadingDirMark(`${RLM}سلام`)).toBe("rtl");
+    expect(leadingDirMark(`${LRM}hello`)).toBe("ltr");
+    expect(leadingDirMark(`\u061Cسلام`)).toBe("rtl");
+    expect(leadingDirMark("سلام")).toBeNull();
+
+    expect(stripLeadingDirMarks(`${RLM}${LRM}${RLM}متن`)).toBe("متن");
+    expect(applyLeadingDirMark(`${LRM}${RLM}متن`, "rtl")).toBe(`${RLM}متن`);
+    expect(applyLeadingDirMark(`${RLM}${RLM}متن`, "ltr")).toBe(`${LRM}متن`);
+    expect(applyLeadingDirMark(`${RLM}${LRM}متن`, "auto")).toBe("متن");
+  });
+
+  it("manages marks cleanly after Markdown block prefixes", () => {
+    const res1 = applyLineDirectionMark("- [x] سلام", "ltr");
+    expect(res1).toEqual({ text: `- [x] ${LRM}سلام`, markStart: 6, oldMarkEnd: 6, newMarkEnd: 7 });
+
+    const res2 = applyLineDirectionMark(`- [x] ${LRM}${RLM}سلام`, "rtl");
+    expect(res2).toEqual({ text: `- [x] ${RLM}سلام`, markStart: 6, oldMarkEnd: 8, newMarkEnd: 7 });
+
+    const res3 = applyLineDirectionMark(res2.text, "auto");
+    expect(res3).toEqual({ text: "- [x] سلام", markStart: 6, oldMarkEnd: 7, newMarkEnd: 6 });
+  });
+
+  it("cycles tri-state overrides cleanly", () => {
+    expect(nextDirectionOverride("auto", "rtl")).toBe("ltr");
+    expect(nextDirectionOverride("ltr", "rtl")).toBe("rtl");
+    expect(nextDirectionOverride("rtl", "rtl")).toBe("auto");
+
+    expect(nextDirectionOverride("auto", "ltr")).toBe("rtl");
+    expect(nextDirectionOverride("rtl", "ltr")).toBe("ltr");
+    expect(nextDirectionOverride("ltr", "ltr")).toBe("auto");
+  });
+
+  it("counts strong prose characters and computes majority without being skewed by stray dir marks", () => {
+    const counts = countStrongDirections(`${RLM}abc اب`);
+    expect(counts).toEqual({ rtl: 2, ltr: 3, first: "ltr" });
+    expect(detectMajorityDirection(counts)).toBe("ltr");
+    expect(detectDirection(`  ${RLM}  `)).toBeNull();
   });
 });
 

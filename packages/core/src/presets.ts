@@ -14,6 +14,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   strikethrough: true,
   autolinks: true,
   math: true,
+  mermaid: true,
   callouts: true,
   codeBlocks: true,
   images: true,
@@ -31,6 +32,10 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   pasteDigits: "keep",
   scrollSync: true,
   spellcheck: false,
+  sourceLineNumbers: true,
+  sourceActiveLine: true,
+  sourceWordWrap: true,
+  sourceMonospace: false,
 };
 
 export const DEFAULT_CHROME: ChromeConfig = {
