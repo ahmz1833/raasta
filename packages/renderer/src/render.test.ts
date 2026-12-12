@@ -155,6 +155,16 @@ describe("source lines", () => {
 });
 
 describe("content handling", () => {
+  it("uses the tree-only parser when available and supports custom parse-only pipelines", () => {
+    const pipeline = createPipeline();
+    const parse = vi.spyOn(pipeline, "parse");
+    const html = renderToHtml("Hello", { pipeline });
+    expect(parse).not.toHaveBeenCalled();
+    const { parseTree, ...custom } = pipeline;
+    expect(renderToHtml("Hello", { pipeline: custom })).toBe(html);
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
   it("drops frontmatter", () => {
     expect(renderToHtml("---\na: 1\n---\n\nx")).not.toContain("a: 1");
   });

@@ -203,3 +203,37 @@ test("RTL heading hashes stay separate when a single hash is selected in the Lab
   await expect(editor).toHaveAttribute("data-dir", "rtl");
   await expect(preview).toHaveAttribute("dir", "rtl");
 });
+
+test("Lab only renders visible views and resizes a long split document once on release", async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 940 });
+  const errors = attachErrorCollectors(page);
+  await page.goto("/lab/");
+  await expect(page.locator("#lab-editor")).toHaveAttribute("data-state", "ready");
+  await page.click("#toggle-preview");
+  await page.click("#lab-mode [data-mode=split]");
+  await page.selectOption("#lab-sample", "long-article");
+  const preview = page.locator(".rst-split-preview .rst-content");
+  await expect.poll(() => preview.evaluate(el => el.textContent?.length)).toBeGreaterThan(50000);
+  await expect(page.locator("#lab-preview .rst-content")).toHaveCount(0);
+  await expect(page.locator("#lab-output-code")).toBeEmpty();
+  const divider = page.locator(".rst-split-divider");
+  const box = (await divider.boundingBox())!;
+  const width = () => preview.evaluate(el => el.parentElement!.clientWidth);
+  const before = await width();
+  await page.mouse.move(box.x + 3, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 153, box.y + 20, { steps: 6 });
+  expect((await divider.boundingBox())!.x - box.x).toBeCloseTo(150, 0);
+  expect(await width()).toBe(before);
+  await page.mouse.up();
+  await expect.poll(width).toBeLessThan(before - 140);
+  await page.selectOption("#lab-sample", "bidi-basics");
+  await expect.poll(() => preview.evaluate(el => el.textContent?.length)).toBeLessThan(50000);
+  await page.locator(".cm-line").nth(2).click();
+  await page.keyboard.type("quickedit");
+  await page.click("#toggle-preview");
+  await expect(page.locator("#lab-preview .rst-content")).toContainText("quickedit");
+  await page.click("#toggle-output");
+  await expect(page.locator("#lab-output-code")).toContainText("quickedit");
+  expect(errors).toEqual([]);
+});

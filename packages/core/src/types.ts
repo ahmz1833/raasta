@@ -512,6 +512,8 @@ export interface EditorEngine {
   updateOptions(options: ResolvedEditorOptions): void;
   /** Source engine only: current diagnostics. */
   getDiagnostics?(): Diagnostic[];
+  /** Optional scroll container for exact split synchronization at document boundaries. */
+  readonly scrollDOM?: HTMLElement;
   /** Source engine only: subscribe to viewport scroll for split sync. */
   onScroll?(cb: (topLine: number) => void): () => void;
   destroy(): void;

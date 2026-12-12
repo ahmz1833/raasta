@@ -21,8 +21,9 @@ import {
   type EngineContext,
   type EngineFactory,
   type FeatureFlags,
-  type MdxPipeline,
   type ModeSwitchResult,
+  type ParseResult,
+  type RaastaPipeline,
   type ResolvedEditorOptions,
   type SelectionInfo,
   type ThemeName,
@@ -141,7 +142,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   let o = resolveOptions(input);
   let t = createTranslator(o.messages);
   let registry: ComponentRegistry = createComponentRegistry(o.components);
-  let pipeline: MdxPipeline = createPipeline({ ...pipelineOptionsFrom(o), registry });
+  let pipeline = editorPipeline();
   let pipelineSig = JSON.stringify(pipelineOptionsFrom(o));
 
   let value = o.value;
@@ -222,6 +223,26 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       return "dark";
     }
     return "light";
+  }
+
+  function editorPipeline(): RaastaPipeline {
+    const base = createPipeline({ ...pipelineOptionsFrom(o), registry });
+    // Source validation often precedes the first split render. Let it hand off the tree
+    // once, without retaining an entire article when an incremental preview skips it.
+    let validated: { source: string; tree: WeakRef<NonNullable<ParseResult["tree"]>> } | null = null;
+    return {
+      ...base,
+      validate(source) {
+        const { tree, diagnostics } = base.parse(source);
+        validated = mode === "split" && tree ? { source, tree: new WeakRef(tree) } : null;
+        return diagnostics;
+      },
+      parseTree(source) {
+        const tree = validated?.source === source ? validated.tree.deref() : undefined;
+        validated = null;
+        return tree ?? base.parseTree(source);
+      },
+    };
   }
 
   function renderOptions(): RenderOptions {
@@ -922,7 +943,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       const sig = JSON.stringify(pipelineOptionsFrom(o));
       const pipelineChanged = sig !== pipelineSig;
       pipelineSig = sig;
-      pipeline = createPipeline({ ...pipelineOptionsFrom(o), registry });
+      pipeline = editorPipeline();
       maybeInjectStyles();
       applyRootAttrs();
       notices.clear();

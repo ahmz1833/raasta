@@ -122,6 +122,7 @@ async function bootLab(): Promise<void> {
 
   let editor: EditorController | null = null;
   let preview: PreviewHandle | null = null;
+  let diagnosticCount = 0;
 
   // Populate samples dropdown
   const renderSamples = () => {
@@ -180,6 +181,15 @@ async function bootLab(): Promise<void> {
     togglePreviewBtn.setAttribute("aria-pressed", String(state.showPreview));
     chkPaneOutput.checked = state.showOutput;
     chkPanePreview.checked = state.showPreview;
+    if (editor) {
+      if (state.showOutput) outputCode.textContent = editor.getValue();
+      if (state.showPreview && !preview) {
+        mountPreview().update(editor.getValue());
+      } else if (!state.showPreview && preview) {
+        preview.destroy();
+        preview = null;
+      }
+    }
   };
 
   const updateWidth = () => {
@@ -203,12 +213,11 @@ async function bootLab(): Promise<void> {
   };
 
   const syncDerivedViews = (val: string) => {
-    outputCode.textContent = val;
+    if (state.showOutput) outputCode.textContent = val;
     statusChars.textContent = `${val.length.toLocaleString(locale() === "fa" ? "fa-IR" : "en-US")} ${t("lab.chars")}`;
     const isDirty = editor?.isDirty() ?? false;
     statusDirty.textContent = t(isDirty ? "lab.dirty" : "lab.clean");
-    const diags = editor?.validate().length ?? 0;
-    statusDiag.textContent = `${diags} ${t("lab.diagnostics")}`;
+    statusDiag.textContent = `${diagnosticCount} ${t("lab.diagnostics")}`;
     preview?.update(val);
   };
 
@@ -263,12 +272,16 @@ async function bootLab(): Promise<void> {
     const item = getSample(sampleSelect.value);
     if (!item) return;
     state.sample = item.id;
-    state.format = item.format;
     const content = await item.load();
+    if (state.sample !== item.id) return;
+    state.format = item.format;
     state.value = content;
     updateSegmented();
     if (editor) {
-      editor.updateOptions({ format: state.format });
+      if (editor.getOptions().format !== state.format) {
+        editor.updateOptions({ format: state.format });
+        preview?.setOptions({ format: state.format });
+      }
       editor.setValue(content, { emit: false, markClean: true });
       syncDerivedViews(content);
     }
@@ -398,16 +411,23 @@ async function bootLab(): Promise<void> {
   // Load initial document + renderer preview + Raasta editor
   const initialDoc = state.value ?? (await (getSample(state.sample) ?? SAMPLES[0]!).load());
   const renderer = await loadRenderer();
-  preview = renderer.createPreview(previewHost, {
-    format: state.format,
-    math: state.features.math,
-    mermaid: state.features.mermaid,
-    rawHtml: state.features.rawHtml,
-    theme: theme(),
-    locale: locale(),
-    components: demoComponents,
-    target: "editor",
-  });
+  function mountPreview() {
+    preview = renderer.createPreview(previewHost, {
+      format: state.format,
+      math: state.features.math,
+      mermaid: state.features.mermaid,
+      rawHtml: state.features.rawHtml,
+      theme: theme(),
+      locale: locale(),
+      components: demoComponents,
+      target: "editor",
+    });
+    preview.onSourceSelect((line) => {
+      if (editor && editor.getMode() !== "wysiwyg") editor.getEngine()?.setCursorLine(line);
+    });
+    return preview;
+  }
+  if (state.showPreview) mountPreview();
 
   const { readOnly, ...features } = state.features;
   editor = await mountEditor(editorHost, {
@@ -431,15 +451,14 @@ async function bootLab(): Promise<void> {
   });
 
   if (editor) {
-    preview.onSourceSelect((line) => {
-      if (editor && editor.getMode() !== "wysiwyg") editor.getEngine()?.setCursorLine(line);
-    });
     editor.on("modeChange", ({ mode }) => {
       state.mode = mode;
       updateSegmented();
     });
-    editor.on("diagnostics", () => {
-      syncDerivedViews(editor!.getValue());
+    diagnosticCount = (editor.getEngine()?.getDiagnostics?.() ?? editor.validate()).length;
+    editor.on("diagnostics", ({ diagnostics }) => {
+      diagnosticCount = diagnostics.length;
+      statusDiag.textContent = `${diagnosticCount} ${t("lab.diagnostics")}`;
     });
     syncDerivedViews(editor.getValue());
   }

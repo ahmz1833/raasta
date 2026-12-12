@@ -4,7 +4,7 @@ import { defaultHandlers, toHast as mdastToHast, type Handler, type State } from
 import { raw } from "hast-util-raw";
 import { fromHtml } from "hast-util-from-html";
 import { h } from "hastscript";
-import { readJsxProps, type Callout, type MdxComponentSpec, type PropValue, type TextDirection } from "@raasta/core";
+import { readJsxProps, type Callout, type MdxComponentSpec, type PropValue, type MdxPipeline, type RaastaPipeline, type TextDirection } from "@raasta/core";
 import { highlightFence } from "@raasta/core/code";
 import { liftCallouts } from "./callouts.js";
 import { orderedMarkerDigits } from "./lists.js";
@@ -224,12 +224,17 @@ function annotateLines(tree: HastRoot, nested: boolean): void {
   walk(tree);
 }
 
+function parseForRender(pipeline: MdxPipeline, source: string): Root | null {
+  const parser = pipeline as Partial<RaastaPipeline>;
+  return typeof parser.parseTree === "function" ? parser.parseTree(source) : pipeline.parse(source).tree;
+}
+
 /** Parse to mdast, falling back to plain GFM when MDX syntax is broken. */
 export function parseInput(input: string | Root, ctx: RenderContext): Root {
   let tree: Root | null;
   if (typeof input === "string") {
-    tree = ctx.pipeline.parse(input).tree;
-    if (!tree) tree = ctx.fallbackPipeline().parse(input).tree ?? { type: "root", children: [] };
+    tree = parseForRender(ctx.pipeline, input);
+    if (!tree) tree = parseForRender(ctx.fallbackPipeline(), input) ?? { type: "root", children: [] };
   } else {
     tree = input;
   }

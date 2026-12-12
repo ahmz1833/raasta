@@ -465,6 +465,7 @@ ${LIGHT}
   touch-action: none;
 }
 .rst-split-divider:hover, .rst-split[data-dragging] .rst-split-divider { background-color: var(--rst-accent); padding-inline: 1.5px; }
+.rst-split[data-dragging] .rst-split-divider { z-index: 1; }
 .rst-split[data-dragging] { user-select: none; cursor: col-resize; }
 .rst-split[data-collapsed="true"] { display: flex; flex-direction: column; }
 .rst-split[data-collapsed="true"] .rst-split-tabs {
