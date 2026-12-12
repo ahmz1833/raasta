@@ -84,6 +84,14 @@ editor.updateOptions({
 
 These four source settings default to `true`. Changing them preserves the document, selection and undo history.
 
+## Code and selection shortcuts
+
+Select text and press a backtick to make it inline code. Type an opening parenthesis, bracket, brace or quotation mark to surround the selection and keep it selected. This works in visual and source editing, including Select All. Set `features.smartPairs` to `false` to disable these shortcuts.
+
+Label a fenced block with its language, for example `python`, `py`, `bash` or `sh`. The visual editor, source view and preview share the same [language registry](./packages/core/src/code.ts). Highlighting runs locally and preserves the original code. Unlabeled blocks and unknown languages stay plain. To keep rendering responsive, preview and HTML output also leave blocks over 100,000 UTF-16 code units unhighlighted.
+
+The syntax palette follows the active CSS `color-scheme`. Override `--rst-syntax-keyword`, `--rst-syntax-string`, `--rst-syntax-comment`, `--rst-syntax-number`, `--rst-syntax-function`, `--rst-syntax-type` or `--rst-syntax-property` to match your theme.
+
 ## Presets and embedding
 
 | Preset        | Available modes       | Starting layout                      |

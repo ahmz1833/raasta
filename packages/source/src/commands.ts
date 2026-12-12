@@ -146,9 +146,11 @@ export function toggleInline(state: EditorState, kind: InlineKind): TransactionS
       }
     }
     const cs = state.changes(changes);
+    const start = cs.mapPos(inner[0], 1);
+    const end = cs.mapPos(inner[1], -1);
     return {
       changes: cs,
-      range: EditorSelection.range(cs.mapPos(inner[0], 1), cs.mapPos(inner[1], -1)),
+      range: range.anchor > range.head ? EditorSelection.range(end, start) : EditorSelection.range(start, end),
     };
   });
   return { ...result, userEvent, scrollIntoView: true };

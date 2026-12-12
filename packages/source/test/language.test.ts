@@ -53,7 +53,10 @@ describe("markdown grammar", () => {
   it("maps fence info strings to bundled languages", () => {
     expect(codeLanguageFor("tsx")?.name).toBeTruthy();
     expect(codeLanguageFor("html")).not.toBeNull();
-    expect(codeLanguageFor("python")).toBeNull();
+    expect(codeLanguageFor("python")?.name).toBe("python");
+    expect(codeLanguageFor("sh")).toBe(codeLanguageFor("bash"));
+    expect(codeLanguageFor("text")).toBeNull();
+    expect(codeLanguageFor("unknown")).toBeNull();
   });
 });
 

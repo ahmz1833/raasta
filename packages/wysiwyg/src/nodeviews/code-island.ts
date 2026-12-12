@@ -6,6 +6,7 @@ import { classHighlighter } from "@lezer/highlight";
 import { javascript } from "@codemirror/lang-javascript";
 import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
+import { FENCE_LANGUAGES, fenceLanguage } from "@raasta/core/code";
 import { mountMermaidDiagram } from "@raasta/renderer";
 import { exitCode } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
@@ -37,10 +38,7 @@ const RAW_LABEL_KEY: Record<string, string> = {
   markdown: "island.markdown",
 };
 
-export const COMMON_LANGUAGES = [
-  "js", "ts", "jsx", "tsx", "json", "html", "css", "md", "mdx", "bash", "sh", "python", "go", "rust", "java", "c",
-  "cpp", "csharp", "php", "ruby", "sql", "yaml", "toml", "diff", "mermaid", "text",
-];
+export const COMMON_LANGUAGES = [...FENCE_LANGUAGES, "mermaid"];
 
 function languageFor(node: PMNode): Extension {
   const kind = ISLAND_KIND[node.type.name];
@@ -51,35 +49,7 @@ function languageFor(node: PMNode): Extension {
     return javascript({ jsx: true, typescript: true });
   }
   if (kind !== "code") return [];
-  const lang = String(node.attrs.lang || "").toLowerCase();
-  switch (lang) {
-    case "js":
-    case "javascript":
-    case "mjs":
-    case "cjs":
-    case "json":
-    case "json5":
-      return javascript();
-    case "jsx":
-      return javascript({ jsx: true });
-    case "ts":
-    case "typescript":
-      return javascript({ typescript: true });
-    case "tsx":
-      return javascript({ jsx: true, typescript: true });
-    case "html":
-    case "htm":
-    case "xml":
-    case "svg":
-    case "vue":
-      return html();
-    case "md":
-    case "markdown":
-    case "mdx":
-      return markdown();
-    default:
-      return [];
-  }
+  return fenceLanguage(String(node.attrs.lang ?? "")) ?? [];
 }
 
 function islandPos(getPos: () => number | undefined): number {

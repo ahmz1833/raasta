@@ -8,7 +8,7 @@
  * Backticks pair mid-line only, so typing a ``` fence at the start of a
  * block stays natural.
  */
-import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from "prosemirror-state";
+import { AllSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "./contract.js";
 import { charAfter, charBefore, features, inCodeContext, types } from "./util.js";
@@ -18,6 +18,8 @@ export const PAIRS: Record<string, string> = {
   "[": "]",
   "{": "}",
   "«": "»",
+  "“": "”",
+  "‘": "’",
   '"': '"',
   "'": "'",
   "`": "`",
@@ -44,21 +46,30 @@ export function isTrackedCloser(state: EditorState, pos: number, char?: string):
 
 function handleInput(view: EditorView, from: number, to: number, text: string, ctx: WysiwygPluginContext): boolean {
   const state = view.state;
-  if (text.length !== 1 || !features(ctx).smartPairs || view.composing) return false;
+  if (text.length !== 1 || !features(ctx).smartPairs || view.composing || !view.editable) return false;
+  // Select All includes the document boundaries, where inline marks and text cannot be inserted.
+  if (state.selection instanceof AllSelection && from === 0 && to === state.doc.content.size) {
+    const inner = TextSelection.between(state.selection.$from, state.selection.$to);
+    if (!(inner instanceof TextSelection) || inner.empty) return false;
+    ({ from, to } = inner);
+  }
   const $from = state.doc.resolve(from);
   if (!$from.parent.inlineContent || $from.parent.type.spec.code) return false;
   const t = types(state.schema);
 
   if (from !== to) {
     const $to = state.doc.resolve(to);
-    if (!$from.sameParent($to)) return false;
+    if (!$to.parent.inlineContent || $to.parent.type.spec.code) return false;
+    const selection = (doc: EditorState["doc"], offset: number) => state.selection.anchor > state.selection.head
+      ? TextSelection.create(doc, to + offset, from + offset)
+      : TextSelection.create(doc, from + offset, to + offset);
     if (text === "`") {
-      if (inCodeContext(state, from)) return false;
-      view.dispatch(state.tr.addMark(from, to, t.code.create()).removeStoredMark(t.code));
+      const tr = state.tr.addMark(from, to, t.code.create());
+      view.dispatch(tr.setSelection(selection(tr.doc, 0)).removeStoredMark(t.code));
       return true;
     }
     if (text === "$") {
-      if (!features(ctx).math) return false;
+      if (!features(ctx).math || !$from.sameParent($to)) return false;
       const tex = state.doc.textBetween(from, to, " ", " ");
       const node = t.math_inline.create({ tex });
       const tr = state.tr.replaceWith(from, to, node);
@@ -66,9 +77,9 @@ function handleInput(view: EditorView, from: number, to: number, text: string, c
       return true;
     }
     const close = PAIRS[text];
-    if (!close || text === "`") return false;
+    if (!close) return false;
     const tr = state.tr.insertText(close, to).insertText(text, from);
-    view.dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 1, to + 1)));
+    view.dispatch(tr.setSelection(selection(tr.doc, 1)));
     return true;
   }
 
@@ -125,6 +136,12 @@ export function createSmartPairsPlugin(ctx: WysiwygPluginContext): Plugin<PairsS
       },
     },
     props: {
+      handleKeyDown(view, event) {
+        const sel = view.state.selection;
+        if (sel.empty || !(sel instanceof TextSelection || sel instanceof AllSelection)) return false;
+        if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !PAIRS[event.key]) return false;
+        return handleInput(view, sel.from, sel.to, event.key, ctx);
+      },
       handleTextInput: (view, from, to, text) => handleInput(view, from, to, text, ctx),
     },
   });

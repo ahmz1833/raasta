@@ -1,3 +1,4 @@
+import { codeTokenCss } from "@raasta/core/code";
 import { listMarkerCss } from "@raasta/renderer";
 
 /** Core WYSIWYG styles (content typography, islands, components). UX chrome CSS comes from `ux/`. */
@@ -187,18 +188,7 @@ ${listMarkerCss(".rst-wysiwyg .ProseMirror")}
 .rst-island .cm-line { padding-inline: 0.8em; }
 .rst-island .cm-placeholder { color: var(--rst-fg-muted, #8c959f); }
 .rst-island .cm-matchingBracket { background: var(--rst-selection, rgba(37, 99, 235, 0.2)); }
-.rst-island .tok-keyword, .rst-island .tok-modifier, .rst-island .tok-operatorKeyword { color: var(--rst-syntax-keyword, #cf222e); }
-.rst-island .tok-string, .rst-island .tok-string2 { color: var(--rst-syntax-string, #0a3069); }
-.rst-island .tok-number, .rst-island .tok-bool, .rst-island .tok-atom { color: var(--rst-syntax-number, #0550ae); }
-.rst-island .tok-comment { color: var(--rst-syntax-comment, #6e7781); font-style: italic; }
-.rst-island .tok-variableName.tok-definition, .rst-island .tok-function { color: var(--rst-syntax-function, #8250df); }
-.rst-island .tok-typeName, .rst-island .tok-className, .rst-island .tok-tagName { color: var(--rst-syntax-type, #116329); }
-.rst-island .tok-propertyName, .rst-island .tok-attributeName { color: var(--rst-syntax-property, #953800); }
-.rst-island .tok-heading { font-weight: 700; }
-.rst-island .tok-emphasis { font-style: italic; }
-.rst-island .tok-strong { font-weight: 700; }
-.rst-island .tok-link, .rst-island .tok-url { text-decoration: underline; }
-.rst-island .tok-invalid { color: var(--rst-danger, #cf222e); }
+${codeTokenCss(".rst-island")}
 .rst-island-preview {
   padding: 0.75em 1em;
   border-block-start: 1px dashed var(--rst-border, #d0d7de);

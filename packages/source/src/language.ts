@@ -1,6 +1,4 @@
 import { commonmarkLanguage, markdown } from "@codemirror/lang-markdown";
-import { html } from "@codemirror/lang-html";
-import { javascript } from "@codemirror/lang-javascript";
 import type { Language, LanguageSupport } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import {
@@ -14,6 +12,7 @@ import {
   type MarkdownConfig,
 } from "@lezer/markdown";
 import type { FeatureFlags } from "@raasta/core";
+import { fenceLanguage } from "@raasta/core/code";
 
 /* ------------------------------------------------------------------ */
 /* JSX scanning (shared by the parser, autocomplete and commands)       */
@@ -371,50 +370,11 @@ const Jsx: MarkdownConfig = {
 /* Fenced code languages                                                */
 /* ------------------------------------------------------------------ */
 
-const langCache = new Map<string, LanguageSupport>();
+export { FENCE_LANGUAGES } from "@raasta/core/code";
 
-function cached(key: string, make: () => LanguageSupport): Language {
-  let support = langCache.get(key);
-  if (!support) langCache.set(key, (support = make()));
-  return support.language;
-}
-
-/** Fence info → embedded language. Only JS/TS/JSX/HTML ship with the engine to keep the bundle small. */
 export function codeLanguageFor(info: string): Language | null {
-  const id = info.trim().split(/[\s{]/)[0]!.toLowerCase();
-  switch (id) {
-    case "js":
-    case "javascript":
-    case "mjs":
-    case "cjs":
-    case "json":
-    case "json5":
-      return cached("js", () => javascript());
-    case "jsx":
-      return cached("jsx", () => javascript({ jsx: true }));
-    case "ts":
-    case "typescript":
-    case "mts":
-    case "cts":
-      return cached("ts", () => javascript({ typescript: true }));
-    case "tsx":
-      return cached("tsx", () => javascript({ jsx: true, typescript: true }));
-    case "html":
-    case "htm":
-    case "xml":
-    case "svg":
-    case "vue":
-      return cached("html", () => html());
-    default:
-      return null;
-  }
+  return fenceLanguage(info)?.language ?? null;
 }
-
-/** Names offered by fence-language autocomplete. */
-export const FENCE_LANGUAGES = [
-  "js", "ts", "jsx", "tsx", "json", "html", "css", "bash", "sh", "python", "go", "rust", "java",
-  "c", "cpp", "csharp", "php", "ruby", "sql", "yaml", "toml", "diff", "markdown", "mdx", "text",
-];
 
 export type LanguageFeatures = Pick<
   FeatureFlags,

@@ -197,11 +197,36 @@ describe("content handling", () => {
     expect(html).toContain('src="https://cdn.example/a.png"');
   });
 
+  it("highlights known fenced code after sanitization without interpreting its contents", () => {
+    const text = '# می‌روم\nprint("</code><img src=x onerror=alert(1)>")';
+    const src = ["```PY title=test", text, "```"].join("\n");
+    const html = renderToHtml(src);
+    expect(html).toContain('<span class="tok-comment"># می‌روم</span>');
+    expect(html).not.toContain("<img");
+    const fragment = renderToDom(src);
+    expect(fragment.querySelector("code")?.textContent).toBe(text + "\n");
+    expect(fragment.querySelector("code .tok-string")?.textContent).toContain("</code><img");
+    expect(fragment.querySelector("img")).toBeNull();
+  });
+
+  it("keeps unknown, unlabeled, oversized and inline code as plain text", () => {
+    for (const info of ["", "unknown", "text", "__proto__"]) {
+      const code = renderToDom(["```" + info, "return 1", "```"].join("\n")).querySelector("code")!;
+      expect(code.childElementCount).toBe(0);
+      expect(code.textContent).toBe("return 1\n");
+    }
+    const large = "return 1\n".repeat(13_000);
+    const code = renderToDom("```py\n" + large + "```").querySelector("code")!;
+    expect(code.childElementCount).toBe(0);
+    expect(code.textContent).toBe(large);
+    expect(renderToDom("`return 1`").querySelector("code")?.childElementCount).toBe(0);
+  });
+
   it("emits Mermaid diagram placeholders by default and respects mermaid: false", () => {
     const src = "```mermaid\ngraph TD\n  A --> B\n```\n\n```js\nconst x = 1;\n```";
     const html = renderToHtml(src);
     expect(html).toMatch(/<div class="rst-mermaid" data-rst-mermaid-id="[^"]+" data-mermaid-state="pending" dir="ltr"><pre class="rst-mermaid-fallback"><code>graph TD\n  A --> B<\/code><\/pre><\/div>/);
-    expect(html).toContain('<pre dir="ltr"><code class="language-js">const x = 1;\n</code></pre>');
+    expect(html).toContain('<pre dir="ltr"><code class="language-js"><span class="tok-keyword">const</span>');
 
     const upper = renderToHtml("```MERMAID\ngraph LR\n  X --> Y\n```");
     expect(upper).toContain('class="rst-mermaid"');

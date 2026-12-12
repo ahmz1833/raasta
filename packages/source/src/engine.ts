@@ -43,7 +43,7 @@ import {
 } from "@raasta/core";
 import { autocompleteExtension } from "./autocomplete.js";
 import { baseDirection, bidiExtension } from "./bidi.js";
-import { buildCommand, canToggleLineDirection, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, type CommandEnv } from "./commands.js";
+import { buildCommand, canToggleLineDirection, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, toggleInline, type CommandEnv } from "./commands.js";
 import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
 import { linkClickExtension } from "./links.js";
@@ -54,7 +54,7 @@ import { selectionInfo } from "./selection.js";
 import { enclosing, inVerbatimContext, treeUpTo } from "./syntax.js";
 import { themeExtension } from "./theme.js";
 
-const PAIR_CHARS = new Set(["(", "[", "{", '"', "«", "`", "$"]);
+const PAIR_CHARS = ["(", "[", "{", '"', "'", "«", "“", "‘", "`"];
 
 function viewOption(feature: Extract<keyof FeatureFlags, `source${string}`>, extension: Extension) {
   return { feature, extension, compartment: new Compartment() };
@@ -273,14 +273,19 @@ class SourceEngine implements EditorEngine {
 
   private smartPairsExt(): Extension {
     if (!this.features.smartPairs) return [];
-    const brackets = ["(", "[", "{", '"', "«", "`"];
-    if (this.features.math) brackets.push("$");
+    const brackets = this.features.math ? [...PAIR_CHARS, "$"] : PAIR_CHARS;
     return [
       Prec.highest(EditorState.languageData.of(() => [{ closeBrackets: { brackets } }])),
       // Runs before closeBrackets' handler: inside code/math every character is literal.
       Prec.highest(
         EditorView.inputHandler.of((view, from, to, text) => {
-          if (text.length !== 1 || !PAIR_CHARS.has(text) || !inVerbatimContext(view.state, from)) return false;
+          if (view.state.readOnly || view.compositionStarted || !brackets.includes(text)) return false;
+          if (!inVerbatimContext(view.state, from)) {
+            const selection = view.state.selection.main;
+            if (text !== "`" || from === to || selection.from !== from || selection.to !== to) return false;
+            view.dispatch(toggleInline(view.state, "code"));
+            return true;
+          }
           view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + 1 }, userEvent: "input.type" });
           return true;
         }),

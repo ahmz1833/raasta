@@ -1,3 +1,4 @@
+import { codeTokenCss } from "@raasta/core/code";
 import { listMarkerCss } from "./lists.js";
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
 import { KATEX_FONT_URLS } from "./katex-fonts.js";
@@ -172,6 +173,7 @@ ${listMarkerCss(".rst-content")}
   overflow: auto;
   tab-size: 2;
 }
+${codeTokenCss(".rst-content pre code")}
 .rst-content pre code { background: none; padding: 0; font-size: inherit; border-radius: 0; overflow-wrap: normal; white-space: pre; }
 
 /* tables */

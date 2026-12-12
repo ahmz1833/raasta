@@ -1,3 +1,4 @@
+import { syntaxColor } from "@raasta/core/code";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -126,16 +127,17 @@ export const sourceHighlight = HighlightStyle.define([
   { tag: t.labelName, color: muted },
   { tag: t.meta, color: muted, fontFamily: mono },
   { tag: t.special(t.string), fontFamily: mono, color: "var(--rst-math-fg, #7c3aed)" },
-  { tag: [t.tagName, t.angleBracket], color: "var(--rst-tag-fg, #0e7490)" },
-  { tag: t.attributeName, color: "var(--rst-attr-fg, #b45309)" },
-  { tag: [t.attributeValue, t.string], color: "var(--rst-string-fg, #15803d)" },
+  { tag: [t.tagName, t.angleBracket], color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
+  { tag: t.attributeName, color: `var(--rst-attr-fg, ${syntaxColor("property")})` },
+  { tag: [t.attributeValue, t.string], color: `var(--rst-string-fg, ${syntaxColor("string")})` },
   { tag: t.special(t.brace), color: "var(--rst-expr-fg, #a21caf)", fontFamily: mono },
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: "var(--rst-keyword-fg, #7c3aed)" },
-  { tag: [t.number, t.bool, t.null, t.atom], color: "var(--rst-number-fg, #c2410c)" },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: muted, fontStyle: "italic" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--rst-fn-fg, #1d4ed8)" },
-  { tag: t.typeName, color: "var(--rst-tag-fg, #0e7490)" },
-  { tag: t.invalid, color: "var(--rst-danger, #dc2626)" },
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: `var(--rst-keyword-fg, ${syntaxColor("keyword")})` },
+  { tag: [t.number, t.bool, t.null, t.atom], color: `var(--rst-number-fg, ${syntaxColor("number")})` },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: syntaxColor("comment"), fontStyle: "italic" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.variableName), t.standard(t.variableName)], color: `var(--rst-fn-fg, ${syntaxColor("function")})` },
+  { tag: t.typeName, color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
+  { tag: t.inserted, color: syntaxColor("type") },
+  { tag: [t.deleted, t.invalid], color: "var(--rst-danger, #dc2626)" },
 ]);
 
 export function themeExtension(): Extension {

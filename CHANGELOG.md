@@ -4,6 +4,8 @@
 
 - Editors now start in English with an LTR layout. Automatic line numbers start on the left for empty documents and follow the direction of the document's prose. Set `locale: "fa"` to retain the previous Persian defaults or `contentLanguage: "fa"` for Persian editing with English controls.
 - In source mode, consecutive Markdown heading markers stay aligned with their selection highlights in RTL text, including when using programming fonts with ligatures.
+- Fenced code now uses the same language registry in visual editing, source and preview. Python, Bash and the other languages in the picker have syntax colors for light and dark themes.
+- Typing a backtick on selected text creates inline code. Opening brackets and quotes wrap selected text, including after Select All. One undo restores the original content.
 
 ## [v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/v0.2.0) — 2026-12-12
 

@@ -5,6 +5,7 @@ import { raw } from "hast-util-raw";
 import { fromHtml } from "hast-util-from-html";
 import { h } from "hastscript";
 import { readJsxProps, type Callout, type MdxComponentSpec, type PropValue, type TextDirection } from "@raasta/core";
+import { highlightFence } from "@raasta/core/code";
 import { liftCallouts } from "./callouts.js";
 import { orderedMarkerDigits } from "./lists.js";
 import { applyDirections } from "./bidi.js";
@@ -290,11 +291,44 @@ function resolveImages(tree: Nodes, resolve: NonNullable<RenderContext["resolveU
   if ("children" in tree) for (const c of tree.children) resolveImages(c as Nodes, resolve, mode, st);
 }
 
+function highlightCodeBlock(pre: Element): void {
+  const code = pre.children[0];
+  if (code?.type !== "element" || code.tagName !== "code" || code.children.length !== 1) return;
+  const text = code.children[0];
+  const classes = code.properties.className;
+  if (text?.type !== "text" || !Array.isArray(classes)) return;
+  const lang = classes.find((name) => typeof name === "string" && name.startsWith("language-"));
+  if (typeof lang !== "string") return;
+
+  // Keep code as text nodes, including any HTML-looking strings inside a token.
+  const tokens: ElementContent[] = [];
+  let end = 0;
+  try {
+    highlightFence(lang.slice("language-".length), text.value, (from, to, style) => {
+      if (from > end) tokens.push({ type: "text", value: text.value.slice(end, from) });
+      tokens.push({
+        type: "element",
+        tagName: "span",
+        properties: { className: style.split(" ") },
+        children: [{ type: "text", value: text.value.slice(from, to) }],
+      });
+      end = to;
+    });
+  } catch {
+    // A parser failure must leave the original code readable.
+    return;
+  }
+  if (!tokens.length) return;
+  if (end < text.value.length) tokens.push({ type: "text", value: text.value.slice(end) });
+  code.children = tokens;
+}
+
 function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"): void {
   const { ctx } = st;
   const walk = (node: Nodes) => {
     if (node.type === "element") {
       const p = node.properties;
+      if (node.tagName === "pre") highlightCodeBlock(node);
       if (node.tagName === "img") p.loading = "lazy";
       if (node.tagName === "ol") {
         const count = node.children.filter((child) => child.type === "element" && child.tagName === "li").length;
