@@ -1,6 +1,6 @@
 {
   "name": "@raasta/wysiwyg",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ProseMirror WYSIWYG engine for the Raasta editor",
   "license": "GPL-3.0-only",
   "author": "Raasta contributors",

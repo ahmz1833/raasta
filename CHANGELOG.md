@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/v0.2.0) — 2026-12-12
+
 Raasta's first public release ships six ESM packages for editing and rendering Markdown and MDX.
 
 ### Editing
@@ -23,3 +25,63 @@ Raasta's first public release ships six ESM packages for editing and rendering M
 ### Install
 
 Download the package bundle below and follow INSTALL.md. The packages have not been published to npm.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- separate document and interface languages and enable source monospace by default ([c155296](https://github.com/ahmz1833/raasta/commit/c1552961e8253ceb31679e9e6968e78238dd7a5e))
+- place line numbers automatically or pin them on either side ([7de2037](https://github.com/ahmz1833/raasta/commit/7de20375619701028ac930c528521ba603e7d82d))
+- reveal the matching source line when selecting or double-clicking preview text ([09e033a](https://github.com/ahmz1833/raasta/commit/09e033a25da4cfd64a8d748af78df51a06db25ea))
+- fix checkbox toggle, spacing & alignment, Arabic link paste, \>50% BiDi, RLM/LRM toggleDir, and Mermaid preview ([20c3ae6](https://github.com/ahmz1833/raasta/commit/20c3ae6fbac9cec08a261460ed63be4930b09c7d))
+- wire Mermaid preview, \>50% BiDi, editorial spacing, source options menu, and focus-ring fixes ([ca815cb](https://github.com/ahmz1833/raasta/commit/ca815cb01af7a2ed1252cad2692e30e28742fb2f))
+- fix host CSS cascade, add source/mermaid toggles, Mermaid fixture, and root README ([8f79923](https://github.com/ahmz1833/raasta/commit/8f79923234d3b24f3c165bf5c7f0ce9e950f251c))
+- add live view toggles, dark cursor fix, mermaid command, and tri-state RLM/LRM toggleDir ([6787093](https://github.com/ahmz1833/raasta/commit/6787093806135372e5474151d5e9ecf47063f3ce))
+- add \>50% BiDi majority, LRM/RLM helpers, URL normalization fix, and lazy Mermaid engine ([dba2e13](https://github.com/ahmz1833/raasta/commit/dba2e13946321a42602a7919dcf7f01cbaf5e60e))
+- add bilingual landing page, public Lab playground, and Pages deploy ([0302369](https://github.com/ahmz1833/raasta/commit/0302369b011d12639c05ed392e46bd0f2a289161))
+- route link activation in both engines through the onOpenLink hook ([07c18de](https://github.com/ahmz1833/raasta/commit/07c18de6cae31c39236d988fc6215adbafc04fa2))
+- editor shell, Web Component and React wrapper ([446800d](https://github.com/ahmz1833/raasta/commit/446800d2409e54d9b9596f1df4d2bc88ba9bd3a3))
+- sanitized MDX renderer with KaTeX and scroll-sync lines ([f66ef03](https://github.com/ahmz1833/raasta/commit/f66ef035713dd73b101f541494c992d5c919c4cc))
+- ProseMirror engine with block-preserving round-trip ([8c492ff](https://github.com/ahmz1833/raasta/commit/8c492ffe5588149751f55c9ef5e8014c3b396558))
+- CodeMirror 6 source engine with BiDi line direction ([351044f](https://github.com/ahmz1833/raasta/commit/351044f65487a46a13e54f2d65533bca117b311c))
+- MDX/Markdown pipeline, presets, Persian and BiDi utilities ([300e7df](https://github.com/ahmz1833/raasta/commit/300e7dfba8d23bb47ea6d8662f4bd811801bd038))
+
+### Fixes
+
+- keep wrapped code padding within the paragraph at phone widths ([44d3392](https://github.com/ahmz1833/raasta/commit/44d3392618a4dcaaee7ade010cedf0d8fb573684))
+- follow selection direction in toolbar and floating icons and keep controls reachable ([019e938](https://github.com/ahmz1833/raasta/commit/019e9388dc9fae637aca13d0bf2bf05b5b9658c1))
+- wrap long inline code without clipping prose in the visual editor and preview ([3946400](https://github.com/ahmz1833/raasta/commit/3946400bc3291271fda45557bc3414e3905fdf4a))
+- use RTL above 30 percent of prose letters across all views ([e656d9b](https://github.com/ahmz1833/raasta/commit/e656d9b48b17f85b5a1bbe83efde5066135d60c4))
+- restore bullets and numbering in embedded editors and previews ([a91510f](https://github.com/ahmz1833/raasta/commit/a91510f600476b9399a203e2976ae9ff5b3c4e75))
+- count prose letters and preserve Markdown structure and URL boundaries ([2ed737d](https://github.com/ahmz1833/raasta/commit/2ed737df2a4143abd5c9114e3d43aa65de2e32ed))
+- constrain popups, align mixed task lists and scope Mermaid DOM hooks ([745677f](https://github.com/ahmz1833/raasta/commit/745677fb7baad60ee3d65c7f5556a4e2be0a23b8))
+- pass styleNonce in webview and enable Firefox WYSIWYG BiDi arrow E2E ([4806116](https://github.com/ahmz1833/raasta/commit/4806116ba075696e5ca2401b0dd7ea84c334f7c7))
+- sanitize unsafe URLs, resolve image previews, avoid extra bracket escapes and honor CSP nonce ([6a8a639](https://github.com/ahmz1833/raasta/commit/6a8a639d326480077dc3c589c0f6f7cfb4d69729))
+- immediate lint markers, RTL caret walk, exact drop rollback and CSP nonce ([7b0885b](https://github.com/ahmz1833/raasta/commit/7b0885b0da228c3be4757e4200225e83340d056e))
+- isolate bare URLs as LTR, fix Firefox BiDi arrow stepping and Home/End sync ([2bb7bb7](https://github.com/ahmz1833/raasta/commit/2bb7bb714acc40ab12518bdaa31be0fb6d104ef4))
+- preserve focus, fix image picker, optimize split preview, fix React races and CSP ([a2af2c7](https://github.com/ahmz1833/raasta/commit/a2af2c70a2882bff368c1e891d602a811b84176e))
+- apply KaTeX inline styles via CSSOM for strict-CSP hosts ([02b97d9](https://github.com/ahmz1833/raasta/commit/02b97d9982039ddc547d28b07cdb27447aaff502))
+- bundle KaTeX fonts locally instead of loading from jsDelivr ([ce8cbd1](https://github.com/ahmz1833/raasta/commit/ce8cbd1c1668239a3a3568cbf65f7b20a9decc11))
+
+### Other changes
+
+- automate synchronized SemVer, changelogs and verified GitHub release bundles ([e277d9b](https://github.com/ahmz1833/raasta/commit/e277d9b95109f675441ce57295add06d0f558214))
+- align mixed task and caret fixtures with the new direction threshold ([ef19e86](https://github.com/ahmz1833/raasta/commit/ef19e861ccc84203dbc08df4fcb9f42c7e5fb0b8))
+- adopt GPL-3.0-only and retain original copyright and font notices ([0ffd609](https://github.com/ahmz1833/raasta/commit/0ffd609af2ae34094e9719554d8052dac91e5d10))
+- mark sample years and release dates as fictional and invalid for reference ([fde629e](https://github.com/ahmz1833/raasta/commit/fde629e0fa62ac84ca87f58149b0d42cf5fdee15))
+- verify local installation and update bilingual examples and editing guidance ([11a9634](https://github.com/ahmz1833/raasta/commit/11a9634de4b7b5b41e43e83dc7deba3e054c4a9a))
+- exercise direction, layout, Mermaid and view settings in production builds ([510a2cb](https://github.com/ahmz1833/raasta/commit/510a2cb789c72200fa4b6dfb2fadd7f97493e028))
+- make direction controls visible in source and group localized labels ([d31b25d](https://github.com/ahmz1833/raasta/commit/d31b25d310c76aacf6e2f140d6b702e60dd87cac))
+- align parser KaTeX with the renderer and declare build runtime ([ef1fc72](https://github.com/ahmz1833/raasta/commit/ef1fc724ed17190a11f70067bfaf4703d7a61033))
+- bump GitHub Actions with changesets v2, upgrade to TS 6.0.3, add mermaid ([9573d43](https://github.com/ahmz1833/raasta/commit/9573d43d893b3a6011809d8108a73c29b668548d))
+- bump the github-actions group across 1 directory with 8 updates ([ab0b075](https://github.com/ahmz1833/raasta/commit/ab0b075b8fdbf91b5a1fb6553259efcd252d479a))
+- bump typescript from 5.9.3 to 7.0.2 ([9976c02](https://github.com/ahmz1833/raasta/commit/9976c02f984d2d4f29ce8eec47229d008c0de743))
+- cover all repo .md/.mdx fixtures and task-list round-trips ([3a85d7d](https://github.com/ahmz1833/raasta/commit/3a85d7de66392b9305ac1f24b5d1532a4fd2c436))
+- QA workbench, Persian/MDX torture fixtures and Playwright E2E suite ([cbce817](https://github.com/ahmz1833/raasta/commit/cbce817e14605f49f35c90075a07205ee2be547a))
+- skip CSS entry points in attw and use git+https repository URLs ([f8141e6](https://github.com/ahmz1833/raasta/commit/f8141e6e0db013850e79d4880b34c3a620e3932f))
+- point metadata at ahmz1833/raasta, gate npm publish, harden perf tests ([95ae7a5](https://github.com/ahmz1833/raasta/commit/95ae7a59b85e0a571aa31b42af0d570fa7024097))
+- add CI, Changesets release, Pages deploy and repo health files ([99a72c6](https://github.com/ahmz1833/raasta/commit/99a72c6e657e5b0870afac77f16b348765b84fa9))
+- scaffold pnpm monorepo and lock engineering contracts ([9e648e8](https://github.com/ahmz1833/raasta/commit/9e648e8c38342fd69b15eca954f0532edf2ea577))
+
+</details>

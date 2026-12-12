@@ -1,6 +1,6 @@
 {
   "name": "@raasta/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Contracts, config presets, MDX pipeline and Persian/BiDi utilities for the Raasta editor",
   "license": "GPL-3.0-only",
   "author": "Raasta contributors",

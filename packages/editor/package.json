@@ -1,6 +1,6 @@
 {
   "name": "@raasta/editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Framework-agnostic Persian/BiDi MDX editor (controller, UI shell, Web Component)",
   "license": "GPL-3.0-only",
   "author": "Raasta contributors",
