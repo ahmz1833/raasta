@@ -12,7 +12,7 @@ import { openLinkSafely } from "@raasta/core";
 import { baseKeymap } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
-import { history, redo, undo } from "prosemirror-history";
+import { closeHistory, history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
 import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from "prosemirror-state";
@@ -232,7 +232,8 @@ class WysiwygEngine implements EditorEngine {
     const nodes: PMNode[] = [];
     for (let i = start; i < endNext; i++) nodes.push(next.child(i));
 
-    const tr = this.view.state.tr.setMeta(SILENT, true);
+    // A keystroke immediately after a host update must not undo the entire loaded document.
+    const tr = closeHistory(this.view.state.tr).setMeta(SILENT, true);
     if (from !== to || nodes.length) tr.replaceWith(from, to, nodes);
     // Rebuild the map before dispatch so listeners pulling getValue() see the new source.
     const map = parsed.sourceMap;
@@ -248,6 +249,7 @@ class WysiwygEngine implements EditorEngine {
     this.sourceMap = map;
     this.cache = { doc, value };
     this.view.dispatch(tr);
+    if (tr.docChanged) this.view.dispatch(closeHistory(this.view.state.tr));
   }
 
   focus(): void {

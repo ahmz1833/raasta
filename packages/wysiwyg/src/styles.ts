@@ -1,3 +1,5 @@
+import { listMarkerCss } from "@raasta/renderer";
+
 /** Core WYSIWYG styles (content typography, islands, components). UX chrome CSS comes from `ux/`. */
 export const wysiwygCoreCss = /* css */ `
 @layer raasta {
@@ -67,7 +69,8 @@ export const wysiwygCoreCss = /* css */ `
 .rst-wysiwyg .ProseMirror hr.ProseMirror-selectednode { border-color: var(--rst-accent, #2563eb); }
 .rst-wysiwyg .ProseMirror :is(ul, ol) { margin-block: 1.1em 0.95em; margin-inline: 0; padding-inline: 0; }
 .rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > :is(ul, ol) { margin-block: 0.45em 0.35em; }
-.rst-wysiwyg .ProseMirror li { margin-block: 0.4em; margin-inline: 1.65em; }
+${listMarkerCss(".rst-wysiwyg .ProseMirror")}
+.rst-wysiwyg .ProseMirror li { margin-block: 0.4em; }
 .rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > p { margin-block: 0.35em; }
 .rst-wysiwyg .ProseMirror li.rst-task-item { position: relative; list-style: none; }
 .rst-wysiwyg .ProseMirror > :first-child,

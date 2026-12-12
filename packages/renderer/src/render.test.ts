@@ -94,6 +94,13 @@ describe("bidi", () => {
     expect(renderToHtml("123")).toContain('<p dir="rtl">123</p>');
   });
 
+  it("keeps list markers on the side of their own label, independent of nested content", () => {
+    const doc = renderToDom("- Top\n  - یک زیرشاخهٔ طولانی\n- 12\n\n1. الف\n   1. long English branch");
+    expect([...doc.querySelectorAll("li")].map((li) => li.dir)).toEqual(["ltr", "rtl", "ltr", "rtl", "ltr"]);
+    const loose = renderToDom("- [ ] A\n\n  یک پاراگراف طولانی\n\n- `npm`\n  - سلام");
+    expect([...loose.querySelectorAll("li")].map((li) => li.dir)).toEqual(["ltr", "ltr", "rtl"]);
+  });
+
   it("isolates URLs-as-text and keeps code/math blocks ltr", () => {
     const html = renderToHtml("سلام https://example.com\n\n```\nx\n```\n\n$$\na\n$$");
     expect(html).toContain('dir="ltr">https://example.com</a>');

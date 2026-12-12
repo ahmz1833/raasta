@@ -1,3 +1,4 @@
+import { listMarkerCss } from "./lists.js";
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
 import { KATEX_FONT_URLS } from "./katex-fonts.js";
 
@@ -98,13 +99,12 @@ const CONTENT_CSS = /* css */ `
 
 /* lists */
 .rst-content ul, .rst-content ol { padding-inline: 0; margin-block: 1.1em 0.95em; }
-.rst-content li { margin-block: 0; margin-inline: 1.65em; }
+${listMarkerCss(".rst-content")}
+.rst-content li { margin-block: 0; }
 .rst-content li + li { margin-block-start: 0.45em; }
 .rst-content li > p { margin-block: 0.45em 0.35em; }
 .rst-content li > :first-child { margin-block-start: 0; }
 .rst-content li > :last-child { margin-block-end: 0; }
-.rst-content li::marker { color: var(--_muted); }
-.rst-content ol:lang(fa), .rst-content[lang="fa"] ol { list-style-type: persian; }
 .rst-content ul ul, .rst-content ol ol, .rst-content ul ol, .rst-content ol ul { margin-block: 0.45em 0.25em; }
 .rst-content .task-list-item { position: relative; list-style: none; }
 .rst-content .task-list-item input[type="checkbox"] {

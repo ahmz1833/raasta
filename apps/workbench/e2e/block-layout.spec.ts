@@ -112,3 +112,38 @@ test("a nested checkbox toggles its Markdown and editing focus shows a frame rin
   await expect(checkbox).not.toBeChecked();
   expect(await getValue(page)).toBe(bidiFixture);
 });
+
+for (const mode of ["wysiwyg", "split"] as const) {
+  test(`${mode} keeps mixed-direction markers visible under a host list reset`, async ({ page }) => {
+    await openWorkbench(page, { mode, locale: "en", width: 1100 });
+    await page.addStyleTag({ content: "ol, ul { list-style: none; margin: 0; padding: 0; }" });
+    await loadText(page, "- Top\n  - زیرشاخهٔ بلند\n\n9999. الف\n      1. long English branch\n10000. Next");
+    const root = page.locator(mode === "split" ? SEL.preview : SEL.wysiwyg);
+    const items = root.locator("li");
+    await expect(items).toHaveCount(5);
+    for (const [index, direction] of ["ltr", "rtl", "rtl", "ltr", "ltr"].entries()) {
+      await expect(items.nth(index)).toHaveCSS("direction", direction);
+      await expect(items.nth(index)).toHaveCSS(
+        "list-style-type",
+        index === 0 ? "disc" : index === 1 ? "circle" : "decimal",
+      );
+    }
+    await expect(root.locator('ol[start="9999"]')).toHaveAttribute("data-rst-digits", "5");
+    const frame = (await root.boundingBox())!;
+    expect((await lineBounds(root, "Next")).left - frame.x).toBeGreaterThan(48);
+    expect(frame.x + frame.width - (await lineBounds(root, "الف")).right).toBeGreaterThan(48);
+  });
+}
+
+test("the number gutter resizes on Enter and undo", async ({ page }) => {
+  await openWorkbench(page, { mode: "wysiwyg", locale: "fa" });
+  await loadText(page, "99. Item");
+  const list = page.locator(SEL.wysiwyg + " ol");
+  await list.locator("p").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveAttribute("data-rst-digits", "3");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(list).not.toHaveAttribute("data-rst-digits");
+  await expect(list.locator("li")).toHaveCSS("list-style-type", "persian");
+});

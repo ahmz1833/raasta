@@ -77,11 +77,29 @@ function collectStrongCounts(node: Nodes, counts: DirectionCounts): void {
 
 /** Explicit leading LRM/RLM/ALM wins; otherwise >50% majority of strong prose chars (tie -> first strong). */
 function blockDirection(el: Element): TextDirection | null {
+  if (el.tagName === "li") {
+    // Tight items have inline children. Loose items wrap the same label in a paragraph.
+    const label: ElementContent[] = [];
+    for (const child of el.children) {
+      if (child.type === "element") {
+        if (child.tagName === "ul" || child.tagName === "ol") break;
+        if (isBlock(child)) {
+          if (!label.length) return blockDirection(child);
+          break;
+        }
+        if (child.tagName === "input") continue;
+      }
+      if (child.type === "text" && !child.value.trim()) continue;
+      label.push(child);
+    }
+    el = { ...el, children: label };
+  }
   const leading = findLeadingDirMark(el);
   if (leading.dir) return leading.dir;
   const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
   collectStrongCounts(el, counts);
-  return detectMajorityDirection(counts);
+  return detectMajorityDirection(counts) ?? (el.children.some((c) =>
+    c.type === "element" && (isLtrIsland(c) || isUrlLink(c))) ? "ltr" : null);
 }
 
 /**
@@ -112,6 +130,8 @@ export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirec
       if (isLtrIsland(el)) return;
     }
     for (const child of node.children as ElementContent[]) visit(child);
+    // Nested content must not change the fallback direction of the next sibling item.
+    if (node.type === "element" && node.tagName === "li") last = node.properties.dir as TextDirection;
   };
   visit(tree);
   return last;

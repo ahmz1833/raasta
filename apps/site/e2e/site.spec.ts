@@ -98,6 +98,38 @@ test.describe("Raasta public site", () => {
     expect(errors).toEqual([]);
   });
 
+  for (const locale of ["en", "fa"]) {
+    test(`Lab keeps native list markers in the editor and preview (${locale})`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/lab/?lang=${locale}`);
+      await expect(page.locator("#lab-editor")).toHaveAttribute("data-state", "ready");
+      await page.locator("#lab-sample").selectOption("lists-tasks");
+      for (const selector of ["#lab-editor .ProseMirror", "#lab-preview .rst-content"]) {
+        const root = page.locator(selector);
+        const numbers = locale === "fa" ? "persian" : "decimal";
+        await expect(root.locator('ol[start="3"] > li')).toHaveCount(3);
+        for (const [item, marker] of [
+          ["ul > li", "disc"],
+          ["ul ul > li", "circle"],
+          ["ul ul ul > li", "square"],
+          ["ol > li", numbers],
+          ["ol ol > li", numbers],
+          ['ol[start="10"] > li', numbers],
+        ] as const) {
+          const li = root.locator(item).first();
+          await expect(li).toHaveCSS("display", "list-item");
+          await expect(li).toHaveCSS("list-style-type", marker);
+          await expect(li).toHaveCSS("list-style-position", "outside");
+          await expect(li).toHaveCSS("direction", "rtl");
+        }
+        for (const list of ["ul", "ol"]) {
+          const task = root.locator(`${list} > li`).filter({ has: page.getByRole("checkbox") }).first();
+          await expect(task).toHaveCSS("list-style-type", "none");
+        }
+      }
+    });
+  }
+
   test("zero horizontal scroll at 360px on home and lab in EN and FA", async ({ page }) => {
     const errors = attachErrorCollectors(page);
     await page.setViewportSize({ width: 360, height: 800 });

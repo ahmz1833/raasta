@@ -1,10 +1,31 @@
 import { DOMSerializer, type Node as PMNode } from "prosemirror-model";
+import { orderedMarkerDigits } from "@raasta/renderer";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { h } from "./dom.js";
 import { hasTaskItems } from "../schema.js";
 
-/** ProseMirror reuses a list's DOM when only its children change. */
+// ProseMirror reuses the list DOM when editing across a numbering boundary such as 99 to 100.
+export function orderedListView(node: PMNode, view: EditorView): NodeView {
+  const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
+  const list = dom as HTMLOListElement;
+  const resize = (count: number) => {
+    const digits = orderedMarkerDigits(list.start, count);
+    if (digits === list.dataset.rstDigits) return;
+    if (digits) list.dataset.rstDigits = digits;
+    else delete list.dataset.rstDigits;
+  };
+  resize(node.childCount);
+  return {
+    dom, contentDOM,
+    update(next) {
+      if (!node.sameMarkup(next)) return false;
+      resize(next.childCount);
+      return true;
+    },
+  };
+}
+
 export function bulletListView(node: PMNode, view: EditorView): NodeView {
   const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
   return {

@@ -12,6 +12,7 @@ import { hastToFragment, hydrate } from "./dom.js";
 
 export type { RenderOptions } from "./options.js";
 export { createPreview, type PreviewHandle } from "./preview.js";
+export { listMarkerCss, orderedMarkerDigits } from "./lists.js";
 export { rendererCss, buildRendererCss, katexCss, KATEX_FONTS_CDN } from "./css.js";
 export {
   renderMermaidSvg,

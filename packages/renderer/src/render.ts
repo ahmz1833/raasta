@@ -6,6 +6,7 @@ import { fromHtml } from "hast-util-from-html";
 import { h } from "hastscript";
 import { readJsxProps, type Callout, type MdxComponentSpec, type PropValue, type TextDirection } from "@raasta/core";
 import { liftCallouts } from "./callouts.js";
+import { orderedMarkerDigits } from "./lists.js";
 import { applyDirections } from "./bidi.js";
 import { renderMath } from "./math.js";
 import { sanitizeTree } from "./sanitize.js";
@@ -294,6 +295,11 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
     if (node.type === "element") {
       const p = node.properties;
       if (node.tagName === "img") p.loading = "lazy";
+      if (node.tagName === "ol") {
+        const count = node.children.filter((child) => child.type === "element" && child.tagName === "li").length;
+        const digits = orderedMarkerDigits(Number(p.start ?? 1), count);
+        if (digits) p.dataRstDigits = digits;
+      }
       const mermaidId = p.dataRstMermaidId;
       if (mermaidId != null) {
         const [nonce, idx] = String(mermaidId).split(":");
