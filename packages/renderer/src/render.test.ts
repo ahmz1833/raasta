@@ -112,12 +112,11 @@ describe("bidi", () => {
     expect(renderToHtml('<p dir="ltr">سلام</p>')).toContain('<p dir="ltr">سلام</p>');
   });
 
-  it("uses >50% BiDi majority and skips code, math, and URL links", () => {
+  it("uses the 30% RTL threshold and skips code, math, and URL links", () => {
     expect(renderToHtml("React یک کتابخانهٔ رابط کاربری است")).toContain('<p dir="rtl">React یک کتابخانهٔ رابط کاربری است</p>');
     expect(renderToHtml("سلام hello world today")).toContain('<p dir="ltr">سلام hello world today</p>');
-    // Exact tie (4 RTL vs 4 LTR) falls back to first strong character.
     expect(renderToHtml("سلام test")).toContain('<p dir="rtl">سلام test</p>');
-    expect(renderToHtml("test سلام")).toContain('<p dir="ltr">test سلام</p>');
+    expect(renderToHtml("test سلام")).toContain('<p dir="rtl">test سلام</p>');
     // URL-text autolink is skipped so a long URL does not flip a short Persian block.
     const urlHtml = renderToHtml("https://example.com/very/long/url/path/here سلام");
     expect(urlHtml).toContain('<p dir="rtl"><a href="https://example.com/very/long/url/path/here"');

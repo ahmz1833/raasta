@@ -126,7 +126,7 @@ export function nextDirectionOverride(current: BlockDirection, natural: TextDire
 
 /**
  * Accumulate strong prose character counts across `text[from..to)`.
- * Explicit `LRM`/`RLM`/`ALM` control marks are skipped here so they do not skew language majority.
+ * Explicit `LRM`/`RLM`/`ALM` control marks are skipped here so they do not skew the language ratio.
  */
 export function countStrongDirections(
   text: string,
@@ -152,15 +152,13 @@ export function countStrongDirections(
   return acc;
 }
 
-/** Return RTL when >50% of strong chars are RTL, LTR when >50% are LTR, or first strong on an exact tie. */
+/** Technical prose often contains English names. Exactly 30% stays LTR. */
 export function detectMajorityDirection(counts: DirectionCounts): TextDirection | null {
-  if (counts.rtl === 0 && counts.ltr === 0) return null;
-  if (counts.rtl > counts.ltr) return "rtl";
-  if (counts.ltr > counts.rtl) return "ltr";
-  return counts.first;
+  const total = counts.rtl + counts.ltr;
+  if (!total) return null;
+  return counts.rtl * 10 > total * 3 ? "rtl" : "ltr";
 }
 
-/** Leading explicit direction mark wins; otherwise >50% majority over strong characters (tie -> first strong). */
 export function detectDirection(text: string, from = 0, to = text.length): TextDirection | null {
   const explicit = leadingDirMark(text, from, to);
   if (explicit) return explicit;
@@ -258,7 +256,7 @@ const IMAGE_RE = /!\[[^\]]*\]\([^)]*\)/g;
 /**
  * Direction of a single Markdown source line:
  * 1. Explicit leading `RLM`/`LRM`/`ALM` right after block prefixes (`#`, `>`, `-`, `1.`, `- [ ]`, `> [!note]`).
- * 2. >50% majority over strong prose characters (skipping images, code, math, URLs, tags, and expressions).
+ * 2. More than 30% RTL prose letters (skipping images, code, math, URLs, tags, and expressions).
  * 3. Islands-only lines resolve to `ltr`; neutral lines return `null`.
  */
 export function detectLineDirection(line: string): TextDirection | null {

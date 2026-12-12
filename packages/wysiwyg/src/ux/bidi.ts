@@ -4,8 +4,7 @@
  * Effective direction of a directional node (textblocks, quotes, callouts,
  * lists, list items, tables, cells):
  *   1. a leading directional mark, then the legacy explicit `attrs.dir`;
- *   2. else the majority of strong prose characters (first strong character
- *      breaks ties). Inline islands and URL labels are isolated; blocks with
+ *   2. else the shared RTL threshold for prose letters. Inline islands and URL labels are isolated; blocks with
  *      only LTR islands resolve LTR. Containers use the first resolved child;
  *   3. else the effective direction of the previous directional sibling, so an
  *      empty line typed after Persian text stays RTL. Code/math/raw/hr blocks

@@ -14,12 +14,12 @@ const dirs = (d: ReturnType<typeof doc>, base: "rtl" | "ltr" = "rtl") =>
   computeDirections(d, base).map((x) => `${x.type}:${x.dir}`);
 
 describe("block direction", () => {
-  it("takes the majority across text and formatting, breaking ties with the first strong character", () => {
+  it("uses the RTL share across text and formatting regardless of letter order", () => {
     const blocks = doc(
       p("Hello سلام"), p("سلام Hello"), p("سلام دنیا Hello"), p("Hello world سلام"),
       p("Hello ", txt("سلام", ["em"]), " دنیا"), p("سلام test"), p("test سلام"),
     );
-    expect(dirs(blocks)).toEqual(["paragraph:ltr", "paragraph:ltr", "paragraph:rtl", "paragraph:ltr", "paragraph:rtl", "paragraph:rtl", "paragraph:ltr"]);
+    expect(dirs(blocks)).toEqual(["paragraph:rtl", "paragraph:rtl", "paragraph:rtl", "paragraph:ltr", "paragraph:rtl", "paragraph:rtl", "paragraph:rtl"]);
   });
 
   it("gives a leading control run priority over prose and legacy attrs, stopping at inline atoms", () => {
@@ -45,7 +45,7 @@ describe("block direction", () => {
     expect(dirs(doc(p(schema.text("پیوند", [link]))), "ltr")).toEqual(["paragraph:rtl"]);
   });
 
-  it("resolves isolated code, math and URL labels as LTR, excluding them from the prose majority", () => {
+  it("resolves isolated code, math and URL labels as LTR, excluding them from the prose count", () => {
     const link = schema.marks.link!.create({ href: "https://example.org/كتاب" });
     const label = [schema.text("example.org/", [link]), schema.text("كتاب", [link, schema.marks.em!.create()])];
     const math = schema.nodes.math_inline!.create({ tex: "x" });
@@ -93,7 +93,7 @@ describe("bidi plugin", () => {
     v.type("Hi");
     expect(ps()).toEqual(["rtl", "ltr"]);
     // Change the first paragraph: the second (now strong LTR) keeps its own direction.
-    v.view.dispatch(v.view.state.tr.insertText("Hello", 1));
+    v.view.dispatch(v.view.state.tr.insertText("Hello world", 1));
     expect(ps()).toEqual(["ltr", "ltr"]);
   });
 
@@ -196,10 +196,10 @@ describe("bidi plugin", () => {
   });
 
   it("steps logically across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
-    const v = (tv = makeView(doc(p("Hi می‌خواهم welcome")), { options: { dir: "ltr" }, cursor: 1 }));
+    const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
     while (v.press("ArrowRight")) visited.push(v.view.state.selection.from);
-    // "ی‌" (U+06CC + ZWNJ) is stepped as a single grapheme cluster (offset 4 -> 6, i.e. pos 5 -> 7).
+    // A letter joined with ZWNJ is stepped as a single grapheme cluster (offset 4 -> 6, i.e. pos 5 -> 7).
     expect(visited).toContain(5);
     expect(visited).not.toContain(6);
     expect(visited).toContain(7);

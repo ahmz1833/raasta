@@ -52,7 +52,7 @@ test.describe("source mode line direction", () => {
     expect(at(4).dir).toBe("ltr");
     expect(at(5).dir).toBe("rtl");
     expect(at(6).dir).toBe("rtl");
-    expect(at(7).dir).toBe("ltr");
+    expect(at(7).dir).toBe("rtl");
     expect(at(8).dir).toBe("rtl");
     expect(at(9).dir).toBe("ltr");
     expect(at(10).dir).toBe("rtl");

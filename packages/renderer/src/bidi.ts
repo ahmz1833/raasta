@@ -75,7 +75,7 @@ function collectStrongCounts(node: Nodes, counts: DirectionCounts): void {
   }
 }
 
-/** Explicit leading LRM/RLM/ALM wins; otherwise >50% majority of strong prose chars (tie -> first strong). */
+
 function blockDirection(el: Element): TextDirection | null {
   if (el.tagName === "li") {
     // Tight items have inline children. Loose items wrap the same label in a paragraph.
@@ -103,8 +103,7 @@ function blockDirection(el: Element): TextDirection | null {
 }
 
 /**
- * Give every text block an explicit `dir` from its leading LRM/RLM/ALM or >50% strong character
- * majority (falling back to the previous block), and isolate LTR inline runs.
+ * Neutral blocks inherit direction from the previous block.
  * Returns the last block direction for chaining.
  */
 export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirection {

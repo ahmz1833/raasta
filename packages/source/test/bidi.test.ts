@@ -27,7 +27,7 @@ describe("line direction", () => {
     "| --- | --- |",
     "| a | b |",
     "",
-    "| ColumnKey | مقدار |",
+    "| ColumnDescription | مقدار |",
     "| --- | --- |", // 20
     "| ۱ | سلام |",
     "",
@@ -43,7 +43,7 @@ describe("line direction", () => {
     "- ",
     "- 123",
     "",
-    "> **Hello** دنیا", // 35
+    "> **Hello world** دنیا", // 35
     ">",
     "",
     "...",
@@ -64,12 +64,12 @@ describe("line direction", () => {
     expect(at(35).dir).toBe("ltr");
   });
 
-  it("follows a majority of strong prose characters even when the first word is English", () => {
+  it("uses the RTL share even when the first word is English", () => {
     expect(dirs("> - [ ] API برای برنامه", "ltr")[0]!.dir).toBe("rtl");
     expect(dirs("متن in English")[0]!.dir).toBe("ltr");
   });
 
-  it("honours leading direction marks after Markdown prefixes over a prose majority", () => {
+  it("honours leading direction marks after Markdown prefixes over the RTL threshold", () => {
     expect(dirs("# \u200fEnglish heading", "ltr")[0]).toEqual({ dir: "rtl", kind: "heading", level: 1 });
     expect(dirs("> - [ ] \u200eمتن فارسی")[0]!.dir).toBe("ltr");
   });

@@ -9,6 +9,7 @@ const heading = "عنوان فارسی";
 const item = "مورد فارسی";
 const href = "https://example.com/كي";
 const mixed = [
+  "Documentation متن فارسی",
   "a `longEnglishIdentifier` متن فارسی",
   "a $abcdefghijklmnopqrstuvwxyz$ متن فارسی",
   "a [متن فارسی](https://example.com/long-english-destination)",
@@ -73,9 +74,9 @@ for (const mode of ["source", "wysiwyg"] as const) {
   });
 }
 
-test("majority prose determines direction across source, preview and rich text", async ({ page }) => {
+test("the 30% RTL threshold determines direction across source, preview and rich text", async ({ page }) => {
   await openWorkbench(page, { mode: "split" });
-  const english = "API دو؟؟؟";
+  const english = "English متن؟؟؟";
   await loadText(page, [...mixed, english].join("\n\n"));
   for (const selector of [SEL.sourceLine, `${SEL.preview} p`]) {
     await expect(page.locator(selector).filter({ hasText: english })).toHaveCSS("direction", "ltr");

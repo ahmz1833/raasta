@@ -17,7 +17,7 @@ describe("phase-0 smoke", () => {
   it("detects line direction past markdown prefixes and islands", () => {
     expect(detectLineDirection("# سلام")).toBe("rtl");
     expect(detectLineDirection("- `npm i` را اجرا کنید")).toBe("rtl");
-    expect(detectLineDirection("> **Hello** دنیا")).toBe("ltr");
+    expect(detectLineDirection("> **Hello** دنیا")).toBe("rtl");
     expect(detectLineDirection("https://x.com فارسی")).toBe("rtl");
   });
   it("resolves presets", () => {
