@@ -101,15 +101,22 @@ class LinkPopoverView {
     this.error.setAttribute("role", "alert");
     this.error.hidden = true;
     this.urlInput.setAttribute("aria-describedby", this.error.id);
+    const heading = el("div", "rst-link-heading");
+    heading.append(createIcon(doc, "link"), t("cmd.link"));
     const actions = el("div", "rst-link-actions");
+    const cancel = el("button", "rst-btn");
+    cancel.type = "button";
+    cancel.dataset.action = "cancel";
+    cancel.textContent = t("cancel");
+    cancel.addEventListener("click", () => this.close(true));
     const apply = el("button", "rst-btn rst-btn-primary");
     apply.type = "submit";
     apply.dataset.action = "apply";
     apply.textContent = t("link.apply");
     this.removeBtn = button("remove", t("link.remove"), "remove");
     this.removeBtn.addEventListener("click", () => this.remove());
-    actions.append(apply, this.removeBtn);
-    this.form.append(urlLabel, this.urlInput, titleLabel, this.titleInput, this.error, actions);
+    actions.append(this.removeBtn, cancel, apply);
+    this.form.append(heading, urlLabel, this.urlInput, titleLabel, this.titleInput, this.error, actions);
     this.form.addEventListener("submit", (e) => {
       e.preventDefault();
       this.apply();
@@ -165,6 +172,7 @@ class LinkPopoverView {
         this.urlInput.value = (existing?.mark.attrs.href as string) ?? "";
         this.titleInput.value = (existing?.mark.attrs.title as string | null) ?? "";
         this.error.hidden = true;
+        this.urlInput.removeAttribute("aria-invalid");
         this.show();
         this.urlInput.focus();
         this.urlInput.select();
@@ -200,7 +208,10 @@ class LinkPopoverView {
     const box = rangeBox(this.view, this.range.from, this.range.to);
     if (!box) return;
     const dir = directionAt(this.view.state, this.range.from, this.ctx.getOptions().dir);
-    placeFloating(this.dom, box, { side: "bottom", align: "start", dir, boundary: boundaryFor(this.view) });
+    const boundary = boundaryFor(this.view);
+    this.dom.style.maxHeight = `${Math.max(0, boundary.bottom - boundary.top - 10)}px`;
+    this.dom.style.maxWidth = `${Math.max(0, boundary.right - boundary.left - 10)}px`;
+    placeFloating(this.dom, box, { side: "bottom", align: "start", dir, boundary });
   }
 
   private close(focusEditor: boolean): void {
@@ -226,6 +237,7 @@ class LinkPopoverView {
       this.error.textContent = this.ctx.engine.t("link.invalid");
       this.error.hidden = false;
       this.urlInput.setAttribute("aria-invalid", "true");
+      this.position();
       this.urlInput.focus();
       return;
     }

@@ -57,22 +57,34 @@ const SOURCE_OPTION_COMMANDS: CommandId[] = [
 ];
 const EMPTY_ICON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"></svg>';
 
+/** Absorbs floating-point noise only; any real overshoot would clip the last visible item. */
+const FIT_EPSILON = 0.01;
+
 /**
- * How many leading items fit. Widths include each item's gap. The "More" button is only
- * reserved when something actually overflows.
+ * How many leading items fit. `widths` are margin-box widths; `gap` is inserted between
+ * neighbours. `moreWidth` is the full cost of showing the "More" button (including its gap)
+ * and is only reserved when something actually overflows.
  */
-export function computeOverflow(widths: number[], available: number, moreWidth: number): number {
+export function computeOverflow(widths: number[], available: number, moreWidth: number, gap = 0): number {
   let total = 0;
-  for (const w of widths) total += w;
-  if (total <= available + 0.5) return widths.length;
+  widths.forEach((w, i) => (total += w + (i ? gap : 0)));
+  if (total <= available + FIT_EPSILON) return widths.length;
   let used = moreWidth;
   let n = 0;
   for (const w of widths) {
-    if (used + w > available + 0.5) break;
-    used += w;
+    const next = used + w + (n ? gap : 0);
+    if (next > available + FIT_EPSILON) break;
+    used = next;
     n++;
   }
   return n;
+}
+
+export interface ToolbarMeasurement {
+  widths: number[];
+  available: number;
+  more: number;
+  gap?: number;
 }
 
 export function shortcutFor(id: string): string | undefined {
@@ -99,12 +111,11 @@ export class Toolbar {
   private modeSwitch: HTMLElement | null = null;
   private menu: OpenMenu | null = null;
   private hiddenFrom = Infinity;
-  private widths: number[] | null = null;
   private ro: ResizeObserver | null = null;
   private lastState: ToolbarState | null = null;
   private lastFocused: HTMLElement | null = null;
   /** Test hook: replaces DOM measurement. */
-  measure: (() => { widths: number[]; available: number; more: number } | null) | null = null;
+  measure: (() => ToolbarMeasurement | null) | null = null;
 
   constructor(private host: ToolbarHost) {
     const { doc, t } = host;
@@ -162,7 +173,10 @@ export class Toolbar {
     this.el.addEventListener("focusin", (e) => this.onFocusIn(e));
     if (o.layout.toolbarOverflow === "menu" && typeof ResizeObserver === "function") {
       this.ro = new ResizeObserver(() => this.layout());
-      this.ro.observe(this.el);
+      // Fonts, badges, active styles and container queries resize items and the pinned end
+      // controls without resizing the toolbar itself. Folded items keep their size (see CSS),
+      // so folding never feeds back into this observer.
+      for (const target of this.observedTargets()) this.ro.observe(target, { box: "border-box" });
     }
   }
 
@@ -211,11 +225,11 @@ export class Toolbar {
           class: "rst-mode-btn",
           "data-mode": m,
           "aria-pressed": String(m === this.host.getMode()),
+          "aria-label": t(`mode.${m}`),
           title: t(`mode.${m}`),
           tabindex: -1,
         },
         icon(doc, ICONS[`mode-${m}`]),
-        h(doc, "span", { class: "rst-mode-label" }, t(`mode.${m}`)),
       );
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => this.host.setMode(m));
@@ -390,13 +404,30 @@ export class Toolbar {
     this.menu = null;
   }
 
+  /** Elements whose size changes require a new fit. */
+  private observedTargets(): HTMLElement[] {
+    const out = [this.el, this.sourceOptionsBtn, ...this.items.map((it) => it.el)];
+    if (this.modeSwitch) out.push(this.modeSwitch);
+    return out;
+  }
+
   private focusables(): HTMLElement[] {
     const out: HTMLElement[] = [];
     for (const el of this.el.querySelectorAll<HTMLElement>("button")) {
-      if (el.hidden || (el as HTMLButtonElement).disabled) continue;
+      if (el.hidden || (el as HTMLButtonElement).disabled || el.dataset.overflowed === "true") continue;
       out.push(el);
     }
     return out;
+  }
+
+  /** Keeps exactly one reachable tab stop after state or overflow changes. */
+  private syncTabStops() {
+    const f = this.focusables();
+    const stop = this.lastFocused && f.includes(this.lastFocused) ? this.lastFocused : f[0];
+    for (const b of this.el.querySelectorAll<HTMLElement>("button")) {
+      const ti = b === stop ? 0 : -1;
+      if (b.tabIndex !== ti) b.tabIndex = ti;
+    }
   }
 
   private onFocusIn(e: FocusEvent) {
@@ -474,10 +505,11 @@ export class Toolbar {
         btn.setAttribute("aria-pressed", String(pressed));
       }
       if (id === "fullscreen") {
-        const ic = icon(this.host.doc, state.fullscreen ? ICONS.exitFullscreen : ICONS.fullscreen);
-        const old = btn.querySelector("svg");
-        if (ic && old && btn.dataset.fs !== String(state.fullscreen)) old.replaceWith(ic);
-        btn.dataset.fs = String(state.fullscreen);
+        if (btn.dataset.fs !== String(state.fullscreen)) {
+          const ic = icon(this.host.doc, state.fullscreen ? ICONS.exitFullscreen : ICONS.fullscreen);
+          if (ic) btn.querySelector("svg")?.replaceWith(ic);
+          btn.dataset.fs = String(state.fullscreen);
+        }
       }
     }
     const showSourceOptions = state.mode === "source" || state.mode === "split";
@@ -490,12 +522,7 @@ export class Toolbar {
     if (this.modeSwitch)
       for (const b of this.modeSwitch.querySelectorAll<HTMLElement>("button[data-mode]"))
         b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
-    const f = this.focusables();
-    const stop = this.lastFocused && f.includes(this.lastFocused) ? this.lastFocused : f[0];
-    for (const b of this.el.querySelectorAll<HTMLElement>("button")) {
-      const ti = b === stop ? 0 : -1;
-      if (b.tabIndex !== ti) b.tabIndex = ti;
-    }
+    this.syncTabStops();
   }
 
   /** Folds trailing items into the "More" menu so the toolbar stays one row. */
@@ -503,31 +530,27 @@ export class Toolbar {
     if (this.host.options().layout.toolbarOverflow !== "menu") return;
     const m = this.measure ? this.measure() : this.measureDom();
     if (!m) return;
-    const n = computeOverflow(m.widths, m.available, m.more);
+    const n = computeOverflow(m.widths, m.available, m.more, m.gap);
     this.applyVisible(n);
   }
 
-  private measureDom(): { widths: number[]; available: number; more: number } | null {
-    const total = this.el.clientWidth;
-    if (!total) return null;
-    if (!this.widths) {
-      const prev = this.hiddenFrom;
-      this.applyVisible(Infinity);
-      const gap = parseFloat(getComputedStyle(this.itemsEl).columnGap) || 0;
-      const widths = this.items.map((it) => it.el.getBoundingClientRect().width + gap);
-      if (widths.some((w) => w > gap)) this.widths = widths;
-      this.applyVisible(prev);
-      if (!this.widths) return null;
-    }
-    const cs = getComputedStyle(this.el);
-    const pad = (parseFloat(cs.paddingInlineStart) || 0) + (parseFloat(cs.paddingInlineEnd) || 0);
-    const gapEnd = parseFloat(cs.columnGap) || 0;
-    const moreHidden = this.moreBtn.hidden;
-    this.moreBtn.hidden = true;
-    const endWidth = this.endEl.getBoundingClientRect().width;
-    this.moreBtn.hidden = moreHidden;
-    const more = (this.moreBtn.getBoundingClientRect().width || 34) + 4;
-    return { widths: this.widths, available: total - pad - endWidth - gapEnd, more };
+  private measureDom(): ToolbarMeasurement | null {
+    if (!this.el.clientWidth) return null;
+    const marginBox = (el: HTMLElement) => {
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().width + (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0);
+    };
+    const gap = parseFloat(getComputedStyle(this.itemsEl).columnGap) || 0;
+    const widths = this.items.map(({ el }) => marginBox(el));
+    const pinned = !this.sourceOptionsBtn.hidden || this.modeSwitch;
+    const endGap = pinned ? parseFloat(getComputedStyle(this.endEl).columnGap) || 0 : 0;
+    let available = this.itemsEl.getBoundingClientRect().width;
+    if (!this.moreBtn.hidden) available += marginBox(this.moreBtn) + endGap;
+    if (computeOverflow(widths, available, 0, gap) === widths.length) return { widths, available, more: 0, gap };
+
+    // Measure the real button only when it is needed, including the gap to pinned controls.
+    if (this.moreBtn.hidden) this.moreBtn.hidden = false;
+    return { widths, available, more: marginBox(this.moreBtn) + endGap, gap };
   }
 
   private applyVisible(n: number) {
@@ -536,17 +559,18 @@ export class Toolbar {
     const from = visible >= this.items.length ? Infinity : visible;
     this.items.forEach((it, i) => {
       const hide = i >= visible && from !== Infinity;
-      if (it.el.hidden !== hide) it.el.hidden = hide;
+      if (hide && !it.el.dataset.overflowed) it.el.dataset.overflowed = "true";
+      if (!hide && it.el.dataset.overflowed) delete it.el.dataset.overflowed;
     });
     this.hiddenFrom = from;
     this.moreBtn.hidden = from === Infinity;
     this.el.dataset.overflowing = String(from !== Infinity);
+    this.syncTabStops();
     if (from === Infinity && this.menu?.el.dataset.menu === "overflow") this.closeMenu();
   }
 
   /** Re-measure after fonts/locale changes. */
   invalidate() {
-    this.widths = null;
     this.layout();
   }
 

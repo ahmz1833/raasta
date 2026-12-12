@@ -576,6 +576,8 @@ describe("commands, dialogs and assets", () => {
 describe("toolbar overflow", () => {
   it("computeOverflow fits leading items and reserves the More button only when needed", () => {
     expect(computeOverflow([30, 30, 30], 100, 30)).toBe(3);
+    expect(computeOverflow([30, 9, 30], 73, 34, 2)).toBe(3);
+    expect(computeOverflow([30, 9, 30], 72.75, 34, 2)).toBe(1);
     expect(computeOverflow([30, 30, 30, 30], 100, 30)).toBe(2);
     expect(computeOverflow([30, 30, 30, 30], 20, 30)).toBe(0);
   });

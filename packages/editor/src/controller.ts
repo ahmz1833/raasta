@@ -31,7 +31,8 @@ import type { RenderOptions } from "@raasta/renderer";
 import * as sourcePkg from "@raasta/source";
 import * as wysiwygPkg from "@raasta/wysiwyg";
 import { componentDialog, defaultProps, helpDialog, imageDialog, Notices, type DialogHandle } from "./dialogs.js";
-import { h, matchKey, schedule } from "./dom.js";
+import { h, icon, matchKey, schedule } from "./dom.js";
+import { ICONS } from "./icons.js";
 import { Outline } from "./outline.js";
 import { createPlainEngine } from "./plain-engine.js";
 import { SplitView } from "./split.js";
@@ -296,7 +297,11 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   function standaloneModeSwitch(modes: EditorMode[]): HTMLElement {
     const group = h(doc, "div", { class: "rst-mode-switch", role: "group", "aria-label": t("mode.switch") });
     for (const m of modes) {
-      const b = h(doc, "button", { type: "button", class: "rst-mode-btn", "data-mode": m, "aria-pressed": String(m === mode), title: t(`mode.${m}`) }, h(doc, "span", { class: "rst-mode-label" }, t(`mode.${m}`)));
+      const label = t(`mode.${m}`);
+      const b = h(doc, "button", {
+        type: "button", class: "rst-mode-btn", "data-mode": m,
+        "aria-pressed": String(m === mode), "aria-label": label, title: label,
+      }, icon(doc, ICONS[`mode-${m}`]));
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => void controller.setMode(m));
       group.append(b);
