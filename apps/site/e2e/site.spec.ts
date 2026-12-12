@@ -147,3 +147,29 @@ test.describe("Raasta public site", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test("long inline code stays inside the Lab editor and preview", async ({ page }) => {
+  await page.setViewportSize({ width: 1250, height: 900 });
+  const token = "unbroken_identifier".repeat(24);
+  const value = [
+    "Example `" + token + "` with a suffix",
+    "آزمایش `" + "npm install package ".repeat(22) + "\n@raasta/core` برای نمایش",
+    "- `" + token + "`",
+    "```js\n" + token + "\n```",
+  ].join("\n\n");
+  const state = Buffer.from(JSON.stringify({ value })).toString("base64url");
+  await page.goto("/lab/?lang=fa#s=u." + state);
+  for (const selector of ["#lab-editor .ProseMirror", "#lab-preview .rst-content"]) {
+    const root = page.locator(selector);
+    const spans = root.locator("code:not(pre code)");
+    await expect(spans).toHaveCount(3);
+    for (const code of await spans.all()) {
+      await expect(code).toHaveCSS("direction", "ltr");
+      expect(await code.evaluate((el) => el.getClientRects().length)).toBeGreaterThan(1);
+    }
+    expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  const fence = page.locator("#lab-preview .rst-content pre");
+  await expect(fence.locator("code")).toHaveCSS("white-space", "pre");
+  expect(await fence.evaluate((el) => el.scrollWidth)).toBeGreaterThan(await fence.evaluate((el) => el.clientWidth));
+});

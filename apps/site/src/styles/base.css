@@ -117,7 +117,8 @@
     background: var(--code-bg);
     border: 1px solid var(--line);
     font-size: 0.84em;
-    white-space: nowrap;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
   }
 
   ::selection {

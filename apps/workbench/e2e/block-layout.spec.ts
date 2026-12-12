@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { getValue, loadText, openWorkbench, SEL } from "./utils";
+import { getValue, loadText, openWorkbench, setMode, SEL } from "./utils";
 
 const bidiFixture = [
   "Intro",
@@ -146,4 +146,25 @@ test("the number gutter resizes on Enter and undo", async ({ page }) => {
   await page.keyboard.press("ControlOrMeta+z");
   await expect(list).not.toHaveAttribute("data-rst-digits");
   await expect(list.locator("li")).toHaveCSS("list-style-type", "decimal");
+});
+
+test("inline code wraps inside its paragraph and preserves source in both directions", async ({ page }) => {
+  await openWorkbench(page, { mode: "split", width: 790 });
+  const token = "identifier".repeat(45);
+  const text = "English `" + token + "` close\n\nمتن فارسی `" + token + "` پایان";
+  await loadText(page, text);
+  for (const selector of [SEL.preview, SEL.wysiwyg]) {
+    if (selector === SEL.wysiwyg) await setMode(page, "wysiwyg");
+    const spans = page.locator(selector + " p code");
+    await expect(spans).toHaveCount(2);
+    for (const el of await spans.all()) {
+      await expect(el).toHaveText(token);
+      expect(await el.evaluate((node) => {
+        const parent = node.parentElement!;
+        return node.getClientRects().length > 1 && parent.scrollWidth <= parent.clientWidth + 1;
+      })).toBe(true);
+    }
+  }
+  await setMode(page, "source");
+  expect(await getValue(page)).toBe(text);
 });
