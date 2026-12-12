@@ -8,7 +8,8 @@ Read this before touching any package. TypeScript contracts live in
 
 - pnpm 12 workspace (`~/.local/bin/pnpm`; prefix commands with `export PATH=$HOME/.local/bin:$PATH`).
 - Packages export `src/index.ts` directly in dev (no build step needed for tests or the workbench);
-  `publishConfig` switches to `dist/` on publish. Build with `tsup`.
+  `publishConfig` switches to `dist/` on publish. Run `pnpm build` to bundle JavaScript with
+  `tsup` and generate declarations with `tsc`. TypeScript 7 no longer includes the compiler API used by tsup's declaration plugin.
 - Unit tests: Vitest projects, colocated as `src/**/*.test.ts` or `test/**/*.test.ts`.
   Run one package: `npx vitest run --project <core|renderer|source|wysiwyg|editor|react>`.
   `core` runs in node; all others in jsdom.
@@ -77,6 +78,9 @@ regions as raw islands. Untouched documents never re-serialize (dirty tracking +
 | Root | `.rst-editor[data-mode][data-preset][data-dir]` (also `data-container="narrow|medium|wide"`) |
 | Toolbar | `.rst-toolbar[role=toolbar]`; buttons `button[data-command="<CommandId>"]`, `aria-pressed` for active state |
 | Toolbar overflow | `button.rst-toolbar-more` → `.rst-menu[data-menu="overflow"]` |
+| Source and split view options | `button[data-command="sourceOptions"]` → `.rst-menu[data-menu="source-options"]` |
+| Text direction | `button[data-command="toggleDir"][data-dir][data-dir-override]` with an override of `auto`, `ltr` or `rtl` |
+| Mermaid diagram | `[data-mermaid-state="loading|ready|error"]` |
 | Mode switcher | `.rst-mode-switch button[data-mode="wysiwyg|source|split"]` (`aria-pressed`) |
 | WYSIWYG surface | `.rst-wysiwyg .ProseMirror[contenteditable]` |
 | Source surface | `.rst-source .cm-editor .cm-content` |

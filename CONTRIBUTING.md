@@ -4,7 +4,7 @@ Thank you for your interest in contributing to Raasta!
 
 ## Prerequisites
 
-- **Node.js** `>=20` (CI tests against Node 22 and Node 24)
+- **Node.js** 22.18+, 24.11+, or 26+ (CI tests the latest Node 22 and Node 24)
 - **pnpm** `12` (see the `packageManager` field in `package.json`; Corepack or a local pnpm 12 binary is recommended)
 
 ## Setup
@@ -25,7 +25,7 @@ Packages export their TypeScript sources (`src/*.ts`) directly during developmen
 | `pnpm typecheck` | Run TypeScript project references check (`tsc -b`) |
 | `pnpm test` | Run all Vitest unit test projects once |
 | `pnpm test:watch` | Run Vitest in watch mode |
-| `pnpm build` | Build all publishable packages under `packages/*` with `tsup` |
+| `pnpm build` | Bundle JavaScript with `tsup` and emit declarations with TypeScript 7 |
 | `pnpm e2e` | Run Playwright E2E tests against the workbench (Chromium and Firefox) |
 | `pnpm e2e:ui` | Open the Playwright interactive UI |
 | `pnpm lint` | Check formatting with Prettier |

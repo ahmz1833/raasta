@@ -1,6 +1,6 @@
 import type { EditorController } from "@raasta/core";
 import { FIT_DOC } from "../demo/docs";
-import { locale, onLocaleChange } from "../i18n";
+import { onLocaleChange, t } from "../i18n";
 import { $, $$ } from "../lib/dom";
 import { mountEditor } from "../lib/editor";
 import { highlight } from "../lib/highlight";
@@ -77,14 +77,7 @@ export function initFit(): void {
 
   const updateReadout = (w: number) => {
     const collapsed = w < 720;
-    const isFa = locale() === "fa";
-    const status = collapsed
-      ? isFa
-        ? "نمای دوبخشی ← زبانه‌ها"
-        : "split → tabs"
-      : isFa
-        ? "نمای دوبخشی کامل"
-        : "split side-by-side";
+    const status = t(collapsed ? "fit.tabs" : "fit.split");
     readout.replaceChildren();
     const b = document.createElement("b");
     b.textContent = `${w}px`;

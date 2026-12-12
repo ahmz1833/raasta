@@ -1,5 +1,8 @@
 /** Site copy (English, default locale). Keys are mirrored in `fa.ts`; a missing key falls back to English. */
 export const en = {
+  "brand.fa": "راستا",
+  "language.fa": "ا",
+  "vscode.exampleTitle": "یادداشت‌های پروژه",
   "meta.title": "Raasta — Persian-first Markdown & MDX editor",
   "meta.description":
     "A framework-agnostic Markdown & MDX editor built for Persian, RTL and bidirectional text: WYSIWYG, source and split modes, safe MDX components, flawless ZWNJ.",
@@ -82,7 +85,7 @@ export const en = {
     "Text pasted from Arabic keyboards or the web brings in ي and ك. Raasta converts them to Persian ی and ک — but never inside code, URLs or component props.",
   "persian.prefix.title": "Lines that start with code or a link",
   "persian.prefix.body":
-    "⟦dir=auto⟧ trusts the first strong letter, so a Persian line that opens with ⟦npm⟧, a link or an image renders left-to-right. Raasta skips Markdown prefixes and LTR islands before deciding.",
+    "⟦dir=auto⟧ follows the first strong letter. Raasta counts the letters in the prose, skipping Markdown markers, inline code, math and URLs. A majority of right-to-left letters makes the line right-to-left.",
   "persian.baseline": "Plain browser field",
   "persian.baselineSub": "dir=auto, no BiDi handling",
   "persian.raasta": "Raasta",
@@ -159,6 +162,8 @@ export const en = {
   "presets.source-only.body": "CodeMirror source with a live preview, for people who think in Markdown.",
 
   "fit.kicker": "Container-responsive",
+  "fit.tabs": "split → tabs",
+  "fit.split": "split side-by-side",
   "fit.title": "Fits a drawer. Fills a monitor.",
   "fit.lede":
     "Raasta responds to its container, not the viewport: the toolbar folds into an overflow menu and split view collapses into tabs below 720px. Drag the handle.",
@@ -183,8 +188,8 @@ export const en = {
   "vscode.badge": "On the roadmap",
 
   "install.kicker": "Get started",
-  "install.title": "Install in a minute.",
-  "install.lede": "One package for the editor and the Web Component, a thin wrapper for React, and plain options for everything else.",
+  "install.title": "Run Raasta locally.",
+  "install.lede": "Clone the workspace to try the editor, Web Component, and React wrapper before the first npm release.",
   "install.tabs": "Usage examples",
   "install.tab.install": "Install",
   "install.tab.vanilla": "Vanilla",
@@ -217,7 +222,7 @@ export const en = {
   "footer.docs": "Docs",
   "footer.explore": "Explore",
   "footer.source": "Source code",
-  "footer.npm": "npm package",
+  "footer.setup": "Local setup",
   "footer.issues": "Issues",
   "footer.license": "MIT License",
   "footer.readme": "Getting started",

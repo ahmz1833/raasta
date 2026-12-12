@@ -72,7 +72,7 @@
         <a class="brand" href="./" data-i18n-attr="aria-label:nav.home" aria-label="Raasta home">
           <svg class="brand-mark" aria-hidden="true"><use href="#i-mark" /></svg>
           <span class="wordmark wordmark-en" aria-hidden="true">raasta</span>
-          <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true">راستا</span>
+          <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true" data-i18n="brand.fa"></span>
         </a>
         <nav class="site-nav" id="site-nav" data-i18n-attr="aria-label:nav.primary" aria-label="Primary">
           <a href="#persian" data-i18n="nav.persian"></a>
@@ -85,7 +85,7 @@
         <div class="header-actions">
           <button type="button" class="chip-btn lang-toggle" data-action="lang" data-i18n-attr="aria-label:ui.langLabel" aria-label="Switch language to Persian">
             <span class="lang-glyph" aria-hidden="true">
-              <span class="lang-a">A</span><span class="lang-b" lang="fa">ا</span>
+              <span class="lang-a">A</span><span class="lang-b" lang="fa" data-i18n="language.fa"></span>
             </span>
             <span class="lang-label" data-i18n="ui.lang"></span>
           </button>
@@ -145,7 +145,7 @@
                 </div>
                 <div class="install-pill" dir="ltr">
                   <span class="install-prompt" aria-hidden="true">$</span>
-                  <code id="npm-cmd">npm i @raasta/editor</code>
+                  <code id="npm-cmd">pnpm install &amp;&amp; pnpm dev</code>
                   <button type="button" class="copy-btn" data-copy-from="npm-cmd">
                     <span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span>
                     <span class="copy-label" data-i18n="ui.copy"></span>
@@ -423,7 +423,7 @@
                 <span class="code-file" id="code-file">terminal</span>
                 <button type="button" class="copy-btn copy-btn-sm" data-copy-from="code-body"><span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span><span class="copy-label" data-i18n="ui.copy"></span></button>
               </div>
-              <pre dir="ltr"><code id="code-body">pnpm add @raasta/editor</code></pre>
+              <pre dir="ltr"><code id="code-body">pnpm dev</code></pre>
             </div>
           </div>
         </div>
@@ -539,9 +539,9 @@
                 <div class="vs-main">
                   <div class="vs-tabs"><span class="vs-tab is-on">notes.mdx</span><span class="vs-tab">README.md</span></div>
                   <div class="vs-doc" dir="rtl" lang="fa">
-                    <span class="vs-h">یادداشت‌های پروژه</span>
+                    <span class="vs-h" data-i18n="vscode.exampleTitle"></span>
                     <span class="vs-p"></span><span class="vs-p vs-p-short"></span>
-                    <span class="vs-code" dir="ltr">pnpm add @raasta/editor</span>
+                    <span class="vs-code" dir="ltr">pnpm dev</span>
                     <span class="vs-p"></span><span class="vs-p vs-p-mid"></span>
                   </div>
                 </div>
@@ -568,14 +568,14 @@
           <a class="brand" href="./" data-i18n-attr="aria-label:nav.home" aria-label="Raasta home">
             <svg class="brand-mark" aria-hidden="true"><use href="#i-mark" /></svg>
             <span class="wordmark wordmark-en" aria-hidden="true">raasta</span>
-            <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true">راستا</span>
+            <span class="wordmark wordmark-fa" lang="fa" aria-hidden="true" data-i18n="brand.fa"></span>
           </a>
           <p data-i18n="footer.tagline"></p>
         </div>
         <nav class="footer-col" aria-labelledby="f-project">
           <h2 id="f-project" data-i18n="footer.project"></h2>
           <a href="https://github.com/ahmz1833/raasta" data-i18n="footer.source"></a>
-          <a href="https://www.npmjs.com/package/@raasta/editor" data-i18n="footer.npm"></a>
+          <a href="https://github.com/ahmz1833/raasta#run-locally" data-i18n="footer.setup"></a>
           <a href="https://github.com/ahmz1833/raasta/issues" data-i18n="footer.issues"></a>
           <a href="https://github.com/ahmz1833/raasta/blob/main/LICENSE" data-i18n="footer.license"></a>
         </nav>

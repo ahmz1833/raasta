@@ -12,14 +12,10 @@ export const SNIPPETS: Record<SnippetId, Snippet> = {
   install: {
     file: "terminal",
     lang: "bash",
-    code: `# Core editor + Web Component (zero framework dependencies)
-npm install @raasta/editor
-
-# Optional thin React wrapper
-npm install @raasta/react
-
-# Optional standalone SSR / preview renderer
-npm install @raasta/renderer`,
+    code: `git clone https://github.com/ahmz1833/raasta.git
+cd raasta
+pnpm install --frozen-lockfile
+pnpm dev`,
   },
   vanilla: {
     file: "editor.ts",
@@ -31,7 +27,7 @@ const editor = createEditor(document.getElementById("host")!, {
   locale: "fa",
   dir: "rtl",
   mode: "wysiwyg",
-  value: "# سلام دنیا\\n\\nمتن **فارسی** با \`code()\` بدون بهم‌ریختگی.",
+  value: "# Article\\n\\nTry **bold** and \`code()\`.",
   onChange(value) {
     console.log("MDX:", value);
   },
@@ -54,9 +50,11 @@ editor.setMode("split");`,
     locale="fa"
     dir="rtl"
     mode="wysiwyg"
-  ># مقالهٔ تازه</raasta-editor>
+  >
+    <textarea># New article</textarea>
+  </raasta-editor>
 
-  <button type="submit">انتشار</button>
+  <button type="submit">Publish</button>
 </form>`,
   },
   react: {
@@ -66,7 +64,7 @@ editor.setMode("split");`,
 import { RaastaEditor } from "@raasta/react";
 
 export function ArticleEditor() {
-  const [mdx, setMdx] = useState("# یادداشت جدید");
+  const [mdx, setMdx] = useState("# New article");
 
   return (
     <RaastaEditor
@@ -88,7 +86,7 @@ export const Note: MdxComponentSpec = {
   name: "Note",
   kind: "flow",
   hasChildren: true,
-  label: { en: "Note", fa: "یادداشت" },
+  label: "Note",
   props: {
     tone: { type: "enum", options: ["info", "warning"], default: "info" },
     title: { type: "string", dir: "auto" },
@@ -109,7 +107,7 @@ export const Note: MdxComponentSpec = {
     lang: "ts",
     code: `import type { AssetAdapter } from "@raasta/core";
 
-export const s3Assets: AssetAdapter = {
+export const assets: AssetAdapter = {
   accept: "image/*",
   maxSize: 8 * 1024 * 1024,
   async upload(file, { onProgress, signal }) {

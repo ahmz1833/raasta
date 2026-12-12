@@ -1,23 +1,11 @@
 import type { EditorController } from "@raasta/core";
-import { HERO_STRIP_TEXT, WELCOME_DOC } from "../demo/docs";
-import { t, type MessageKey } from "../i18n";
+import { AUTOTYPE_BEATS, HERO_STRIP_TEXT, WELCOME_DOC } from "../demo/docs";
+import { t } from "../i18n";
 import { createMockAssets } from "../lib/assets";
 import { BidiStage, type Order } from "../lib/bidi-flip";
 import { $, h } from "../lib/dom";
 import { mountEditor } from "../lib/editor";
 import { reducedMotion, sleep, watchVisible } from "../lib/motion";
-
-interface KeyBeat {
-  key: string;
-  labelKey: MessageKey;
-  snippet: string;
-}
-
-const AUTOTYPE_BEATS: KeyBeat[] = [
-  { key: "Shift+Space", labelKey: "hero.keyZwnj", snippet: "\n\n**می‌توانید** همین‌جا بنویسید — " },
-  { key: "`code`", labelKey: "hero.keyBold", snippet: "کد `align()` " },
-  { key: "> ", labelKey: "hero.keyQuote", snippet: "و نیم‌فاصله‌ها سر جایشان می‌مانند." },
-];
 
 function initHeroStrip(): void {
   const strip = $("#hero-strip");

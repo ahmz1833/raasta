@@ -1,8 +1,6 @@
-# Raasta (راستا)
+# Raasta
 
-**Every direction, perfectly aligned.**
-
-A framework-agnostic, Persian-first Markdown & MDX editor built for right-to-left (RTL) and bidirectional (BiDi) writing — with Typora/Obsidian-class WYSIWYG ergonomics, CodeMirror 6 source control, safe allowlisted MDX components, live KaTeX math and Mermaid diagrams, and zero runtime `eval`.
+Raasta is a framework-agnostic Markdown and MDX editor for Persian, English, and mixed-direction documents. It pairs a ProseMirror visual editor with CodeMirror source editing and a live preview.
 
 [![CI](https://github.com/ahmz1833/raasta/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmz1833/raasta/actions/workflows/ci.yml)
 [![Deploy Site & Lab](https://github.com/ahmz1833/raasta/actions/workflows/pages.yml/badge.svg)](https://github.com/ahmz1833/raasta/actions/workflows/pages.yml)
@@ -12,43 +10,51 @@ A framework-agnostic, Persian-first Markdown & MDX editor built for right-to-lef
 
 ---
 
-## Key Capabilities
+## Run locally
 
-- **Three editing modes, one canonical AST** — Switch seamlessly between `wysiwyg` (ProseMirror), `source` (CodeMirror 6), and `split` (source + live preview with scroll sync). Block-level lossless round-tripping preserves untouched blocks byte-for-byte so Git diffs stay clean.
-- **Typora & Obsidian-class ergonomics** — Live Markdown input rules (`# `, `> `, `- [ ] `, `**bold**`, `` ``` ``) with instant Backspace undo, slash command menu (`/`), selection bubble menu, floating heading outline, block handles, and smart pairs (including Persian guillemets `«»`).
-- **Persian & BiDi first** —
-  - Automatic per-block / per-line direction resolution using a **>50% RTL majority heuristic** that ignores Markdown prefixes and LTR islands.
-  - **Tri-state direction override** (`auto` → `rtl` → `ltr`) via `Ctrl+Shift+D`, persisted cleanly using Unicode `RLM` / `LRM` marks in source.
-  - LTR island isolation for inline code, URLs, identifiers, and math so parentheses and punctuation never jump across runs.
-  - First-class **ZWNJ (نیم‌فاصله)** shortcut (`Shift+Space`), subtle invisible-character visualization (`showInvisibles`), and AST-aware Persian paste normalization (`ي`/`ك` → `ی`/`ک`, optional digit conversion) that **never mutates code spans, fenced blocks, math, URLs, or JSX props**.
-- **Mermaid diagrams & KaTeX math** — Fenced `` ```mermaid `` blocks render lazily into sanitized SVGs in both WYSIWYG and preview. Inline (`$...$`) and display (`$$...$$`) math render live with KaTeX using bundled local fonts (zero external CDN requests).
-- **Rich Markdown & safe MDX** — Obsidian-style callouts (`> [!note]`, foldable `+`/`-`), GFM tables with column alignment, task lists, YAML frontmatter, and **allowlisted MDX components** with auto-generated props forms. HTML is sanitized via `hast-util-sanitize`; `import`/`export` and `{expressions}` are never `eval`ed at runtime.
-- **Plain `.md` or `.mdx` with one option** — Set `format: "md"` for plain CommonMark + GFM documents where `{braces}` and `<` remain ordinary text with zero MDX syntax errors.
-- **Container-responsive & themeable** — Powered by CSS Container Queries (`@container rst-editor`), toolbar overflow menus, collapsible Split tabs below `720px`, and `--rst-*` custom properties inside `@layer raasta`.
-- **Strict-CSP & VS Code Webview ready** — Uses constructable `adoptedStyleSheets` (or a `styleNonce` fallback), CSSOM style hydration, configurable `katexFontsUrl`, `onOpenLink`, and a built-in `VSCODE_THEME` variable bridge.
-
----
-
-## Installation
+The packages are available in this workspace. The first public npm release is pending.
+Use Node.js 22.18+, 24.11+, or 26+ with the pnpm version pinned in `package.json`.
 
 ```bash
-# Core editor + <raasta-editor> Web Component (zero framework dependencies)
-pnpm add @raasta/editor
-
-# Optional React wrapper (<RaastaEditor>, useRaastaEditor, reactComponent)
-pnpm add @raasta/react
-
-# Optional standalone SSR & DOM renderer (renderToHtml, renderToDom, createPreview)
-pnpm add @raasta/renderer
+git clone https://github.com/ahmz1833/raasta.git
+cd raasta
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-*(Works with `npm install`, `yarn add`, or `pnpm add`. Requires Node.js `>=20`.)*
+The [workbench](http://localhost:5173/) includes mixed-direction fixtures, an AST inspector, a source diff, resizable containers and mock asset adapters. Run `pnpm site:dev` for the public site and Lab.
 
----
+To try the packages in a separate app before publication, build and pack the workspace. Install the local tarballs together so the package manager can resolve their internal version references.
+
+```bash
+pnpm build
+mkdir -p /tmp/raasta-packages
+pnpm -r --filter './packages/*' pack --pack-destination /tmp/raasta-packages
+```
+
+In an ESM app using a bundler, set the math parser's KaTeX override **before the first install**. The workspace override does not travel with tarballs. Without it, `micromark-extension-math` currently installs an older KaTeX version flagged by npm audit.
+
+```bash
+npm pkg set 'overrides.micromark-extension-math.katex=^0.19.1'
+npm install /tmp/raasta-packages/*.tgz
+npm ls katex
+```
+
+Omit the React tarball for a framework-free installation. The editor automatically injects styles and uses the local KaTeX fonts by default.
+
+## Editing behavior
+
+- Switch between `wysiwyg`, `source` and `split`. The editor keeps untouched blocks byte-for-byte. When invalid source blocks a visual switch, `editor.setMode("wysiwyg")` returns `{ ok: false, diagnostics, mode }` and leaves the source available for repair.
+- In visual mode, type Markdown prefixes, use `/` to insert a block, or select text to reveal formatting commands. Click task checkboxes to update their Markdown. Tables support keyboard navigation.
+- Automatic direction uses the majority of prose letters per source line or visual block. Ties follow the first letter. The count includes link labels and excludes punctuation, Markdown prefixes, URLs, inline code and math.
+- **Ctrl+Shift+D** (Cmd+Shift+D on macOS) or the text direction button first forces the opposite of the natural direction, then forces the natural direction, then restores automatic detection. The editor stores one LRM (U+200E) or RLM (U+200F) after any Markdown block prefix. Returning to automatic removes the mark. Use `editor.exec("toggleDir", { dir: "auto" })` to clear an override directly.
+- **Shift+Space** inserts a zero-width non-joiner (U+200C). Paste normalization converts Arabic kaf and yeh in prose while protecting URLs, code, math and JSX props.
+- Mermaid fences render lazily in the visual editor and browser preview. Invalid diagrams keep their editable source. Server rendering leaves the fence as code. Math uses KaTeX.
+- Set `format: "md"` for plain Markdown. In MDX, the host registers components and their permitted props. The editor sanitizes HTML and never runs JavaScript from the document.
 
 ## Quick Start
 
-### Vanilla JavaScript / TypeScript
+### TypeScript
 
 ```ts
 import { createEditor } from "@raasta/editor";
@@ -59,13 +65,12 @@ const editor = createEditor(document.getElementById("editor")!, {
   locale: "fa",
   dir: "rtl",
   mode: "wysiwyg",
-  value: "# سلام دنیا\n\nمتن **فارسی** همراه با `createEditor()` و فرمول $E = mc^2$.",
+  value: "# Article\n\nTry **bold**, `createEditor()` and $E = mc^2$.",
   onChange(value) {
-    console.log("Updated source:", value);
+    console.log(value);
   },
 });
 
-// Switch modes or update any option dynamically at runtime
 editor.setMode("split");
 editor.updateOptions({
   theme: "dark",
@@ -90,7 +95,9 @@ Form-associated custom element that works in plain HTML, Rails, Django, Laravel,
     locale="fa"
     dir="rtl"
     mode="wysiwyg"
-  ># مقالهٔ تازه</raasta-editor>
+  >
+    <textarea># New article</textarea>
+  </raasta-editor>
 
   <button type="submit">Publish</button>
 </form>
@@ -103,7 +110,7 @@ import { useState } from "react";
 import { RaastaEditor } from "@raasta/react";
 
 export function ArticleEditor() {
-  const [content, setContent] = useState("# یادداشت جدید\n\nمتن **فارسی** با `React`.");
+  const [content, setContent] = useState("# New article");
 
   return (
     <RaastaEditor
@@ -124,10 +131,11 @@ You can also wrap React components as allowlisted MDX components with `reactComp
 Render Markdown/MDX safely on the server (`renderToHtml`, no DOM required) or hydrate interactive components and previews in the browser (`renderToDom`, `createPreview`):
 
 ```ts
-import { renderToHtml, renderToDom, rendererCss } from "@raasta/renderer";
+import { renderToHtml, renderToDom } from "@raasta/renderer";
 
 // Server-side HTML string (sanitized hast + KaTeX + BiDi dir attributes)
-const html = renderToHtml("# سلام\n\nفرمول $a^2 + b^2 = c^2$ در متن فارسی.", {
+const source = "# Geometry\n\n$a^2 + b^2 = c^2$";
+const html = renderToHtml(source, {
   locale: "fa",
   dir: "rtl",
   format: "mdx",
@@ -136,7 +144,6 @@ const html = renderToHtml("# سلام\n\nفرمول $a^2 + b^2 = c^2$ در مت�
 // Client-side DocumentFragment (mounts allowlisted components + resolves async URLs)
 const fragment = renderToDom(source, {
   locale: "fa",
-  components: [MyCalloutSpec],
 });
 document.getElementById("article")!.replaceChildren(fragment);
 ```
@@ -152,7 +159,7 @@ Start with one of five built-in presets and override any `features`, `chrome`, o
 | `cms` | `wysiwyg` | `wysiwyg`, `source`, `split` | Full toolbar, mode switcher, status bar — articles & CMS forms |
 | `obsidian` | `wysiwyg` | `wysiwyg`, `source` | No toolbar; slash menu, bubble menu, block handles — distraction-free notes |
 | `typora` | `wysiwyg` | `wysiwyg`, `source` | Chrome-less writing surface with a floating heading outline |
-| `compact` | `wysiwyg` | `wysiwyg` | Single-row compact toolbar, plain Markdown — comments, modals & drawers |
+| `compact` | `wysiwyg` | `wysiwyg` | Single-row compact toolbar, reduced feature set — comments, modals & drawers |
 | `source-only` | `source` | `source`, `split` | Compact toolbar with CodeMirror 6 + live preview |
 
 ### Key `features` Flags
@@ -173,7 +180,7 @@ createEditor(el, {
     // Persian & BiDi ergonomics
     zwnjShortcuts: true, // Shift+Space inserts ZWNJ
     showInvisibles: false, // Highlight ZWNJ, ZWJ, LRM, RLM, NBSP
-    normalizePersianOnPaste: true, // Arabic ي/ك -> Persian ی/ک outside code/math/URLs
+    normalizePersianOnPaste: true,
     pasteDigits: "keep", // "keep" | "persian" | "latin"
 
     // Source-mode (CodeMirror 6) view toggles
@@ -186,6 +193,8 @@ createEditor(el, {
 ```
 
 ---
+
+Use the **Source view options** toolbar menu in source and split modes, or call `editor.exec` with `toggleLineNumbers`, `toggleActiveLine`, `toggleWordWrap` or `toggleMonospace`. These preferences survive mode switches without changing the document. Use `editor.updateOptions({ features: { sourceWordWrap: false } })` to set a specific value.
 
 ## Styling & CSS `@layer raasta`
 
@@ -240,7 +249,7 @@ const editor = createEditor(document.getElementById("root")!, {
   theme: document.body.classList.contains("vscode-dark") ? "dark" : "light",
   // Honored for <style> fallbacks and Mermaid SVG <style> tags under strict CSP
   styleNonce: window.__CSP_NONCE__,
-  // Point KaTeX woff2 fonts to your webview URI (or omit to use bundled inline fonts)
+  // Point KaTeX woff2 fonts to your webview URI (or omit to use bundled local fonts)
   katexFontsUrl: window.__KATEX_FONTS_URI__,
   // Delegate external link clicks to the VS Code extension host
   onOpenLink(href) {
@@ -305,8 +314,10 @@ pnpm build
 # Run unit & golden fixture tests (Vitest)
 pnpm test
 
-# Run browser E2E tests (Playwright — Chromium & Firefox)
+# Run browser tests
+pnpm exec playwright install chromium firefox
 pnpm e2e
+pnpm --filter @raasta/site e2e
 
 # Build the public site
 pnpm site:build

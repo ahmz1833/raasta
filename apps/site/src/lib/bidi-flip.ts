@@ -11,7 +11,7 @@ export interface Run {
   island: number;
 }
 
-const DIGIT = /[0-9۰-۹٠-٩]/;
+const DIGIT = /[0-9\u06f0-\u06f9\u0660-\u0669]/;
 
 function classify(ch: string): RunKind {
   if (INVISIBLE_CHARS[ch]) return "invisible";
@@ -158,7 +158,7 @@ export class BidiStage {
       const b = toRects.get(i);
       if (!a || !b) return;
       const chip = h("span", { class: "bx-fly", "data-kind": r.kind, dir: r.kind === "rtl" ? "rtl" : "ltr" });
-      chip.textContent = r.kind === "space" ? " " : r.kind === "invisible" ? "" : r.text;
+      chip.textContent = r.kind === "space" ? "\u00a0" : r.kind === "invisible" ? "" : r.text;
       this.flight.append(chip);
       const ax = a.left - base.left;
       const ay = a.top - base.top;

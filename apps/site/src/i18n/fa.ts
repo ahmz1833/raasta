@@ -1,6 +1,9 @@
 import type { MessageKey } from "./en";
 
 export const fa: Partial<Record<MessageKey, string>> = {
+  "brand.fa": "راستا",
+  "language.fa": "ا",
+  "vscode.exampleTitle": "یادداشت‌های پروژه",
   "meta.title": "راستا — ویرایشگر مارک‌داون و MDX، از اول برای فارسی",
   "meta.description":
     "ویرایشگر مارک‌داون و MDX مستقل از فریم‌ورک، ساخته‌شده برای فارسی و متن راست‌به‌چپ و دوسویه: حالت‌های WYSIWYG، کد و دوبخشی، کامپوننت‌های امن MDX و نیم‌فاصلهٔ بی‌نقص.",
@@ -83,7 +86,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
     "متنی که از صفحه‌کلید عربی یا وب می‌آید ي و ك با خود دارد. راستا آن‌ها را به ی و ک فارسی تبدیل می‌کند — اما هرگز درون کد، نشانی‌ها یا ویژگی‌های کامپوننت.",
   "persian.prefix.title": "خط‌هایی که با کد یا پیوند شروع می‌شوند",
   "persian.prefix.body":
-    "⟦dir=auto⟧ به نخستین حرف قوی اعتماد می‌کند؛ پس خط فارسی‌ای که با ⟦npm⟧، یک پیوند یا تصویر شروع شود چپ‌به‌راست نمایش داده می‌شود. راستا پیش از تصمیم، پیشوندهای مارک‌داون و جزیره‌های چپ‌به‌راست را نادیده می‌گیرد.",
+    "⟦dir=auto⟧ جهت را با نخستین حرف قوی تعیین می‌کند. راستا نشانه‌های مارک‌داون، کد، فرمول و نشانی پیوندها را کنار می‌گذارد. اگر بیش از نیمی از حروف متن راست‌به‌چپ باشند، خط را راست‌به‌چپ نمایش می‌دهد.",
   "persian.baseline": "فیلد سادهٔ مرورگر",
   "persian.baselineSub": "dir=auto، بدون مدیریت متن دوسویه",
   "persian.raasta": "راستا",
@@ -160,6 +163,8 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "presets.source-only.body": "ویرایش کد با CodeMirror و پیش‌نمایش زنده، برای کسانی که به مارک‌داون فکر می‌کنند.",
 
   "fit.kicker": "واکنش‌گرا به ظرف",
+  "fit.tabs": "نمای دوبخشی ← زبانه‌ها",
+  "fit.split": "نمای دوبخشی کامل",
   "fit.title": "در کشو جا می‌شود. نمایشگر را پر می‌کند.",
   "fit.lede":
     "راستا به ظرف خودش واکنش نشان می‌دهد، نه به پنجره: نوار ابزار در منوی «بیشتر» جمع می‌شود و نمای دوبخشی زیر ۷۲۰ پیکسل زبانه‌ای می‌شود. دستگیره را بکشید.",
@@ -184,8 +189,8 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "vscode.badge": "در نقشهٔ راه",
 
   "install.kicker": "شروع کنید",
-  "install.title": "نصب در یک دقیقه.",
-  "install.lede": "یک بسته برای ویرایشگر و کامپوننت وب، یک پوستهٔ نازک برای React و گزینه‌های ساده برای بقیه.",
+  "install.title": "راستا را روی رایانهٔ خود اجرا کنید.",
+  "install.lede": "تا پیش از انتشار نخستین نسخه در npm، مخزن را بگیرید و ویرایشگر، کامپوننت وب و نسخهٔ React را امتحان کنید.",
   "install.tabs": "نمونه‌های کاربرد",
   "install.tab.install": "نصب",
   "install.tab.vanilla": "جاوااسکریپت خالص",
@@ -218,7 +223,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "footer.docs": "مستندات",
   "footer.explore": "بیشتر",
   "footer.source": "کد منبع",
-  "footer.npm": "بستهٔ npm",
+  "footer.setup": "راه‌اندازی محلی",
   "footer.issues": "گزارش مشکل",
   "footer.license": "مجوز MIT",
   "footer.readme": "شروع به کار",

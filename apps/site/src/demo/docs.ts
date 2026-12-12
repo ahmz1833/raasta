@@ -3,6 +3,18 @@ import type { MessageKey } from "../i18n";
 /** The sentence shown in the hero BiDi strip: Persian + English + code + punctuation. */
 export const HERO_STRIP_TEXT = "ویرایشگر Raasta با تابع `render(doc)` متن‌های دوزبانه را دقیق می‌چیند.";
 
+interface KeyBeat {
+  key: string;
+  labelKey: MessageKey;
+  snippet: string;
+}
+
+export const AUTOTYPE_BEATS: KeyBeat[] = [
+  { key: "Shift+Space", labelKey: "hero.keyZwnj", snippet: "\n\n**می‌توانید** همین‌جا بنویسید — " },
+  { key: "`code`", labelKey: "hero.keyBold", snippet: "کد `align()` " },
+  { key: "> ", labelKey: "hero.keyQuote", snippet: "و نیم‌فاصله‌ها سر جایشان می‌مانند." },
+];
+
 /** Default rich MDX document for the hero editor and the Lab welcome view. */
 export const WELCOME_DOC = `# به راستا خوش آمدید
 
@@ -56,7 +68,7 @@ export const BUG_CASES: Record<BugId, BugCase> = {
     mode: "wysiwyg",
     text: `مستندات کامل در نشانی https://ahmz1833.github.io/raasta/ قرار دارد.
 
-همچنین می‌توانید بستهٔ \`@raasta/core\` را با دستور \`pnpm add @raasta/editor\` نصب کنید.`,
+برای اجرای ویرایشگر از دستور \`pnpm dev\` در پوشهٔ \`raasta\` استفاده کنید.`,
   },
   newline: {
     id: "newline",

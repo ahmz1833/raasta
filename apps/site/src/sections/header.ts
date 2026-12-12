@@ -3,7 +3,7 @@ import { $, $$ } from "../lib/dom";
 import { transition } from "../lib/motion";
 import { setTheme, theme } from "../lib/theme";
 
-const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const FA_DIGITS = "\u06f0\u06f1\u06f2\u06f3\u06f4\u06f5\u06f6\u06f7\u06f8\u06f9";
 const toFaDigits = (s: string) => s.replace(/\d/g, (d) => FA_DIGITS[Number(d)]!);
 
 function syncLocalizedNumbers(): void {
