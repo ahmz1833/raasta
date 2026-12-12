@@ -1,5 +1,12 @@
+import type { BlockDirection, TextDirection } from "@raasta/core";
+import { directionIconPath } from "@raasta/wysiwyg";
+
 const svg = (body: string) =>
   `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+export function directionIcon(dir: TextDirection, override: BlockDirection = "auto"): string {
+  return svg(`<path d="${directionIconPath(dir, override)}"/>`);
+}
 
 /** Built-in 20px stroke icons. Keys are toolbar item ids. */
 export const ICONS: Record<string, string> = {
@@ -27,7 +34,6 @@ export const ICONS: Record<string, string> = {
   component: svg('<path d="M7 4 3 7.5 7 11M13 4l4 3.5-4 3.5"/><path d="M5 16h10" /><path d="M11 2.5 9 12.5"/>'),
   frontmatter: svg('<path d="M5 3h7l3 3v11H5z"/><path d="M12 3v3h3M8 10h4M8 13h4"/>'),
   insertZwnj: svg('<path d="M10 3v14" stroke-dasharray="2 2"/><path d="M3 7c0 3 1 4 3.5 4M17 7c0 3-1 4-3.5 4"/>'),
-  toggleDir: svg('<path d="M9 4h7M12 4v9M9 4a3 3 0 0 0 0 6h3"/><path d="M15 16H4m2.5-2.5L4 16l2.5 2.5"/>'),
   toggleInvisibles: svg('<path d="M10 4v12M14 4v12"/><path d="M15.5 4H9a3.5 3.5 0 0 0 0 7h1"/>'),
   clearFormatting: svg('<path d="M5 4h10M10 4 7.5 16"/><path d="m12 12 4 4M16 12l-4 4"/>'),
   fullscreen: svg('<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>'),

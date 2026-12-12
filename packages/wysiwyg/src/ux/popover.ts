@@ -27,14 +27,14 @@ export function floatingHost(view: EditorView): HTMLElement {
   return (dom.closest(".rst-editor") as HTMLElement | null) ?? dom.parentElement ?? dom.ownerDocument.body;
 }
 
-/** Visible area menus must stay inside: the editor root clipped to the viewport. */
+/** Keep floating controls off the toolbar and status bar, even on the first and last lines. */
 export function boundaryFor(view: EditorView): Box {
   const dom = view.dom as HTMLElement;
   const win = dom.ownerDocument.defaultView;
   const vw = win?.innerWidth || dom.ownerDocument.documentElement.clientWidth || 1024;
   const vh = win?.innerHeight || dom.ownerDocument.documentElement.clientHeight || 768;
   const viewport: Box = { left: 0, top: 0, right: vw, bottom: vh };
-  const root = dom.closest(".rst-editor") as HTMLElement | null;
+  const root = dom.closest<HTMLElement>(".rst-main, .rst-editor");
   if (!root) return viewport;
   const r = root.getBoundingClientRect();
   if (r.width === 0 && r.height === 0) return viewport;

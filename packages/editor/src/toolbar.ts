@@ -8,8 +8,9 @@ import {
   type SelectionInfo,
   type ToolbarItemSpec,
 } from "@raasta/core";
+import { directionIconPath } from "@raasta/wysiwyg";
 import { formatShortcut, h, icon } from "./dom.js";
-import { FLIP_IN_RTL, ICONS } from "./icons.js";
+import { directionIcon, FLIP_IN_RTL, ICONS } from "./icons.js";
 import { openMenu, type MenuEntry, type OpenMenu } from "./menu.js";
 
 export interface ToolbarHost {
@@ -255,7 +256,7 @@ export class Toolbar {
         "aria-expanded": isHeading ? "false" : undefined,
         tabindex: -1,
       },
-      icon(doc, ext?.icon ?? ICONS[id] ?? ICONS.component, FLIP_IN_RTL.has(id)),
+      icon(doc, ext?.icon ?? (isToggleDir ? directionIcon(initialDir) : ICONS[id]) ?? ICONS.component, FLIP_IN_RTL.has(id)),
       isHeading ? icon(doc, ICONS.chevronDown) : null,
       isToggleDir ? h(doc, "span", { class: "rst-dir-badge", dir: "ltr" }, initialDir.toUpperCase()) : null,
     );
@@ -361,9 +362,14 @@ export class Toolbar {
         continue;
       }
       const id = it.id;
+      const direction = id === "toggleDir";
+      const label = direction ? it.el.getAttribute("aria-label") : null;
+      const itemIcon = direction
+        ? directionIcon(st?.selection?.dir ?? this.host.options().dir, st?.selection?.dirOverride)
+        : ICONS[id];
       entries.push({
-        label: this.labelFor(id),
-        icon: this.host.extensionItem(id)?.icon ?? ICONS[id] ?? ICONS.component,
+        label: label ?? this.labelFor(id),
+        icon: this.host.extensionItem(id)?.icon ?? itemIcon ?? ICONS.component,
         flipIcon: FLIP_IN_RTL.has(id),
         shortcut: shortcutFor(id),
         attrs: { "data-command": id },
@@ -442,6 +448,9 @@ export class Toolbar {
         const effectiveDir = state.selection?.dir ?? this.host.options().dir;
         const override = state.selection?.dirOverride ?? "auto";
         const forced = override !== "auto";
+        if ((btn.dataset.dir !== effectiveDir || btn.dataset.dirOverride !== override) && !this.host.extensionItem(id)?.icon) {
+          btn.querySelector("path")?.setAttribute("d", directionIconPath(effectiveDir, override));
+        }
         btn.dataset.dir = effectiveDir;
         btn.dataset.dirOverride = override;
         btn.setAttribute("aria-pressed", String(forced));
@@ -456,6 +465,7 @@ export class Toolbar {
             : override === "ltr"
               ? t("dir.forceLtr")
               : `${t(`dir.${effectiveDir}`)} (${t("dir.auto")})`;
+        btn.setAttribute("aria-label", `${label} — ${stateText}`);
         btn.title = `${label} — ${stateText}${shortcut ? ` (${shortcut})` : ""}`;
         continue;
       }

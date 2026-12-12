@@ -25,6 +25,9 @@ for (const mode of ["source", "wysiwyg"] as const) {
     await focusEnd(page, mode);
     const button = page.locator(`${SEL.toolbar} button[data-command="toggleDir"]`);
     const block = page.locator(mode === "source" ? SEL.sourceLine : `${SEL.wysiwyg} p`);
+    const path = button.locator("svg path");
+    const auto = await path.getAttribute("d");
+    const icons = new Set<string | null>();
     for (const control of ["keyboard", "toolbar"]) {
       for (const [mark, override, dir] of [
         [LRM, "ltr", "ltr"],
@@ -37,8 +40,15 @@ for (const mode of ["source", "wysiwyg"] as const) {
         await expect(block).toHaveCSS("direction", dir);
         await expect(button).toHaveAttribute("data-dir-override", override);
         await expect(button).toHaveAttribute("aria-pressed", String(override !== "auto"));
+        const current = await path.getAttribute("d");
+        icons.add(current);
+        if (override === "auto") expect(current).toBe(auto);
       }
+      expect(icons.size).toBe(3);
     }
+    await loadText(page, "English text");
+    await expect(button).toHaveAttribute("data-dir", "ltr");
+    await expect(path).not.toHaveAttribute("d", auto!);
   });
 
   test(`${mode} replaces conflicting marks inside Markdown structures across mode changes`, async ({ page }) => {
@@ -89,4 +99,25 @@ test("the 30% RTL threshold determines direction across source, preview and rich
   const paragraphs = page.locator(`${SEL.wysiwyg} p`).filter({ hasText: "متن فارسی" });
   await expect(paragraphs).toHaveCount(mixed.length);
   for (const block of await paragraphs.all()) await expect(block).toHaveCSS("direction", "rtl");
+});
+
+test("floating and overflow menus use the same direction icon as the toolbar", async ({ page }) => {
+  await openWorkbench(page, { mode: "wysiwyg", locale: "en", width: 380 });
+  await loadText(page, "English");
+  await focusEnd(page, "wysiwyg");
+  await page.keyboard.press("Shift+Home");
+  const button = 'button[data-command="toggleDir"]';
+  const toolbar = page.locator(SEL.toolbar).locator(button);
+  const bubble = page.locator(SEL.bubbleMenu).locator(button);
+  await expect(bubble).toBeVisible();
+  const auto = (await toolbar.locator("path").getAttribute("d"))!;
+  await expect(bubble.locator("path")).toHaveAttribute("d", auto);
+  await bubble.click();
+  await expect(toolbar).toHaveAttribute("data-dir-override", "rtl");
+  await expect(toolbar.locator("path")).not.toHaveAttribute("d", auto);
+  const forced = (await toolbar.locator("path").getAttribute("d"))!;
+  await page.locator(SEL.toolbarMore).click();
+  const overflow = page.locator(SEL.overflowMenu).locator(button);
+  await expect(overflow.locator("path")).toHaveAttribute("d", forced);
+  await expect(overflow).toContainText("RLM");
 });

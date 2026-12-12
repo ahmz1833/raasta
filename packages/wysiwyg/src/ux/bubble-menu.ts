@@ -2,7 +2,7 @@ import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type { CommandId } from "@raasta/core";
 import type { WysiwygPluginContext } from "./contract.js";
-import { createIcon } from "./icons.js";
+import { createIcon, directionIconPath } from "./icons.js";
 import { linkPopoverKey } from "./link-popover-state.js";
 import { boundaryFor, mountFloating, placeFloating, rangeBox, trackViewport } from "./popover.js";
 import { focusWithin, onFocusChange, type UxRuntime } from "./runtime.js";
@@ -153,7 +153,18 @@ class BubbleMenuView {
     this.dom.setAttribute("aria-label", this.ctx.engine.t("menu.bubble.label"));
     const info = this.runtime.selection(state);
     for (const { el, item } of this.buttons) {
-      const label = this.ctx.engine.t(item.key);
+      let label = this.ctx.engine.t(item.key);
+      if (item.id === "toggleDir") {
+        const { dir, dirOverride } = info;
+        el.dataset.dir = dir;
+        el.dataset.dirOverride = dirOverride;
+        el.querySelector("path")?.setAttribute("d", directionIconPath(dir, dirOverride));
+        const t = this.ctx.engine.t;
+        const stateLabel = dirOverride === "auto"
+          ? `${t(`dir.${dir}`)} (${t("dir.auto")})`
+          : t(dirOverride === "rtl" ? "dir.forceRtl" : "dir.forceLtr");
+        label += ` — ${stateLabel}`;
+      }
       el.setAttribute("aria-label", label);
       el.title = label;
       el.hidden = item.visible ? !item.visible(this.ctx) : false;

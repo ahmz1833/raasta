@@ -1,3 +1,11 @@
+import type { BlockDirection, TextDirection } from "@raasta/core";
+
+export function directionIconPath(direction: TextDirection, override: BlockDirection): string {
+  const glyph = override === "auto" ? "M6.5 11 10 3l3.5 8M8 8h4" : "M11 3v8M14 3v8M15 3H8a2.5 2.5 0 0 0 0 5h3";
+  const arrow = direction === "rtl" ? "M17 16H3m3-3-3 3 3 3" : "M3 16h14m-3-3 3 3-3 3";
+  return glyph + arrow;
+}
+
 /** Built-in icons as path data; rendered with DOM APIs (no markup parsing). */
 const PATHS: Record<string, string> = {
   bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z",
@@ -6,7 +14,7 @@ const PATHS: Record<string, string> = {
   code: "m16 18 6-6-6-6M8 6l-6 6 6 6",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
   inlineMath: "M18 7V4H6l6 8-6 8h12v-3",
-  toggleDir: "M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4",
+  toggleDir: directionIconPath("ltr", "auto"),
   clearFormatting: "M4 7V4h16v3M9 20h6M12 4v16M3 3l18 18",
   paragraph: "M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13",
   bulletList: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
@@ -69,7 +77,7 @@ export function createIcon(doc: Document, name: string): Element {
   }
   const svg = doc.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", "rst-icon");
-  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("viewBox", name === "toggleDir" ? "0 0 20 20" : "0 0 24 24");
   svg.setAttribute("width", "16");
   svg.setAttribute("height", "16");
   svg.setAttribute("fill", "none");
