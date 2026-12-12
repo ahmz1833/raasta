@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [v0.3.0](https://github.com/ahmz1833/raasta/releases/tag/v0.3.0) — 2026-12-12
+
 - Enable `features.justifyParagraphs` for justified paragraphs in visual editing and split preview. Standalone renderers accept `justifyParagraphs`. Both default to off.
 - The toolbar now moves complete commands into the overflow menu. Mode buttons use labeled icons and a high-contrast active state. Image, link and component dialogs have clearer actions and respect reduced motion.
 - RTL tables put the first column on the right in visual editing and preview. Wide preview tables have a visible scroll control, and foldable callouts show their open or closed state.
@@ -13,6 +15,32 @@
 - In source mode, consecutive Markdown heading markers stay aligned with their selection highlights in RTL text, including when using programming fonts with ligatures.
 - Fenced code now uses the same language registry in visual editing, source and preview. Python, Bash and the other languages in the picker have syntax colors for light and dark themes.
 - Typing a backtick on selected text creates inline code. Opening brackets and quotes wrap selected text, including after Select All. One undo restores the original content.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- add paragraph justification and improve BiDi editing and split view ([44cd0d3](https://github.com/ahmz1833/raasta/commit/44cd0d3472cff65f6ccc3494e10503347e6409a5))
+- add paragraph justification and improve RTL tables and callouts ([1558a06](https://github.com/ahmz1833/raasta/commit/1558a06dbeeb4b3dafc32324ead33c0713d9d6df))
+
+### Fixes
+
+- preserve focus across toolbar resizing and keep node dialogs usable ([c1dbe53](https://github.com/ahmz1833/raasta/commit/c1dbe5324d1a14cb4d30fd34aef306aa8aca8d5f))
+- fit complete toolbar actions and improve insertion dialogs ([e84d399](https://github.com/ahmz1833/raasta/commit/e84d3992abd7b401ee136fe56e2a63a5a82f1f4d))
+- keep adjacent JSX shortcuts in visual order in RTL text ([9df7677](https://github.com/ahmz1833/raasta/commit/9df76771eb0fef09a0e81791f3a50eeffc726b01))
+- highlight fenced code and wrap text selections without data loss ([37079a2](https://github.com/ahmz1833/raasta/commit/37079a2639ac91ba43a2ca93dbbb3943f3fe338d))
+- align repeated Markdown hashes with RTL text selections ([9d01b60](https://github.com/ahmz1833/raasta/commit/9d01b6093d43d2ec28e098155bc238c078fb4558))
+- default to English LTR layout and keep line numbers on automatic direction ([366ad7d](https://github.com/ahmz1833/raasta/commit/366ad7dd61c1e2e55268f6f15b445c70e6891066))
+
+### Other changes
+
+- verify scroll geometry reuse and invalidation ([ff5bca8](https://github.com/ahmz1833/raasta/commit/ff5bca829be986cb48a63e79b2e708977267dd2b))
+- reduce split view work and synchronize document boundaries ([ddcb559](https://github.com/ahmz1833/raasta/commit/ddcb559a56aa4f694cec8ea245d2293f3a6f990a))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.2.0...v0.3.0)
+
+</details>
 
 ## [v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/v0.2.0) — 2026-12-12
 
