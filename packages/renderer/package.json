@@ -40,7 +40,7 @@
     }
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsc --emitDeclarationOnly --declarationMap false --composite false",
     "test": "vitest run --project renderer"
   },
   "dependencies": {

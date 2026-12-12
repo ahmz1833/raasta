@@ -19,7 +19,7 @@
     "site:dev": "pnpm --filter @raasta/site dev",
     "site:build": "pnpm --filter @raasta/site build",
     "build": "pnpm -r --filter './packages/*' build",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b --emitDeclarationOnly --declarationMap false",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:update": "vitest run -u",
@@ -33,13 +33,13 @@
   },
   "devDependencies": {
     "@changesets/cli": "^3.1.0",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
-    "jsdom": "^31.1.0",
+    "jsdom": "^31.2.0",
     "prettier": "^3.10.2",
     "tsup": "^9.0.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }

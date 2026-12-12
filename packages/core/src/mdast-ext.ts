@@ -1,8 +1,8 @@
 import type { BlockContent, Data, DefinitionContent, Parent } from "mdast";
-import type {} from "mdast-util-math";
-import type {} from "mdast-util-mdx";
-import type {} from "mdast-util-gfm";
-import type {} from "mdast-util-frontmatter";
+export type {} from "mdast-util-math";
+export type {} from "mdast-util-mdx";
+export type {} from "mdast-util-gfm";
+export type {} from "mdast-util-frontmatter";
 
 export interface CalloutData extends Data {
   /** Kind as written in source when it differs from the lowercased `kind` (e.g. GitHub's `[!NOTE]`). */
