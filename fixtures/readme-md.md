@@ -47,4 +47,4 @@ const editor = createEditor(document.getElementById("app")!, {
 
 ---
 
-مجوز: MIT © 2024–۱۴۰۳
+مجوز: GPL-3.0-only
