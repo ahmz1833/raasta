@@ -28,6 +28,7 @@ export class SplitView {
   private offEngineScroll: (() => void) | null = null;
   private offPreviewScroll: () => void;
   private lead: { side: "engine" | "preview"; at: number } | null = null;
+  private selectedLine: number | null = null;
   private dragCleanup: (() => void) | null = null;
   scrollSync: boolean;
 
@@ -66,6 +67,16 @@ export class SplitView {
     this.divider.addEventListener("pointerdown", (e) => this.startDrag(e));
     this.divider.addEventListener("keydown", (e) => this.onDividerKey(e));
     this.offPreviewScroll = this.preview.onScroll((line) => this.fromPreview(line));
+    this.preview.onSourceSelect((line, intent) => {
+      if (this.collapsed && this.tab === "preview") {
+        this.selectedLine = line;
+        if (intent === "open") this.setTab("source");
+        return;
+      }
+      // Keep the browser selection in the preview so the user can still copy it.
+      this.lead = { side: "preview", at: Date.now() };
+      this.host.engine()?.setCursorLine(line);
+    });
   }
 
   /** Call after the engine is (re)attached so its scroll feeds the preview. */
@@ -92,6 +103,7 @@ export class SplitView {
   }
 
   update(value: string) {
+    this.selectedLine = null;
     this.preview.update(value);
   }
 
@@ -159,6 +171,8 @@ export class SplitView {
       this.tab = "source";
       this.el.dataset.tab = "source";
       this.syncTabs();
+      if (this.selectedLine != null) this.host.engine()?.setCursorLine(this.selectedLine);
+      this.selectedLine = null;
     }
   }
 
@@ -174,6 +188,7 @@ export class SplitView {
     if (tab === this.tab) return;
     const engine = this.host.engine();
     if (tab === "preview") {
+      this.selectedLine = null;
       const line = engine?.getTopLine() ?? 1;
       this.preview.update(this.host.getValue());
       this.preview.flush();
@@ -185,7 +200,9 @@ export class SplitView {
       this.tab = tab;
       this.el.dataset.tab = tab;
       // Engine stayed mounted while hidden, so its cursor and history are intact.
-      engine?.scrollToLine(Math.max(1, Math.floor(line)));
+      if (this.selectedLine != null) engine?.setCursorLine(this.selectedLine);
+      else engine?.scrollToLine(Math.max(1, Math.floor(line)));
+      this.selectedLine = null;
       engine?.focus();
     }
     this.syncTabs();

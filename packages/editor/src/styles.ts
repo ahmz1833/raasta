@@ -405,6 +405,7 @@ ${LIGHT}
   padding: var(--rst-pad-block) var(--rst-pad-inline);
   outline: none;
 }
+.rst-editor:not([data-sized="true"]) .rst-split-source .rst-source > .cm-editor,
 .rst-editor:not([data-sized="true"]) .rst-split-preview .rst-preview { max-height: 80vh; }
 .rst-split-divider {
   position: relative;

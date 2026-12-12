@@ -426,6 +426,9 @@ async function bootLab(): Promise<void> {
   });
 
   if (editor) {
+    preview.onSourceSelect((line) => {
+      if (editor && editor.getMode() !== "wysiwyg") editor.getEngine()?.setCursorLine(line);
+    });
     editor.on("modeChange", ({ mode }) => {
       state.mode = mode;
       updateSegmented();

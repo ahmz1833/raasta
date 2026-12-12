@@ -1,3 +1,4 @@
+import { observeSelection, type SourceSelect } from "./preview-selection.js";
 import type { Root, RootContent } from "mdast";
 import type { TextDirection } from "@raasta/core";
 import { resolveRenderContext, type RenderContext, type RenderOptions } from "./options.js";
@@ -11,6 +12,7 @@ export interface PreviewHandle {
   scrollToLine(line: number): void;
   getTopLine(): number;
   onScroll(cb: (topLine: number) => void): () => void;
+  onSourceSelect(cb: SourceSelect): () => void;
   setOptions(options: RenderOptions): void;
   destroy(): void;
   /** Additive (Track D): render a pending `update()` synchronously. */
@@ -152,6 +154,7 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
   let lastRenderMs = 0;
   let programmaticTop: number | null = null;
   let programmaticAt = 0;
+  const selectionObservers = new Set<() => void>();
   const scrollListeners = new Set<(line: number) => void>();
   let cancelScroll: (() => void) | null = null;
 
@@ -505,6 +508,14 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       scrollListeners.add(cb);
       return () => scrollListeners.delete(cb);
     },
+    onSourceSelect(cb) {
+      const stop = observeSelection(content, () => rendered, cb);
+      selectionObservers.add(stop);
+      return () => {
+        stop();
+        selectionObservers.delete(stop);
+      };
+    },
     setOptions(next) {
       opts = { ...opts, ...next };
       ctx = resolveRenderContext(opts);
@@ -528,6 +539,8 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       dom.removeEventListener("scroll", onDomScroll);
       clearBlocks();
       scrollListeners.clear();
+      for (const stop of selectionObservers) stop();
+      selectionObservers.clear();
       dom.remove();
     },
   };

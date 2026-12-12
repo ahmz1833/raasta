@@ -207,7 +207,7 @@ function handlers(st: BuildState): Record<string, Handler> {
   };
 }
 
-function annotateLines(tree: HastRoot): void {
+function annotateLines(tree: HastRoot, nested: boolean): void {
   const mark = (el: Element) => {
     const pos = el.position;
     if (!pos) return;
@@ -216,7 +216,8 @@ function annotateLines(tree: HastRoot): void {
   };
   for (const child of tree.children) if (child.type === "element") mark(child);
   const walk = (node: Nodes) => {
-    if (node.type === "element" && (node.tagName === "tr" || node.tagName === "li")) mark(node);
+    if (node.type === "element" && (node.tagName === "tr" || node.tagName === "li" ||
+      (nested && /^(p|pre|h[1-6])$/.test(node.tagName)))) mark(node);
     if ("children" in node) for (const c of node.children) walk(c as Nodes);
   };
   walk(tree);
@@ -256,7 +257,7 @@ export function buildHast(tree: Root, ctx: RenderContext, mode: "html" | "dom", 
     },
   }) as HastRoot;
   if (hast.type !== "root") hast = { type: "root", children: [hast as unknown as ElementContent] };
-  if (ctx.sourceLines) annotateLines(hast);
+  if (ctx.sourceLines) annotateLines(hast, ctx.target === "editor");
   if (st.hasRaw) hast = raw(hast) as HastRoot;
   if (ctx.resolveUrl) resolveImages(hast, ctx.resolveUrl, mode, st);
   hast = sanitizeTree(hast, ctx.schema);
