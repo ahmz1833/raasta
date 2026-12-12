@@ -91,8 +91,6 @@ const CONTENT_CSS = /* css */ `
   direction: ltr;
   white-space: break-spaces;
   overflow-wrap: anywhere;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 .rst-content a[dir="ltr"] { unicode-bidi: isolate; }
 .rst-content sup, .rst-content sub { line-height: 0; }

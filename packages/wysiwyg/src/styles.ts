@@ -55,8 +55,6 @@ export const wysiwygCoreCss = /* css */ `
   direction: ltr;
   white-space: break-spaces;
   overflow-wrap: anywhere;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 .rst-wysiwyg .ProseMirror blockquote {
   margin-block: 1.35em 1.1em;

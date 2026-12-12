@@ -168,3 +168,17 @@ test("inline code wraps inside its paragraph and preserves source in both direct
   await setMode(page, "source");
   expect(await getValue(page)).toBe(text);
 });
+
+test("a 360px embed reserves inline padding only at the start and end of long code", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openWorkbench(page, { mode: "wysiwyg", locale: "en", width: "100%" });
+  await loadText(page, "Long token `" + "name".repeat(150) + "` end");
+  const paragraph = page.locator(SEL.wysiwyg + " p");
+  await paragraph.evaluate((el) => {
+    el.style.width = "286px";
+    el.style.fontFamily = "system-ui, sans-serif";
+    el.style.setProperty("--rst-font-mono", "monospace");
+  });
+  await expect(paragraph.locator("code")).toHaveCSS("box-decoration-break", "slice");
+  expect(await paragraph.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+});
