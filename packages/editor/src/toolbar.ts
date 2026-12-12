@@ -36,7 +36,24 @@ export interface ToolbarState {
 
 /** Ids handled by the shell itself rather than the engine. */
 const CHROME_IDS = new Set(["mode", "fullscreen", "help"]);
-const ALWAYS_ENABLED = new Set(["mode", "fullscreen", "help", "toggleInvisibles"]);
+const ALWAYS_ENABLED = new Set([
+  "mode",
+  "fullscreen",
+  "help",
+  "toggleInvisibles",
+  "toggleLineNumbers",
+  "toggleActiveLine",
+  "toggleWordWrap",
+  "toggleMonospace",
+]);
+const SOURCE_OPTION_COMMANDS: CommandId[] = [
+  "toggleLineNumbers",
+  "toggleActiveLine",
+  "toggleWordWrap",
+  "toggleMonospace",
+  "toggleInvisibles",
+];
+const EMPTY_ICON = '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"></svg>';
 
 /**
  * How many leading items fit. Widths include each item's gap. The "More" button is only
@@ -76,6 +93,7 @@ export class Toolbar {
   private itemsEl: HTMLElement;
   private endEl: HTMLElement;
   private moreBtn: HTMLButtonElement;
+  private sourceOptionsBtn: HTMLButtonElement;
   private modeSwitch: HTMLElement | null = null;
   private menu: OpenMenu | null = null;
   private hiddenFrom = Infinity;
@@ -116,8 +134,27 @@ export class Toolbar {
     );
     this.moreBtn.addEventListener("mousedown", (e) => e.preventDefault());
     this.moreBtn.addEventListener("click", () => this.toggleOverflowMenu());
+    this.sourceOptionsBtn = h(
+      doc,
+      "button",
+      {
+        type: "button",
+        class: "rst-toolbar-btn rst-toolbar-dropdown rst-source-options-btn",
+        "data-command": "sourceOptions",
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        "aria-label": t("toolbar.sourceOptions"),
+        title: t("toolbar.sourceOptions"),
+        tabindex: -1,
+        hidden: !(host.getMode() === "source" || host.getMode() === "split"),
+      },
+      icon(doc, ICONS.sourceOptions),
+      icon(doc, ICONS.chevronDown),
+    );
+    this.sourceOptionsBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    this.sourceOptionsBtn.addEventListener("click", () => this.toggleSourceOptionsMenu());
     this.el.append(this.itemsEl, this.endEl);
-    this.endEl.append(this.moreBtn);
+    this.endEl.append(this.moreBtn, this.sourceOptionsBtn);
     this.build();
     this.el.addEventListener("keydown", (e) => this.onKey(e));
     this.el.addEventListener("focusin", (e) => this.onFocusIn(e));
@@ -141,6 +178,7 @@ export class Toolbar {
         hasMode = true;
         continue;
       }
+      if (id === "sourceOptions") continue;
       const btn = this.button(id);
       if (btn) this.items.push({ id, el: btn, separator: false });
     }
@@ -198,6 +236,8 @@ export class Toolbar {
     const label = this.labelFor(id);
     const shortcut = ext?.shortcut ?? shortcutFor(id);
     const isHeading = id === "heading";
+    const isToggleDir = id === "toggleDir";
+    const initialDir = this.host.options().dir;
     const btn = h(
       doc,
       "button",
@@ -205,6 +245,8 @@ export class Toolbar {
         type: "button",
         class: isHeading ? "rst-toolbar-btn rst-toolbar-dropdown" : "rst-toolbar-btn",
         "data-command": id,
+        "data-dir": isToggleDir ? initialDir : undefined,
+        "data-dir-override": isToggleDir ? "auto" : undefined,
         "aria-label": label,
         title: shortcut ? `${label} (${shortcut})` : label,
         "aria-pressed": isHeading || id === "help" ? undefined : "false",
@@ -214,6 +256,7 @@ export class Toolbar {
       },
       icon(doc, ext?.icon ?? ICONS[id] ?? ICONS.component, FLIP_IN_RTL.has(id)),
       isHeading ? icon(doc, ICONS.chevronDown) : null,
+      isToggleDir ? h(doc, "span", { class: "rst-dir-badge", dir: "ltr" }, initialDir.toUpperCase()) : null,
     );
     // Keep the engine's selection: toolbar clicks must not steal focus from the editing surface.
     btn.addEventListener("mousedown", (e) => e.preventDefault());
@@ -258,6 +301,35 @@ export class Toolbar {
     this.menu = openMenu(this.host.layer, anchor, "heading", this.headingEntries(), {
       rtl: this.host.options().uiDir === "rtl",
       label: this.host.t("cmd.heading"),
+      onClose: () => (this.menu = null),
+    });
+  }
+
+  sourceOptionEntries(): MenuEntry[] {
+    const st = this.lastState;
+    return SOURCE_OPTION_COMMANDS.map((id) => {
+      const pressed = st ? st.active(id) : false;
+      return {
+        label: this.labelFor(id),
+        icon: pressed ? ICONS.check : EMPTY_ICON,
+        shortcut: shortcutFor(id),
+        attrs: { "data-command": id },
+        pressed,
+        disabled: st ? !st.can(id) : false,
+        run: () => this.host.run(id, this.sourceOptionsBtn),
+      };
+    });
+  }
+
+  private toggleSourceOptionsMenu() {
+    if (this.menu?.el.dataset.menu === "source-options") {
+      this.closeMenu();
+      return;
+    }
+    this.closeMenu();
+    this.menu = openMenu(this.host.layer, this.sourceOptionsBtn, "source-options", this.sourceOptionEntries(), {
+      rtl: this.host.options().uiDir === "rtl",
+      label: this.host.t("toolbar.sourceOptions"),
       onClose: () => (this.menu = null),
     });
   }
@@ -352,6 +424,28 @@ export class Toolbar {
         btn.classList.toggle("rst-active", lvl > 0);
         continue;
       }
+      if (id === "toggleDir") {
+        const { t } = this.host;
+        const effectiveDir = state.selection?.dir ?? this.host.options().dir;
+        const override = state.selection?.dirOverride ?? "auto";
+        const forced = override !== "auto";
+        btn.dataset.dir = effectiveDir;
+        btn.dataset.dirOverride = override;
+        btn.setAttribute("aria-pressed", String(forced));
+        const badge = btn.querySelector<HTMLElement>(".rst-dir-badge");
+        const badgeText = (forced ? override : effectiveDir).toUpperCase();
+        if (badge && badge.textContent !== badgeText) badge.textContent = badgeText;
+        const label = this.labelFor(id);
+        const shortcut = shortcutFor(id);
+        const stateText =
+          override === "rtl"
+            ? t("dir.forceRtl")
+            : override === "ltr"
+              ? t("dir.forceLtr")
+              : `${t(`dir.${effectiveDir}`)} (${t("dir.auto")})`;
+        btn.title = `${label} — ${stateText}${shortcut ? ` (${shortcut})` : ""}`;
+        continue;
+      }
       if (btn.hasAttribute("aria-pressed")) {
         const pressed = id === "fullscreen" ? state.fullscreen : state.active(id);
         btn.setAttribute("aria-pressed", String(pressed));
@@ -362,6 +456,13 @@ export class Toolbar {
         if (ic && old && btn.dataset.fs !== String(state.fullscreen)) old.replaceWith(ic);
         btn.dataset.fs = String(state.fullscreen);
       }
+    }
+    const showSourceOptions = state.mode === "source" || state.mode === "split";
+    if (this.sourceOptionsBtn.hidden !== !showSourceOptions) {
+      this.sourceOptionsBtn.hidden = !showSourceOptions;
+    }
+    if (!showSourceOptions && this.menu?.el.dataset.menu === "source-options") {
+      this.closeMenu();
     }
     if (this.modeSwitch)
       for (const b of this.modeSwitch.querySelectorAll<HTMLElement>("button[data-mode]"))

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mountMermaidDiagram, sanitizeMermaidSvg } from "./mermaid.js";
 
 describe("sanitizeMermaidSvg", () => {
@@ -82,5 +82,82 @@ describe("mountMermaidDiagram", () => {
     expect(hostErr.querySelector("img")).toBeNull();
     expect(hostErr.querySelector(".rst-mermaid-error-detail")?.textContent).toContain("<img onerror=alert(1)>");
     vi.doUnmock("mermaid");
+  });
+
+  afterEach(() => {
+    vi.doUnmock("mermaid");
+    document.body.replaceChildren();
+  });
+
+  it("hydrates mermaid fences in renderToDom and preview with theme, styleNonce, and cancellation", async () => {
+    const initSpy = vi.fn();
+    let resolvePending: ((v: { svg: string }) => void) | null = null;
+    const renderSpy = vi.fn(async (_id: string, code: string) => {
+      if (code.includes("SLOW")) {
+        return new Promise<{ svg: string }>((r) => {
+          resolvePending = r;
+        });
+      }
+      return {
+        svg: `<svg xmlns="http://www.w3.org/2000/svg"><style>.n{fill:red}</style><text>${code.trim()}</text></svg>`,
+      };
+    });
+
+    vi.resetModules();
+    vi.doMock("mermaid", () => ({
+      default: { initialize: initSpy, render: renderSpy },
+    }));
+
+    const { createPreview, renderToDom } = await import("./index.js");
+
+    const domHost = document.createElement("div");
+    document.body.append(domHost);
+    domHost.append(
+      renderToDom("```mermaid\ngraph TD\n  A-->B\n```", {
+        theme: "dark",
+        styleNonce: "nonce-dom",
+        locale: "en",
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(domHost.querySelector<HTMLElement>(".rst-mermaid")?.dataset.mermaidState).toBe("ready");
+    });
+    expect(domHost.querySelector(".rst-mermaid svg style")?.getAttribute("nonce")).toBe("nonce-dom");
+    expect(initSpy).toHaveBeenCalledWith(expect.objectContaining({ theme: "dark" }));
+
+    const previewHost = document.createElement("div");
+    document.body.append(previewHost);
+    const preview = createPreview(previewHost, { theme: "light", styleNonce: "nonce-1" });
+    preview.update("```mermaid\ngraph TD\n  SLOW-->END\n```");
+    preview.flush();
+    const slowEl = preview.dom.querySelector<HTMLElement>(".rst-mermaid")!;
+    expect(slowEl.dataset.mermaidState).toBe("loading");
+
+    // Replacing the block before the async render resolves cancels the stale mount.
+    preview.update("```mermaid\ngraph TD\n  FAST-->END\n```");
+    preview.flush();
+    await vi.waitFor(() => {
+      expect(resolvePending).not.toBeNull();
+    });
+    resolvePending!({ svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>STALE</text></svg>' });
+
+    await vi.waitFor(() => {
+      expect(preview.dom.querySelector<HTMLElement>(".rst-mermaid")?.dataset.mermaidState).toBe("ready");
+    });
+    expect(preview.dom.querySelector(".rst-mermaid svg text")?.textContent).toContain("FAST-->END");
+    expect(slowEl.dataset.mermaidState).toBe("loading");
+
+    // setOptions updates theme, styleNonce, and mermaid flag cleanly.
+    preview.setOptions({ theme: "dark", styleNonce: "nonce-2" });
+    await vi.waitFor(() => {
+      expect(preview.dom.querySelector(".rst-mermaid svg style")?.getAttribute("nonce")).toBe("nonce-2");
+    });
+    expect(initSpy).toHaveBeenLastCalledWith(expect.objectContaining({ theme: "dark" }));
+
+    preview.setOptions({ mermaid: false });
+    expect(preview.dom.querySelector(".rst-mermaid")).toBeNull();
+    expect(preview.dom.querySelector("pre code.language-mermaid")).not.toBeNull();
+
+    preview.destroy();
   });
 });

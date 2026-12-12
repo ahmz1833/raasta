@@ -1,5 +1,11 @@
 import type { Element, ElementContent, Nodes } from "hast";
-import { detectDirection, type TextDirection } from "@raasta/core";
+import {
+  countStrongDirections,
+  detectMajorityDirection,
+  leadingDirMark,
+  type DirectionCounts,
+  type TextDirection,
+} from "@raasta/core";
 
 const BLOCKS = new Set([
   "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "td", "th", "dt", "dd",
@@ -23,7 +29,7 @@ function isBlock(el: Element): boolean {
 
 function isLtrIsland(el: Element): boolean {
   if (OPAQUE.has(el.tagName)) return true;
-  return classes(el).some((c) => c.startsWith("rst-math") || c === "rst-expression" || c.startsWith("katex"));
+  return classes(el).some((c) => c.startsWith("rst-math") || c === "rst-expression" || c.startsWith("katex") || c === "rst-mermaid");
 }
 
 function textOf(node: Nodes): string {
@@ -32,24 +38,56 @@ function textOf(node: Nodes): string {
   return "";
 }
 
-/** First strong direction of an element's text, skipping LTR islands and explicit-dir children. */
-function firstStrong(node: Nodes): TextDirection | null {
-  if (node.type === "text") return detectDirection(node.value);
-  if (node.type !== "element" && node.type !== "root") return null;
-  if (node.type === "element") {
-    if (isLtrIsland(node)) return null;
+function isUrlLink(el: Element): boolean {
+  return el.tagName === "a" && URL_TEXT_RE.test(textOf(el).trim());
+}
+
+/** Check for a leading LRM/RLM/ALM on the block's first non-whitespace prose text node. */
+function findLeadingDirMark(node: Nodes): { found: boolean; dir: TextDirection | null } {
+  if (node.type === "text") {
+    const trimmed = node.value.trimStart();
+    if (!trimmed) return { found: false, dir: null };
+    return { found: true, dir: leadingDirMark(trimmed) };
+  }
+  if (node.type !== "element" && node.type !== "root") return { found: false, dir: null };
+  if (node.type === "element" && (isLtrIsland(node) || isUrlLink(node))) {
+    return { found: false, dir: null };
   }
   for (const child of node.children as Nodes[]) {
     if (child.type === "element" && typeof child.properties.dir === "string" && child.properties.dir !== "auto") continue;
-    const d = firstStrong(child);
-    if (d) return d;
+    const res = findLeadingDirMark(child);
+    if (res.found) return res;
   }
-  return null;
+  return { found: false, dir: null };
+}
+
+/** Accumulate strong direction counts across all prose text children, skipping LTR islands and URL links. */
+function collectStrongCounts(node: Nodes, counts: DirectionCounts): void {
+  if (node.type === "text") {
+    countStrongDirections(node.value, 0, node.value.length, counts);
+    return;
+  }
+  if (node.type !== "element" && node.type !== "root") return;
+  if (node.type === "element" && (isLtrIsland(node) || isUrlLink(node))) return;
+  for (const child of node.children as Nodes[]) {
+    if (child.type === "element" && typeof child.properties.dir === "string" && child.properties.dir !== "auto") continue;
+    collectStrongCounts(child, counts);
+  }
+}
+
+/** Explicit leading LRM/RLM/ALM wins; otherwise >50% majority of strong prose chars (tie -> first strong). */
+function blockDirection(el: Element): TextDirection | null {
+  const leading = findLeadingDirMark(el);
+  if (leading.dir) return leading.dir;
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+  collectStrongCounts(el, counts);
+  return detectMajorityDirection(counts);
 }
 
 /**
- * Give every text block an explicit `dir` from its first strong character (falling back to the
- * previous block), and isolate LTR inline runs. Returns the last block direction for chaining.
+ * Give every text block an explicit `dir` from its leading LRM/RLM/ALM or >50% strong character
+ * majority (falling back to the previous block), and isolate LTR inline runs.
+ * Returns the last block direction for chaining.
  */
 export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirection {
   let last = fallback;
@@ -66,7 +104,7 @@ export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirec
         if (p.dir === "rtl" || p.dir === "ltr") {
           last = p.dir;
         } else {
-          const d = firstStrong(el);
+          const d = blockDirection(el);
           if (d) last = d;
           p.dir = d ?? last;
         }

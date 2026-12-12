@@ -7,6 +7,7 @@ export interface StatusHost {
   t(key: string, params?: Record<string, string | number>): string;
   options(): ResolvedEditorOptions;
   onDiagnosticsClick(): void;
+  onToggleDir(): void;
 }
 
 export interface StatusState {
@@ -53,8 +54,17 @@ export class StatusBar {
       end.append(this.parts.zwnj);
     }
     if (cfg.dir) {
-      this.parts.dir = h(doc, "span", { class: "rst-status-item", "data-status": "dir" });
-      end.append(this.parts.dir);
+      const b = h(doc, "button", {
+        type: "button",
+        class: "rst-status-item rst-status-btn rst-status-dir",
+        "data-status": "dir",
+        "data-dir-override": "auto",
+        "aria-label": t("cmd.toggleDir"),
+      });
+      b.addEventListener("mousedown", (e) => e.preventDefault());
+      b.addEventListener("click", () => host.onToggleDir());
+      this.parts.dir = b;
+      end.append(b);
     }
     if (cfg.mode) {
       this.parts.mode = h(doc, "span", { class: "rst-status-item", "data-status": "mode" });
@@ -76,10 +86,23 @@ export class StatusBar {
     }
     setText(p.mode, t(`mode.${s.mode}`));
     if (p.dir) {
-      const d = s.selection?.dir ?? this.host.options().dir;
-      setText(p.dir, t(`shell.dir.${d}`));
+      const o = this.host.options();
+      const d = s.selection?.dir ?? o.dir;
+      const override = s.selection?.dirOverride ?? "auto";
+      const forced = override !== "auto";
+      const dirLabel = t(`shell.dir.${d}`);
+      setText(p.dir, forced ? `${dirLabel} (${t("dir.forced")})` : dirLabel);
       p.dir.dataset.dir = d;
-      p.dir.title = t(`dir.${d}`);
+      p.dir.dataset.dirOverride = override;
+      p.dir.setAttribute("aria-pressed", String(forced));
+      const tipState =
+        override === "rtl"
+          ? t("dir.forceRtl")
+          : override === "ltr"
+            ? t("dir.forceLtr")
+            : `${t(`dir.${d}`)} (${t("dir.auto")})`;
+      p.dir.title = `${t("cmd.toggleDir")} — ${tipState}`;
+      (p.dir as HTMLButtonElement).disabled = o.readOnly;
     }
     if (p.zwnj) p.zwnj.dataset.active = String(!!s.selection?.nearZwnj);
     if (p.diagnostics) {

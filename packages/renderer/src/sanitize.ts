@@ -14,6 +14,8 @@ const OUR_DATA = [
   "dataRstSlot",
   "dataRstPh",
   "dataRstSrc",
+  "dataRstMermaidId",
+  "dataMermaidState",
   "dataFootnoteBackref",
   "dataFootnoteRef",
   "dataFootnotes",

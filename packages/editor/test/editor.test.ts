@@ -483,6 +483,93 @@ describe("commands, dialogs and assets", () => {
     getInternals(ed).idle();
     expect($("button[data-command='bold']")!.hasAttribute("disabled")).toBe(true);
     expect($("button[data-command='fullscreen']")!.hasAttribute("disabled")).toBe(false);
+    expect($("button[data-status='dir']")!.hasAttribute("disabled")).toBe(true);
+    // Source view toggles remain allowed in read-only mode.
+    ed.setMode("source");
+    expect(ed.exec("toggleLineNumbers")).toBe(true);
+    expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
+  });
+
+  it("tri-state toggleDir updates toolbar badge/tooltip and clickable statusbar button", () => {
+    const ed = create({ locale: "en", dir: "rtl" });
+    const dirBtn = $("button[data-command='toggleDir']")!;
+    const statusDir = $("button[data-status='dir']") as HTMLButtonElement;
+    expect(dirBtn).not.toBeNull();
+    expect(statusDir).not.toBeNull();
+    expect(statusDir.tagName).toBe("BUTTON");
+    expect(dirBtn.dataset.dirOverride).toBe("auto");
+    expect(dirBtn.querySelector(".rst-dir-badge")?.textContent).toBe("RTL");
+    expect(dirBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(statusDir.dataset.dirOverride).toBe("auto");
+    expect(statusDir.textContent).toBe("RTL");
+
+    const eng = engines.last();
+    eng.ctx.onSelectionChange({
+      line: 1,
+      dir: "ltr",
+      dirOverride: "ltr",
+      empty: true,
+      active: { toggleDir: "ltr" },
+      selectedChars: 0,
+      nearZwnj: false,
+    });
+    getInternals(ed).idle();
+    expect(dirBtn.dataset.dirOverride).toBe("ltr");
+    expect(dirBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(dirBtn.querySelector(".rst-dir-badge")?.textContent).toBe("LTR");
+    expect(dirBtn.title).toContain("LRM");
+    expect(statusDir.dataset.dir).toBe("ltr");
+    expect(statusDir.dataset.dirOverride).toBe("ltr");
+    expect(statusDir.getAttribute("aria-pressed")).toBe("true");
+    expect(statusDir.textContent).toContain("LTR");
+    expect(statusDir.textContent).toContain("Forced");
+
+    statusDir.click();
+    expect(eng.calls).toContainEqual(["exec", "toggleDir", undefined]);
+    expect(eng.calls).toContainEqual(["focus"]);
+  });
+
+  it("Source View Options dropdown appears only in source/split and persists toggles across mode switches", () => {
+    const ed = create({ mode: "wysiwyg" });
+    const optsBtn = $("button[data-command='sourceOptions']") as HTMLButtonElement;
+    expect(optsBtn).not.toBeNull();
+    expect(optsBtn.classList.contains("rst-source-options-btn")).toBe(true);
+    expect(optsBtn.hidden).toBe(true);
+
+    ed.setMode("source");
+    expect(optsBtn.hidden).toBe(false);
+    optsBtn.click();
+    const menu = $(".rst-menu[data-menu='source-options']")!;
+    expect(menu).not.toBeNull();
+    const lineNumItem = menu.querySelector<HTMLElement>("[data-command='toggleLineNumbers']")!;
+    expect(lineNumItem.getAttribute("aria-pressed")).toBe("true");
+    lineNumItem.click();
+    expect(engines.last().calls).toContainEqual(["exec", "toggleLineNumbers", undefined]);
+    expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
+
+    // Persists across mode switches (source -> wysiwyg -> source) and updateOptions.
+    ed.setMode("wysiwyg");
+    expect(optsBtn.hidden).toBe(true);
+    ed.setMode("split");
+    expect(optsBtn.hidden).toBe(false);
+    expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
+    expect(engines.last().ctx.options.features.sourceLineNumbers).toBe(false);
+
+    ed.updateOptions({ theme: "dark" });
+    expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
+  });
+
+  it("split preview receives mermaid flag, resolved theme, and styleNonce", () => {
+    const ed = create({
+      mode: "split",
+      theme: "dark",
+      styleNonce: "split-nonce",
+      value: "```mermaid\ngraph TD\n  A-->B\n```",
+    });
+    expect($(".rst-preview .rst-mermaid")).not.toBeNull();
+    ed.updateOptions({ features: { mermaid: false } });
+    expect($(".rst-preview .rst-mermaid")).toBeNull();
+    expect($(".rst-preview pre code.language-mermaid")).not.toBeNull();
   });
 });
 
@@ -537,6 +624,11 @@ describe("styles", () => {
     expect(editorCss).toContain("@container rst-editor");
     expect(editorCss).not.toMatch(/@media[^{]*(width|height)/);
     expect(editorCss).toContain(".katex");
+    expect(editorCss).not.toContain(".rst-editor :focus-visible {");
+    expect(editorCss).toContain(".rst-editor:focus-within:not([data-fullscreen=\"true\"])");
+    expect(editorCss).toContain(".rst-dir-badge");
+    expect(editorCss).toContain(".rst-source-options-btn");
+    expect(editorCss).toContain(".rst-status-dir");
   });
 
   it("injectStyles is idempotent and honours the nonce", () => {

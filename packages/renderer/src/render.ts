@@ -1,6 +1,6 @@
 import type { Root, Nodes as MdastNodes, RootContent } from "mdast";
 import type { Element, ElementContent, Nodes, Root as HastRoot, Properties } from "hast";
-import { toHast as mdastToHast, type Handler, type State } from "mdast-util-to-hast";
+import { defaultHandlers, toHast as mdastToHast, type Handler, type State } from "mdast-util-to-hast";
 import { raw } from "hast-util-raw";
 import { fromHtml } from "hast-util-from-html";
 import { h } from "hastscript";
@@ -13,7 +13,8 @@ import type { RenderContext } from "./options.js";
 
 export type Entry =
   | { kind: "math"; tex: string; display: boolean }
-  | { kind: "component"; spec: MdxComponentSpec; props: Record<string, PropValue>; inline: boolean };
+  | { kind: "component"; spec: MdxComponentSpec; props: Record<string, PropValue>; inline: boolean }
+  | { kind: "mermaid"; code: string };
 
 export interface BuildState {
   ctx: RenderContext;
@@ -142,6 +143,39 @@ function handlers(st: BuildState): Record<string, Handler> {
   return {
     yaml: () => undefined,
     toml: () => undefined,
+    code(state, node: { lang?: string | null; value: string } & MdastNodes) {
+      if (ctx.mermaid && /^mermaid$/i.test(node.lang ?? "")) {
+        const id = placeholder(st, { kind: "mermaid", code: node.value });
+        const el: Element = {
+          type: "element",
+          tagName: "div",
+          properties: {
+            className: ["rst-mermaid"],
+            dataRstMermaidId: id,
+            dataMermaidState: "pending",
+            dir: "ltr",
+          },
+          children: [
+            {
+              type: "element",
+              tagName: "pre",
+              properties: { className: ["rst-mermaid-fallback"] },
+              children: [
+                {
+                  type: "element",
+                  tagName: "code",
+                  properties: {},
+                  children: [{ type: "text", value: node.value }],
+                },
+              ],
+            },
+          ],
+        };
+        state.patch(node, el);
+        return el;
+      }
+      return defaultHandlers.code(state, node as never);
+    },
     math(state, node: { value: string } & MdastNodes) {
       const el: Element = ctx.math
         ? { type: "element", tagName: "div", properties: { className: ["rst-math", "rst-math-display"], dir: "ltr", dataRstPh: placeholder(st, { kind: "math", tex: node.value, display: true }) }, children: [] }
@@ -260,6 +294,15 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
     if (node.type === "element") {
       const p = node.properties;
       if (node.tagName === "img") p.loading = "lazy";
+      const mermaidId = p.dataRstMermaidId;
+      if (mermaidId != null) {
+        const [nonce, idx] = String(mermaidId).split(":");
+        const entry = nonce === st.nonce ? st.entries[Number(idx)] : undefined;
+        if (!entry || entry.kind !== "mermaid") {
+          delete p.dataRstMermaidId;
+          delete p.dataMermaidState;
+        }
+      }
       const ph = p.dataRstPh;
       if (ph != null) {
         const [nonce, idx] = String(ph).split(":");
@@ -269,7 +312,7 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
           delete p.dataRstPh;
           node.children = renderMath(entry.tex, entry.display);
           return;
-        } else if (mode === "html") {
+        } else if (entry.kind === "component" && mode === "html") {
           delete p.dataRstPh;
           for (const c of node.children) walk(c as Nodes);
           renderComponentHtml(node, entry, st);

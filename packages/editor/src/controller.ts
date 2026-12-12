@@ -20,10 +20,12 @@ import {
   type EditorOptions,
   type EngineContext,
   type EngineFactory,
+  type FeatureFlags,
   type MdxPipeline,
   type ModeSwitchResult,
   type ResolvedEditorOptions,
   type SelectionInfo,
+  type ThemeName,
 } from "@raasta/core";
 import type { RenderOptions } from "@raasta/renderer";
 import * as sourcePkg from "@raasta/source";
@@ -62,6 +64,29 @@ export function getInternals(editor: EditorController): EditorInternals {
 type Listener = (payload: never) => void;
 
 const IDLE_MS = 250;
+
+const FEATURE_TOGGLE_MAP: Partial<Record<CommandId, keyof FeatureFlags>> = {
+  toggleInvisibles: "showInvisibles",
+  toggleLineNumbers: "sourceLineNumbers",
+  toggleActiveLine: "sourceActiveLine",
+  toggleWordWrap: "sourceWordWrap",
+  toggleMonospace: "sourceMonospace",
+};
+
+const SOURCE_VIEW_TOGGLES: Array<[CommandId, keyof FeatureFlags]> = [
+  ["toggleLineNumbers", "sourceLineNumbers"],
+  ["toggleActiveLine", "sourceActiveLine"],
+  ["toggleWordWrap", "sourceWordWrap"],
+  ["toggleMonospace", "sourceMonospace"],
+];
+
+const READONLY_ALLOWED = new Set<CommandId>([
+  "toggleInvisibles",
+  "toggleLineNumbers",
+  "toggleActiveLine",
+  "toggleWordWrap",
+  "toggleMonospace",
+]);
 
 function mergeOptions(base: EditorOptions, next: Partial<EditorOptions>): EditorOptions {
   const out: EditorOptions = { ...base, ...next };
@@ -188,6 +213,16 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     s.setProperty("--rst-content-max-width", o.layout.contentMaxWidth);
   }
 
+  function resolveEffectiveTheme(theme: ThemeName): "light" | "dark" {
+    if (theme === "dark") return "dark";
+    if (theme === "light") return "light";
+    const win = doc.defaultView;
+    if (typeof win?.matchMedia === "function" && win.matchMedia("(prefers-color-scheme: dark)").matches) {
+      return "dark";
+    }
+    return "light";
+  }
+
   function renderOptions(): RenderOptions {
     return {
       pipeline,
@@ -195,7 +230,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       dir: o.dir,
       locale: o.locale,
       math: o.features.math,
+      mermaid: o.features.mermaid,
       rawHtml: o.features.rawHtml,
+      theme: resolveEffectiveTheme(o.theme),
+      styleNonce: o.styleNonce,
       resolveUrl: o.assets?.resolvePreviewUrl?.bind(o.assets),
       sourceLines: true,
       target: "editor",
@@ -221,7 +259,15 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       });
     }
     if (o.chrome.statusBar) {
-      statusbar = new StatusBar({ doc, t: (k, p) => t(k, p), options: () => o, onDiagnosticsClick: jumpToDiagnostics });
+      statusbar = new StatusBar({
+        doc,
+        t: (k, p) => t(k, p),
+        options: () => o,
+        onDiagnosticsClick: jumpToDiagnostics,
+        onToggleDir: () => {
+          if (controller.exec("toggleDir")) engine?.focus();
+        },
+      });
       // No toolbar to host the mode switcher: park it in the status bar.
       if (!toolbar && o.chrome.modeSwitcher) statusbar.endSlot.append(standaloneModeSwitch(o.chrome.modeSwitcher));
     }
@@ -270,7 +316,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     const ext = o.extensions.toolbarItems?.find((x) => x.id === id);
     if (ext) return ext.isActive?.(controller) ?? false;
     const v = selection?.active[id as CommandId];
-    if (id === "toggleInvisibles" && v === undefined) return o.features.showInvisibles;
+    if (v === undefined) {
+      const featKey = FEATURE_TOGGLE_MAP[id as CommandId];
+      if (featKey) return Boolean(o.features[featKey]);
+    }
     return !!v;
   }
 
@@ -376,6 +425,13 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       onSelectionChange(info) {
         if (!live()) return;
         selection = info;
+        for (const [cmd, featKey] of SOURCE_VIEW_TOGGLES) {
+          const val = info.active[cmd];
+          if (typeof val === "boolean" && o.features[featKey] !== val) {
+            (o.features as unknown as Record<string, unknown>)[featKey] = val;
+            input = mergeOptions(input, { features: { [featKey]: val } });
+          }
+        }
         emit("selectionChange", info);
         scheduleChrome();
       },
@@ -684,6 +740,15 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         })
       : null;
 
+  const colorSchemeMedia =
+    typeof doc.defaultView?.matchMedia === "function"
+      ? doc.defaultView.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+  const onColorSchemeChange = () => {
+    if (!destroyed && o.theme === "auto" && split) split.setRenderOptions(renderOptions());
+  };
+  colorSchemeMedia?.addEventListener?.("change", onColorSchemeChange);
+
   function onKeyDown(e: KeyboardEvent) {
     if (e.key === "Escape" && fullscreen && !dialog && !overlay.querySelector(".rst-menu")) {
       e.preventDefault();
@@ -789,7 +854,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     },
     exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean {
       if (!engine || destroyed) return false;
-      if (o.readOnly && command !== "toggleInvisibles") return false;
+      if (o.readOnly && !READONLY_ALLOWED.has(command)) return false;
       if (command === "image" && !args) {
         openImageDialog();
         return true;
@@ -800,6 +865,23 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       }
       if (split?.isCollapsed() && split.getTab() === "preview") split.setTab("source");
       const ok = engine.exec(command, args);
+      if (ok) {
+        const featKey = FEATURE_TOGGLE_MAP[command];
+        if (featKey) {
+          let nextVal: boolean | undefined;
+          try {
+            const latest = engine.getSelectionInfo();
+            selection = latest;
+            const activeVal = latest.active[command];
+            if (typeof activeVal === "boolean") nextVal = activeVal;
+          } catch {
+            /* fall back to toggling the flag directly */
+          }
+          if (nextVal === undefined) nextVal = !o.features[featKey];
+          (o.features as unknown as Record<string, unknown>)[featKey] = nextVal;
+          input = mergeOptions(input, { features: { [featKey]: nextVal } });
+        }
+      }
       scheduleChrome();
       return ok;
     },
@@ -876,6 +958,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       for (const ac of uploads.values()) ac.abort();
       uploads.clear();
       ro?.disconnect();
+      colorSchemeMedia?.removeEventListener?.("change", onColorSchemeChange);
       closeDialog();
       root.removeEventListener("keydown", onKeyDown);
       root.removeEventListener("click", onClick);

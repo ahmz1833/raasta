@@ -56,4 +56,25 @@ describe.skipIf(!ready)("with the real engines", () => {
     expect(editor.getValue()).not.toBe("سلام");
     expect(editor.isDirty()).toBe(true);
   });
+
+  it("persists source view toggles across mode switches and toggles direction from statusbar", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    editor = createEditor(host, { value: "سلام دنیا", mode: "source", injectStyles: false });
+
+    const optsBtn = host.querySelector<HTMLButtonElement>("button[data-command='sourceOptions']")!;
+    expect(optsBtn.hidden).toBe(false);
+    optsBtn.click();
+    host.querySelector<HTMLButtonElement>(".rst-menu[data-menu='source-options'] [data-command='toggleLineNumbers']")!.click();
+    expect(editor.getOptions().features.sourceLineNumbers).toBe(false);
+
+    expect(editor.setMode("wysiwyg").ok).toBe(true);
+    expect(optsBtn.hidden).toBe(true);
+    expect(editor.setMode("source").ok).toBe(true);
+    expect(editor.getOptions().features.sourceLineNumbers).toBe(false);
+
+    const statusDir = host.querySelector<HTMLButtonElement>("button[data-status='dir']")!;
+    statusDir.click();
+    expect(editor.getValue().startsWith("\u200E")).toBe(true);
+  });
 });

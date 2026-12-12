@@ -105,6 +105,28 @@ describe("bidi", () => {
     expect(renderToHtml('<p dir="ltr">سلام</p>')).toContain('<p dir="ltr">سلام</p>');
   });
 
+  it("uses >50% BiDi majority and skips code, math, and URL links", () => {
+    expect(renderToHtml("React یک کتابخانهٔ رابط کاربری است")).toContain('<p dir="rtl">React یک کتابخانهٔ رابط کاربری است</p>');
+    expect(renderToHtml("سلام hello world today")).toContain('<p dir="ltr">سلام hello world today</p>');
+    // Exact tie (4 RTL vs 4 LTR) falls back to first strong character.
+    expect(renderToHtml("سلام test")).toContain('<p dir="rtl">سلام test</p>');
+    expect(renderToHtml("test سلام")).toContain('<p dir="ltr">test سلام</p>');
+    // URL-text autolink is skipped so a long URL does not flip a short Persian block.
+    const urlHtml = renderToHtml("https://example.com/very/long/url/path/here سلام");
+    expect(urlHtml).toContain('<p dir="rtl"><a href="https://example.com/very/long/url/path/here"');
+    expect(urlHtml).toContain('dir="ltr">https://example.com/very/long/url/path/here</a>');
+  });
+
+  it("honors leading LRM/RLM/ALM overrides on the first prose text node", () => {
+    expect(renderToHtml("\u200Eسلام دنیا")).toContain('<p dir="ltr">\u200Eسلام دنیا</p>');
+    expect(renderToHtml("\u200FHello world")).toContain('<p dir="rtl">\u200FHello world</p>');
+    expect(renderToHtml("\u061CHello world")).toContain('<p dir="rtl">\u061CHello world</p>');
+    expect(renderToHtml("**\u200Eسلام دنیا**")).toContain('<p dir="ltr"><strong>\u200Eسلام دنیا</strong></p>');
+    expect(renderToHtml("- [ ] \u200Eسلام دنیا")).toContain('<li class="task-list-item" dir="ltr">');
+    // Mid-block LRM does not override block direction.
+    expect(renderToHtml("سلام \u200Eدنیا")).toContain('<p dir="rtl">سلام \u200Eدنیا</p>');
+  });
+
   it("wrapper carries dir and lang", () => {
     expect(renderToHtml("x", { locale: "en" })).toMatch(/^<div class="rst-content" dir="ltr" lang="en">/);
     expect(renderToHtml("x", { wrapper: false })).toBe('<p dir="ltr">x</p>');
@@ -166,6 +188,24 @@ describe("content handling", () => {
   it("rewrites image URLs with sync resolveUrl", () => {
     const html = renderToHtml("![a](s3://bucket/a.png)", { resolveUrl: (u) => u.replace("s3://bucket/", "https://cdn.example/") });
     expect(html).toContain('src="https://cdn.example/a.png"');
+  });
+
+  it("emits Mermaid diagram placeholders by default and respects mermaid: false", () => {
+    const src = "```mermaid\ngraph TD\n  A --> B\n```\n\n```js\nconst x = 1;\n```";
+    const html = renderToHtml(src);
+    expect(html).toMatch(/<div class="rst-mermaid" data-rst-mermaid-id="[^"]+" data-mermaid-state="pending" dir="ltr"><pre class="rst-mermaid-fallback"><code>graph TD\n  A --> B<\/code><\/pre><\/div>/);
+    expect(html).toContain('<pre dir="ltr"><code class="language-js">const x = 1;\n</code></pre>');
+
+    const upper = renderToHtml("```MERMAID\ngraph LR\n  X --> Y\n```");
+    expect(upper).toContain('class="rst-mermaid"');
+
+    const disabled = renderToHtml(src, { mermaid: false });
+    expect(disabled).not.toContain("rst-mermaid");
+    expect(disabled).toContain('<code class="language-mermaid">');
+
+    const forged = renderToHtml('<div class="rst-mermaid" data-rst-mermaid-id="fake:0" data-mermaid-state="pending">x</div>');
+    expect(forged).not.toContain("data-rst-mermaid-id");
+    expect(forged).not.toContain("data-mermaid-state");
   });
 
   it("localizes the footnote label", () => {
@@ -258,5 +298,12 @@ describe("css", () => {
     expect(rendererCss).not.toContain("__KATEX_FONTS__");
     expect(katexCss("/fonts/")).toContain("url(/fonts/KaTeX_AMS-Regular.woff2)");
     expect(rendererCss).not.toMatch(/@media/);
+    // Editorial spacing (top > bottom) and Mermaid styles
+    expect(rendererCss).toContain("margin-block: 2.1em 0.9em");
+    expect(rendererCss).toContain("margin-block: 0.95em 0.85em");
+    expect(rendererCss).toContain("margin-block: 1.5em 1.15em");
+    expect(rendererCss).toContain(".rst-mermaid");
+    expect(rendererCss).toContain(".rst-mermaid-loading");
+    expect(rendererCss).toContain(".rst-mermaid-error");
   });
 });

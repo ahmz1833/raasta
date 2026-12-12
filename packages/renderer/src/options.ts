@@ -25,8 +25,14 @@ export interface RenderOptions {
   sourceLines?: boolean;
   /** Render KaTeX (math nodes stay as escaped TeX when false). */
   math?: boolean;
+  /** Render fenced `mermaid` code blocks as live diagrams in DOM/preview. Default true. */
+  mermaid?: boolean;
   /** Raw HTML passes the allowlist sanitizer; when false it is dropped/escaped. */
   rawHtml?: boolean;
+  /** Diagram/preview color theme (`"light"` or `"dark"`). Default `"light"`. */
+  theme?: "light" | "dark";
+  /** Optional CSP nonce forwarded to Mermaid `<style>` elements. */
+  styleNonce?: string;
   /** Rewrite asset URLs for display. Sync only for `renderToHtml`. */
   resolveUrl?: AssetAdapter["resolvePreviewUrl"];
   /** Extend the sanitizer allowlist (hast-util-sanitize schema shape). */
@@ -55,8 +61,11 @@ export interface RenderContext {
   messages: Messages;
   sourceLines: boolean;
   math: boolean;
+  mermaid: boolean;
   rawHtml: boolean;
   callouts: boolean;
+  theme: "light" | "dark";
+  styleNonce: string | undefined;
   resolveUrl: RenderOptions["resolveUrl"];
   schema: Schema;
   wrapper: boolean;
@@ -94,8 +103,11 @@ export function resolveRenderContext(options: RenderOptions = {}): RenderContext
     messages: getMessages(locale),
     sourceLines: options.sourceLines ?? false,
     math: options.math ?? pipeline.options.math ?? true,
+    mermaid: options.mermaid ?? true,
     rawHtml: options.rawHtml ?? pipeline.options.rawHtml ?? true,
     callouts: pipeline.options.callouts ?? true,
+    theme: options.theme === "dark" ? "dark" : "light",
+    styleNonce: options.styleNonce,
     resolveUrl: options.resolveUrl,
     schema: extendSchema(options.sanitize),
     wrapper: options.wrapper ?? true,

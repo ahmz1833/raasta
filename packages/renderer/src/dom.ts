@@ -3,6 +3,7 @@ import { toDom } from "hast-util-to-dom";
 import { fromHtml } from "hast-util-from-html";
 import type { ComponentMountHandle, ComponentRenderContext, TextDirection } from "@raasta/core";
 import type { BuildState } from "./render.js";
+import { mountMermaidDiagram } from "./mermaid.js";
 import { isSafeUrl, sanitizeTree } from "./sanitize.js";
 
 export interface MountedComponent {
@@ -108,6 +109,19 @@ export function hydrate(root: DocumentFragment | HTMLElement, st: BuildState, do
       },
       () => {},
     );
+  }
+  for (const el of root.querySelectorAll<HTMLElement>("[data-rst-mermaid-id]")) {
+    const [nonce, idx] = (el.getAttribute("data-rst-mermaid-id") ?? "").split(":");
+    el.removeAttribute("data-rst-mermaid-id");
+    const entry = nonce === st.nonce ? st.entries[Number(idx)] : undefined;
+    if (!entry || entry.kind !== "mermaid") continue;
+    const cancel = mountMermaidDiagram(el, entry.code, {
+      theme: ctx.theme,
+      styleNonce: ctx.styleNonce,
+      errorMessage: ctx.messages["mermaid.error"],
+      loadingMessage: ctx.messages["mermaid.loading"],
+    });
+    mounted.push({ el, handle: { destroy: cancel } });
   }
   return mounted;
 }
