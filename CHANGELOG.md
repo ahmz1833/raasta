@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/v0.4.0) — 2026-12-12
+
+### Features
+
+- reveal block editors on focus and improve code previews ([73f6161](https://github.com/ahmz1833/raasta/commit/73f61610b236de8645e17d363421dcee7ac88bcf))
+- reveal block editors on focus and improve code previews ([e14aad4](https://github.com/ahmz1833/raasta/commit/e14aad429342c17a521c83e7a4be5f989c68c03f))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.3.0...v0.4.0)
+
 ## [v0.3.0](https://github.com/ahmz1833/raasta/releases/tag/v0.3.0) — 2026-12-12
 
 - Enable `features.justifyParagraphs` for justified paragraphs in visual editing and split preview. Standalone renderers accept `justifyParagraphs`. Both default to off.
