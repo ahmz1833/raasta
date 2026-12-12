@@ -1,4 +1,5 @@
 import { ensureSyntaxTree } from "@codemirror/language";
+import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, runScopeHandlers } from "@codemirror/view";
 import {
   createComponentRegistry,
@@ -93,7 +94,7 @@ describe("source engine", () => {
     expect(engine.getSelectionInfo()).toMatchObject({ line: 1, dir: "rtl", active: { bold: true } });
     expect(engine.exec("undo")).toBe(true);
     expect(engine.getValue()).toBe("سلام دنیا");
-    expect(engine.can("toggleDir")).toBe(false);
+    expect(engine.can("toggleDir")).toBe(true);
     expect(engine.can("addRowAfter")).toBe(false);
   });
 
@@ -134,6 +135,140 @@ describe("source engine", () => {
     engine.insertText("x");
     expect(engine.getValue()).toBe("text");
     expect(engine.can("bold")).toBe(false);
+  });
+
+  it.each([
+    ["toggleLineNumbers", ".cm-lineNumbers", true],
+    ["toggleActiveLine", ".cm-activeLine", true],
+    ["toggleWordWrap", ".cm-lineWrapping", true],
+    ["toggleMonospace", ".cm-editor.rst-source-mono", false],
+  ] as const)("runs %s in read-only mode and reports the live display state", (command, selector, initial) => {
+    const { engine, parent, calls } = mount("hello", { readOnly: true });
+    expect(engine.can(command)).toBe(true);
+    expect(engine.getSelectionInfo().active[command]).toBe(initial);
+    expect(!!parent.querySelector(selector)).toBe(initial);
+    const count = calls.selection;
+    for (const enabled of [!initial, initial]) {
+      expect(engine.exec(command)).toBe(true);
+      expect(engine.getSelectionInfo().active[command]).toBe(enabled);
+      expect(!!parent.querySelector(selector)).toBe(enabled);
+      if (command === "toggleActiveLine") expect(!!parent.querySelector(".cm-activeLineGutter")).toBe(enabled);
+    }
+    expect(calls.selection).toBe(count + 2);
+    expect(calls.change).toBe(0);
+    expect(engine.getValue()).toBe("hello");
+  });
+
+  it("applies display options at mount and updates the same view in place", () => {
+    const features = { sourceLineNumbers: false, sourceActiveLine: false, sourceWordWrap: false, sourceMonospace: true };
+    const { engine, parent, view, ctx } = mount("first\nsecond", { features });
+    const { dom } = view;
+    const active = { toggleLineNumbers: false, toggleActiveLine: false, toggleWordWrap: false, toggleMonospace: true };
+    expect(engine.getSelectionInfo().active).toMatchObject(active);
+    expect(dom.classList.contains("rst-source-mono")).toBe(true);
+    expect(dom.querySelector(".cm-lineNumbers, .cm-activeLine, .cm-lineWrapping")).toBeNull();
+    engine.setCursorLine(2);
+    engine.updateOptions(resolveOptions({
+      ...ctx.options,
+      components,
+      features: { sourceLineNumbers: true, sourceActiveLine: true, sourceWordWrap: true, sourceMonospace: false },
+    }));
+    expect(parent.querySelector(".cm-editor")).toBe(dom);
+    expect(engine.getSelectionInfo()).toMatchObject({
+      line: 2, active: { toggleLineNumbers: true, toggleActiveLine: true, toggleWordWrap: true, toggleMonospace: false },
+    });
+    expect(dom.querySelector(".cm-lineNumbers .cm-activeLineGutter")).not.toBeNull();
+    expect(dom.querySelector(".cm-activeLine")?.textContent).toBe("second");
+    expect(dom.querySelector(".cm-lineWrapping")).not.toBeNull();
+    expect(dom.classList.contains("rst-source-mono")).toBe(false);
+    engine.exec("toggleMonospace");
+    engine.setValue("new", { addToHistory: false });
+    expect(engine.getSelectionInfo().active.toggleMonospace).toBe(true);
+    expect(view.dom.classList.contains("rst-source-mono")).toBe(true);
+  });
+
+  it.each([
+    ["# سلام", "rtl", "ltr", 2],
+    ["> - [ ] English", "ltr", "rtl", 8],
+    ["123", "rtl", "ltr", 0],
+  ] as const)("cycles the direction shortcut on %s and keeps the cursor past its mark", (value, natural, opposite, prefix) => {
+    const { engine, view } = mount(value, { dir: "rtl" });
+    view.dispatch({ selection: { anchor: prefix } });
+    for (const dir of [opposite, natural, "auto"] as const) {
+      const key = new KeyboardEvent("keydown", { key: "D", code: "KeyD", keyCode: 68, ctrlKey: true, shiftKey: true });
+      expect(runScopeHandlers(view, key, "editor")).toBe(true);
+      const mark = dir === "rtl" ? "\u200f" : dir === "ltr" ? "\u200e" : "";
+      expect(engine.getValue()).toBe(value.slice(0, prefix) + mark + value.slice(prefix));
+      expect(view.state.selection.main.head).toBe(prefix + mark.length);
+      expect(engine.getSelectionInfo()).toMatchObject({
+        dir: dir === "auto" ? natural : dir, dirOverride: dir, active: { toggleDir: dir === "auto" ? false : dir },
+      });
+    }
+  });
+
+  it("uses the primary head's direction once for all selected lines, including shared and empty lines", () => {
+    const value = "# title\n> \u200f\u200e\u061cپایان\n\n- [ ] مورد\nlast";
+    const { engine, view, calls } = mount(value, { extensions: { source: [EditorState.allowMultipleSelections.of(true)] } });
+    const doc = view.state.doc;
+    const heading = doc.line(1);
+    const quote = doc.line(2);
+    const task = doc.line(4);
+    // Two cursors on the heading. The primary range runs backwards to the marked quote.
+    view.dispatch({ selection: EditorSelection.create([
+      EditorSelection.cursor(2), EditorSelection.cursor(heading.to),
+      EditorSelection.range(doc.line(5).from, quote.from + 2),
+    ], 2) });
+    const selectedText = view.state.sliceDoc(task.from, task.to);
+    expect(engine.getSelectionInfo().dirOverride).toBe("rtl");
+    // The quote already explicitly matches its natural RTL direction, so the next state is auto.
+    expect(engine.exec("toggleDir")).toBe(true);
+    expect(engine.getValue()).toBe(value.replace("\u200f\u200e\u061c", ""));
+    expect(engine.exec("toggleDir")).toBe(true);
+    expect(engine.getValue()).toBe("# \u200etitle\n> \u200eپایان\n\u200e\n- [ ] \u200eمورد\nlast");
+    expect(view.state.selection.ranges.map((r) => r.head)).toEqual([3, heading.to + 1, quote.from + 4]);
+    expect(view.state.selection.main.anchor).toBe(view.state.doc.line(5).from);
+    expect(view.state.selection.mainIndex).toBe(2);
+    expect(calls.change).toBe(2);
+    expect(engine.exec("undo")).toBe(true);
+    expect(view.state.doc.line(4).text).toBe(selectedText);
+    expect(engine.getValue()).toBe(value.replace("\u200f\u200e\u061c", ""));
+  });
+
+  it("sets explicit overrides idempotently, removes only leading marks, and respects read-only", () => {
+    const { engine, view, ctx, calls } = mount("1. \u200e\u200f\u061cA\u200eB");
+    view.dispatch({ selection: { anchor: 3 } });
+    expect(engine.exec("toggleDir", { dir: "rtl" })).toBe(true);
+    expect(view.state.selection.main.head).toBe(4);
+    expect(engine.getValue()).toBe("1. \u200fA\u200eB");
+    expect(engine.exec("toggleDir", { dir: "rtl" })).toBe(true);
+    expect(calls.change).toBe(1);
+    expect(engine.exec("toggleDir", { dir: "auto" })).toBe(true);
+    expect(engine.getValue()).toBe("1. A\u200eB");
+    expect(view.state.selection.main.head).toBe(3);
+    engine.updateOptions({ ...ctx.options, readOnly: true });
+    expect(engine.can("toggleDir")).toBe(false);
+    expect(engine.exec("toggleDir")).toBe(false);
+    expect(engine.getValue()).toBe("1. A\u200eB");
+  });
+
+  it("inserts a Mermaid starter as a standalone fenced block and preserves CRLF", () => {
+    const { engine, view } = mount("before\r\nafter");
+    view.dispatch({ selection: { anchor: 6 } });
+    expect(engine.can("mermaid")).toBe(true);
+    expect(engine.exec("mermaid")).toBe(true);
+    expect(engine.getValue()).toBe("before\r\n\r\n```mermaid\r\ngraph TD\r\n  A[Start] --> B[End]\r\n```\r\n\r\nafter");
+    expect(view.state.doc.lines).toBe(8);
+    expect(engine.exec("undo")).toBe(true);
+    expect(engine.getValue()).toBe("before\r\nafter");
+  });
+
+  it.each<EditorOptions>([
+    { features: { mermaid: false } }, { features: { codeBlocks: false } }, { readOnly: true },
+  ])("disables Mermaid insertion with %j", (options) => {
+    const { engine } = mount("text", options);
+    expect(engine.can("mermaid")).toBe(false);
+    expect(engine.exec("mermaid")).toBe(false);
+    expect(engine.getValue()).toBe("text");
   });
 
   it("returns diagnostics for broken MDX", () => {

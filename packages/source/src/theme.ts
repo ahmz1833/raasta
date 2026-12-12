@@ -20,12 +20,12 @@ export const sourceTheme = EditorView.theme({
     fontFamily: sans,
     lineHeight: "var(--rst-line-height, 1.75)",
   },
+  "&.rst-source-mono .cm-scroller": { fontFamily: mono },
   ".cm-content": {
     padding: "1rem 0",
     caretColor: "var(--rst-fg, #111827)",
   },
   ".cm-line": { padding: "0 1rem" },
-  // Prose in a monospace font reads badly in Persian; only verbatim lines use mono.
   ".cm-line.rst-line-code": { fontFamily: mono, fontSize: "0.9em" },
   ".cm-line.rst-line-h1": { fontSize: "1.6em", fontWeight: "700" },
   ".cm-line.rst-line-h2": { fontSize: "1.4em", fontWeight: "700" },
@@ -33,16 +33,31 @@ export const sourceTheme = EditorView.theme({
   ".cm-line.rst-line-h4": { fontSize: "1.1em", fontWeight: "650" },
   ".cm-line.rst-line-h5, .cm-line.rst-line-h6": { fontWeight: "650" },
   ".rst-isolate": { unicodeBidi: "isolate", direction: "ltr" },
-  ".cm-cursor, .cm-dropCursor": { borderInlineStartColor: "var(--rst-fg, #111827)" },
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeftColor: "var(--rst-fg, #111827)",
+    borderRightColor: "var(--rst-fg, #111827)",
+    borderInlineStartColor: "var(--rst-fg, #111827)",
+  },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
   },
   ".cm-gutters": {
+    direction: "ltr",
     backgroundColor: "var(--rst-surface, #f9fafb)",
     color: muted,
     border: "none",
+    borderInlineEnd: "1px solid var(--rst-border, #e5e7eb)",
+    fontFamily: mono,
+    fontSize: "0.82em",
+    userSelect: "none",
   },
-  ".cm-activeLine": { backgroundColor: "transparent" },
+  ".cm-activeLine": {
+    backgroundColor: "var(--rst-active-line, color-mix(in srgb, var(--rst-fg, #111827) 5%, transparent))",
+  },
+  ".cm-activeLineGutter": {
+    backgroundColor: "var(--rst-active-line, color-mix(in srgb, var(--rst-fg, #111827) 6.5%, transparent))",
+    color: "var(--rst-fg, #111827)",
+  },
   ".cm-placeholder": { color: muted },
   ".rst-invisible": { position: "relative" },
   ".rst-invisible::after": {
@@ -141,8 +156,12 @@ export const sourceCss = `@layer raasta {
   .rst-source .cm-editor.cm-focused {
     outline: none;
   }
-  .rst-source:focus-within {
-    box-shadow: var(--rst-focus-ring, none);
+  .rst-source .cm-editor.rst-source-mono .cm-scroller,
+  .rst-source .cm-editor.rst-source-mono .cm-line {
+    font-family: ${mono};
+  }
+  .rst-source .cm-editor.rst-source-mono .cm-content {
+    font-size: 0.94em;
   }
   .rst-source[data-readonly="true"] .cm-cursor {
     display: none;

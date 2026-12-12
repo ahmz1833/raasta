@@ -23,11 +23,11 @@ describe("line direction", () => {
     "",
     "```",
     "",
-    "| نام | Name |", // 15
+    "| عنوان | Name |", // 15
     "| --- | --- |",
     "| a | b |",
     "",
-    "| Key | مقدار |",
+    "| ColumnKey | مقدار |",
     "| --- | --- |", // 20
     "| ۱ | سلام |",
     "",
@@ -62,6 +62,16 @@ describe("line direction", () => {
     expect(at(7).dir).toBe("ltr");
     expect(at(24).dir).toBe("rtl");
     expect(at(35).dir).toBe("ltr");
+  });
+
+  it("follows a majority of strong prose characters even when the first word is English", () => {
+    expect(dirs("> - [ ] API برای برنامه", "ltr")[0]!.dir).toBe("rtl");
+    expect(dirs("متن in English")[0]!.dir).toBe("ltr");
+  });
+
+  it("honours leading direction marks after Markdown prefixes over a prose majority", () => {
+    expect(dirs("# \u200fEnglish heading", "ltr")[0]).toEqual({ dir: "rtl", kind: "heading", level: 1 });
+    expect(dirs("> - [ ] \u200eمتن فارسی")[0]!.dir).toBe("ltr");
   });
 
   it("gives every row of a table the direction of its first strong row", () => {

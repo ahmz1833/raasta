@@ -9,12 +9,19 @@ import {
 import type { SyntaxNode } from "@lezer/common";
 import {
   ZWNJ,
+  applyLineDirectionMark,
+  blockPrefixLength,
+  detectLineDirection,
+  leadingDirMark,
+  nextDirectionOverride,
+  type BlockDirection,
   type CommandArgs,
   type CommandId,
   type ComponentRegistry,
   type FeatureFlags,
   type PropValue,
 } from "@raasta/core";
+import { baseDirection } from "./bidi.js";
 import {
   fenceFor,
   formatJsxAttributes,
@@ -358,7 +365,8 @@ export function insertBlock(state: EditorState, block: string, select?: [number,
   } else trail = "\n\n";
   // When the block replaces a whole blank line we keep its line break.
   if (lead === "\n\n" && from === to && to === endLine.to && endLine.number === doc.lines) trail = "";
-  const insert = lead + block + trail;
+  // CodeMirror only splits on the configured separator in CRLF documents.
+  const insert = (lead + block + trail).replace(/\r\n?|\n/g, state.lineBreak);
   const base = from + lead.length;
   const [a, b] = select ?? [block.length, block.length];
   return {
@@ -511,6 +519,35 @@ export function insertZwnj(state: EditorState): TransactionSpec {
   return { ...state.replaceSelection(ZWNJ), userEvent: "input.type", scrollIntoView: true };
 }
 
+function toggleLineDirection(state: EditorState, dir?: BlockDirection): TransactionSpec {
+  const line = state.doc.lineAt(state.selection.main.head);
+  const current = leadingDirMark(line.text, blockPrefixLength(line.text)) ?? "auto";
+  const natural = detectLineDirection(applyLineDirectionMark(line.text, "auto").text) ?? state.facet(baseDirection);
+  const target = dir ?? nextDirectionOverride(current, natural);
+  const edits: ChangeSpec[] = [];
+  const markEnds = new Map<number, number>();
+  let lastLine = 0;
+  // CodeMirror orders ranges by position. Disjoint ranges can still touch the same line.
+  for (const range of state.selection.ranges) {
+    for (const selected of selectedLines(state, range)) {
+      if (selected.number === lastLine) continue;
+      lastLine = selected.number;
+      const mark = applyLineDirectionMark(selected.text, target);
+      if (mark.text === selected.text) continue;
+      const from = selected.from + mark.markStart;
+      const to = selected.from + mark.oldMarkEnd;
+      edits.push({ from, to, insert: mark.text.slice(mark.markStart, mark.newMarkEnd) });
+      if (target !== "auto") markEnds.set(from, to);
+    }
+  }
+  const changes = state.changes(edits);
+  const ranges = state.selection.ranges.map((range) => {
+    const end = range.empty ? markEnds.get(range.head) : undefined;
+    return end === undefined ? range.map(changes) : EditorSelection.cursor(changes.mapPos(end, 1));
+  });
+  return { changes, selection: EditorSelection.create(ranges, state.selection.mainIndex), userEvent, scrollIntoView: true };
+}
+
 const CLEARABLE = new Map<string, string>([
   ["StrongEmphasis", "EmphasisMark"],
   ["Emphasis", "EmphasisMark"],
@@ -568,6 +605,7 @@ const FEATURE_GATE: Partial<Record<CommandId, (f: FeatureFlags) => boolean>> = {
   table: (f) => f.gfmTables,
   callout: (f) => f.callouts,
   codeBlock: (f) => f.codeBlocks,
+  mermaid: (f) => f.mermaid && f.codeBlocks,
   image: (f) => f.images,
   component: (f) => f.customJsx,
   frontmatter: (f) => f.frontmatter,
@@ -595,7 +633,7 @@ export function isTableOp(command: CommandId): boolean {
 
 /**
  * Pure transformation for a command, or null if it doesn't apply.
- * `undo`, `redo`, `toggleInvisibles`, `toggleDir` and picker-driven `image` are handled by the engine.
+ * History, view options and picker-driven images are handled by the engine.
  */
 export function buildCommand(state: EditorState, command: CommandId, args: unknown, env: CommandEnv): TransactionSpec | null {
   if (!featureAllows(command, env.features)) return null;
@@ -626,6 +664,8 @@ export function buildCommand(state: EditorState, command: CommandId, args: unkno
       return calloutCommand(state, (args as CommandArgs["callout"])?.kind);
     case "codeBlock":
       return codeBlockCommand(state, (args as CommandArgs["codeBlock"])?.lang);
+    case "mermaid":
+      return insertBlock(state, "```mermaid\ngraph TD\n  A[Start] --> B[End]\n```");
     case "mathBlock":
       return mathBlockCommand(state);
     case "table":
@@ -638,6 +678,8 @@ export function buildCommand(state: EditorState, command: CommandId, args: unkno
       return frontmatterCommand(state);
     case "insertZwnj":
       return insertZwnj(state);
+    case "toggleDir":
+      return toggleLineDirection(state, (args as CommandArgs["toggleDir"])?.dir);
     case "clearFormatting":
       return clearFormattingCommand(state);
     default:

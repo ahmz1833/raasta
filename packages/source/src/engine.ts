@@ -18,7 +18,10 @@ import {
   EditorView,
   drawSelection,
   dropCursor,
+  highlightActiveLine,
+  highlightActiveLineGutter,
   keymap,
+  lineNumbers,
   placeholder as placeholderExt,
   type Command,
   type KeyBinding,
@@ -51,6 +54,17 @@ import { enclosing, inVerbatimContext, treeUpTo } from "./syntax.js";
 import { themeExtension } from "./theme.js";
 
 const PAIR_CHARS = new Set(["(", "[", "{", '"', "«", "`", "$"]);
+
+function viewOption(feature: Extract<keyof FeatureFlags, `source${string}`>, extension: Extension) {
+  return { feature, extension, compartment: new Compartment() };
+}
+
+const VIEW_OPTIONS: Partial<Record<CommandId, ReturnType<typeof viewOption>>> = {
+  toggleLineNumbers: viewOption("sourceLineNumbers", lineNumbers()),
+  toggleActiveLine: viewOption("sourceActiveLine", [highlightActiveLine(), highlightActiveLineGutter()]),
+  toggleWordWrap: viewOption("sourceWordWrap", EditorView.lineWrapping),
+  toggleMonospace: viewOption("sourceMonospace", EditorView.editorAttributes.of({ class: "rst-source-mono" })),
+};
 
 const CM_PHRASES: Record<string, string> = {
   Find: "cm.find",
@@ -353,7 +367,9 @@ class SourceEngine implements EditorEngine {
       history(),
       drawSelection(),
       dropCursor(),
-      EditorView.lineWrapping,
+      ...Object.values(VIEW_OPTIONS).map(({ compartment, extension, feature }) =>
+        compartment.of(this.features[feature] ? extension : []),
+      ),
       indentUnit.of("  "),
       search({ top: true }),
       highlightSelectionMatches(),
@@ -451,8 +467,7 @@ class SourceEngine implements EditorEngine {
 
   can(command: CommandId): boolean {
     const state = this.view.state;
-    if (command === "toggleInvisibles") return true;
-    if (command === "toggleDir") return false;
+    if (command === "toggleInvisibles" || VIEW_OPTIONS[command]) return true;
     if (state.readOnly) return false;
     if (!featureAllows(command, this.features)) return false;
     switch (command) {
@@ -477,6 +492,14 @@ class SourceEngine implements EditorEngine {
 
   exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean {
     const view = this.view;
+    const option = VIEW_OPTIONS[command];
+    if (option) {
+      const enabled = !this.features[option.feature];
+      this.features = { ...this.features, [option.feature]: enabled };
+      view.dispatch({ effects: option.compartment.reconfigure(enabled ? option.extension : []) });
+      this.ctx.onSelectionChange(this.getSelectionInfo());
+      return true;
+    }
     if (command === "toggleInvisibles") {
       this.showInvisibles = !this.showInvisibles;
       this.syncWrapper();
@@ -484,7 +507,6 @@ class SourceEngine implements EditorEngine {
       this.ctx.onSelectionChange(this.getSelectionInfo());
       return true;
     }
-    if (command === "toggleDir") return false;
     if (view.state.readOnly) return false;
     if (!featureAllows(command, this.features)) return false;
     switch (command) {
@@ -512,7 +534,7 @@ class SourceEngine implements EditorEngine {
   }
 
   getSelectionInfo(state: EditorState = this.view.state): SelectionInfo {
-    return selectionInfo(state, this.showInvisibles);
+    return selectionInfo(state, this.showInvisibles, this.features);
   }
 
   getTopLine(): number {
@@ -579,6 +601,9 @@ class SourceEngine implements EditorEngine {
     this.diagnostics.reset();
     const c = this.compartments;
     const effects = [
+      ...Object.values(VIEW_OPTIONS).map(({ compartment, extension, feature }) =>
+        compartment.reconfigure(this.features[feature] ? extension : []),
+      ),
       c.readOnly.reconfigure(this.readOnlyExt()),
       c.invisibles.reconfigure(this.showInvisibles ? invisiblesExtension() : []),
       c.smartPairs.reconfigure(this.smartPairsExt()),
@@ -594,6 +619,7 @@ class SourceEngine implements EditorEngine {
     if (prevLang !== this.langKey) effects.push(c.language.reconfigure(markdownSupport(this.features)));
     this.view.dispatch({ effects });
     this.syncLint();
+    this.ctx.onSelectionChange(this.getSelectionInfo());
   }
 
   getDiagnostics(): Diagnostic[] {

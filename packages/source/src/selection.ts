@@ -1,6 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
-import { ZWNJ, type CommandId, type SelectionInfo } from "@raasta/core";
+import { blockPrefixLength, leadingDirMark, ZWNJ, type CommandId, type FeatureFlags, type SelectionInfo } from "@raasta/core";
 import { lineInfoAt } from "./bidi.js";
 import { headingLevel, listKind, parsePrefix } from "./markup.js";
 import { scanJsxTag } from "./language.js";
@@ -68,19 +68,25 @@ export function activeCommands(state: EditorState): SelectionInfo["active"] {
   return active;
 }
 
-export function selectionInfo(state: EditorState, showInvisibles: boolean): SelectionInfo {
+export function selectionInfo(state: EditorState, showInvisibles: boolean, features: FeatureFlags): SelectionInfo {
   const sel = state.selection.main;
   const line = state.doc.lineAt(sel.head);
+  const dirOverride = leadingDirMark(line.text, blockPrefixLength(line.text)) ?? "auto";
   const info = lineInfoAt(state, treeUpTo(state, line.to), line.number);
   let selectedChars = 0;
   for (const r of state.selection.ranges) selectedChars += r.to - r.from;
   const around = state.sliceDoc(Math.max(0, sel.head - 1), Math.min(state.doc.length, sel.head + 1));
   const active = activeCommands(state);
   if (showInvisibles) active.toggleInvisibles = true;
+  active.toggleDir = dirOverride === "auto" ? false : dirOverride;
+  active.toggleLineNumbers = features.sourceLineNumbers;
+  active.toggleActiveLine = features.sourceActiveLine;
+  active.toggleWordWrap = features.sourceWordWrap;
+  active.toggleMonospace = features.sourceMonospace;
   return {
     line: line.number,
     dir: info.dir,
-    dirOverride: "auto",
+    dirOverride,
     empty: sel.empty,
     active,
     selectedChars,

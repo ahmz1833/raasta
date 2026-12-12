@@ -59,9 +59,8 @@ export function isBlank(text: string): boolean {
   return text.trim() === "";
 }
 
-/** Lines touched by the main selection (a selection ending at column 0 excludes that line). */
-export function selectedLines(state: EditorState): Line[] {
-  const { from, to } = state.selection.main;
+/** Lines touched by a selection (a selection ending at column 0 excludes that line). */
+export function selectedLines(state: EditorState, { from, to } = state.selection.main): Line[] {
   const first = state.doc.lineAt(from).number;
   let last = state.doc.lineAt(to).number;
   if (to > from && state.doc.line(last).from === to && last > first) last--;
