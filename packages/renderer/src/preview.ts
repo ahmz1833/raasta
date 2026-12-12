@@ -8,8 +8,8 @@ import { destroyMounted, hastToFragment, hydrate, type MountedComponent } from "
 export interface PreviewHandle {
   readonly dom: HTMLElement;
   update(source: string): void;
-  /** Accepts fractional lines (interpolated inside tall blocks). */
-  scrollToLine(line: number): void;
+  /** Interpolate fractional lines inside tall blocks, or align an exact viewport edge. */
+  scrollToLine(line: number, edge?: "start" | "end"): void;
   getTopLine(): number;
   onScroll(cb: (topLine: number) => void): () => void;
   onSourceSelect(cb: SourceSelect): () => void;
@@ -152,11 +152,25 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
   let activeJob: RenderJob | null = null;
   let cancelChunk: (() => void) | null = null;
   let lastRenderMs = 0;
-  let programmaticTop: number | null = null;
-  let programmaticAt = 0;
+  let followEnd = false;
+  let lastScrollTop = dom.scrollTop;
   const selectionObservers = new Set<() => void>();
   const scrollListeners = new Set<(line: number) => void>();
   let cancelScroll: (() => void) | null = null;
+
+  // Anchors are measured in content coordinates, independent of the scroll position.
+  let measured: Anchor[] | null = null;
+  const invalidateGeometry = () => { measured = null; };
+  const Observer = doc.defaultView?.ResizeObserver;
+  const resize = Observer && new Observer(() => {
+    invalidateGeometry();
+    // Pending renders and late images can change the last line after the source reached its end.
+    if (followEnd && dom.clientHeight) setScrollTop(dom.scrollHeight);
+  });
+  resize?.observe(content);
+  resize?.observe(dom);
+  content.addEventListener("toggle", invalidateGeometry, true);
+  content.addEventListener("load", invalidateGeometry, true);
 
   function applyContentAttrs() {
     content.setAttribute("dir", ctx.dir);
@@ -199,6 +213,7 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
   }
 
   function reconcile(next: Block[]) {
+    invalidateGeometry();
     const scrollTop = dom.scrollTop;
     const keep = new Set<Node>();
     for (const b of next) for (const n of b.nodes) keep.add(n);
@@ -324,6 +339,7 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
     for (const n of old.nodes) n.remove();
     destroyMounted(old.mounted);
     for (const n of nextBlock.nodes) content.insertBefore(n, anchor);
+    invalidateGeometry();
     blocks[idx] = nextBlock;
     if (delta) {
       for (let i = idx + 1; i < blocks.length; i++) {
@@ -407,6 +423,7 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
   }
 
   function anchors(): Anchor[] {
+    if (measured) return measured;
     const base = dom.scrollTop - dom.getBoundingClientRect().top;
     const out: Anchor[] = [];
     for (const el of content.querySelectorAll<HTMLElement>("[data-source-line]")) {
@@ -416,6 +433,7 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       const end = Number(el.getAttribute("data-source-end-line") ?? line);
       out.push({ line, end: Math.max(line, end), top: r.top + base, bottom: r.top + base + r.height });
     }
+    if (resize) measured = out;
     return out;
   }
 
@@ -460,15 +478,18 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
     return Math.max(1, Math.floor(line));
   }
 
+  function setScrollTop(y: number) {
+    // Scroll events are asynchronous in browsers. Record the clamped value before they fire.
+    lastScrollTop = y;
+    dom.scrollTop = y;
+    lastScrollTop = dom.scrollTop;
+  }
+
   const onDomScroll = () => {
-    if (programmaticTop != null) {
-      const recent = Date.now() - programmaticAt < 250;
-      if (recent && Math.abs(dom.scrollTop - programmaticTop) < 2) {
-        programmaticTop = null;
-        return;
-      }
-      programmaticTop = null;
-    }
+    const top = dom.scrollTop;
+    if (Math.abs(top - lastScrollTop) < 0.5) return;
+    followEnd = false;
+    lastScrollTop = top;
     if (!scrollListeners.size || cancelScroll) return;
     cancelScroll = scheduleFrame(() => {
       cancelScroll = null;
@@ -481,11 +502,13 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
   return {
     dom,
     update(source) {
+      if (source === pending || source === activeJob?.source) return;
       pending = source;
       abortJob();
       cancel?.();
       cancel = null;
-      if (source.length < SMALL_DOC_CHARS && lastRenderMs < FAST_RENDER_MS) {
+      const replacingLargeDocument = (rendered?.length ?? 0) >= SMALL_DOC_CHARS;
+      if (source.length < SMALL_DOC_CHARS && (replacingLargeDocument || lastRenderMs < FAST_RENDER_MS)) {
         cancel = scheduleFrame(runAsync);
       } else {
         const delay = Math.min(DEBOUNCE_MAX_MS, Math.max(DEBOUNCE_MIN_MS, Math.round(lastRenderMs * 1.5)));
@@ -493,13 +516,11 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       }
     },
     flush,
-    scrollToLine(line) {
+    scrollToLine(line, edge) {
       if (rendered == null || (pending != null && pending.length < SMALL_DOC_CHARS && lastRenderMs < FAST_RENDER_MS)) flush();
-      const y = Math.max(0, Math.round(lineToY(line)));
-      if (Math.abs(dom.scrollTop - y) < 1) return;
-      programmaticTop = y;
-      programmaticAt = Date.now();
-      dom.scrollTop = y;
+      followEnd = edge === "end";
+      const y = edge === "start" ? 0 : edge === "end" ? dom.scrollHeight : Math.max(0, Math.round(lineToY(line)));
+      setScrollTop(y);
     },
     getTopLine() {
       return yToLine(dom.scrollTop);
@@ -520,10 +541,11 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       opts = { ...opts, ...next };
       ctx = resolveRenderContext(opts);
       applyContentAttrs();
+      followEnd = false;
+      const src = pending ?? activeJob?.source ?? rendered;
       abortJob();
       clearBlocks();
       globalSig = null;
-      const src = pending ?? rendered;
       rendered = null;
       content.replaceChildren();
       if (src != null) {
@@ -536,6 +558,9 @@ export function createPreview(container: HTMLElement, options: RenderOptions = {
       cancel?.();
       cancelScroll?.();
       cancel = cancelScroll = null;
+      resize?.disconnect();
+      content.removeEventListener("toggle", invalidateGeometry, true);
+      content.removeEventListener("load", invalidateGeometry, true);
       dom.removeEventListener("scroll", onDomScroll);
       clearBlocks();
       scrollListeners.clear();

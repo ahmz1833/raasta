@@ -21,8 +21,9 @@ import {
   type EngineContext,
   type EngineFactory,
   type FeatureFlags,
-  type MdxPipeline,
   type ModeSwitchResult,
+  type ParseResult,
+  type RaastaPipeline,
   type ResolvedEditorOptions,
   type SelectionInfo,
   type ThemeName,
@@ -31,7 +32,8 @@ import type { RenderOptions } from "@raasta/renderer";
 import * as sourcePkg from "@raasta/source";
 import * as wysiwygPkg from "@raasta/wysiwyg";
 import { componentDialog, defaultProps, helpDialog, imageDialog, Notices, type DialogHandle } from "./dialogs.js";
-import { h, matchKey, schedule } from "./dom.js";
+import { h, icon, matchKey, schedule } from "./dom.js";
+import { ICONS } from "./icons.js";
 import { Outline } from "./outline.js";
 import { createPlainEngine } from "./plain-engine.js";
 import { SplitView } from "./split.js";
@@ -140,7 +142,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   let o = resolveOptions(input);
   let t = createTranslator(o.messages);
   let registry: ComponentRegistry = createComponentRegistry(o.components);
-  let pipeline: MdxPipeline = createPipeline({ ...pipelineOptionsFrom(o), registry });
+  let pipeline = editorPipeline();
   let pipelineSig = JSON.stringify(pipelineOptionsFrom(o));
 
   let value = o.value;
@@ -223,6 +225,26 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     return "light";
   }
 
+  function editorPipeline(): RaastaPipeline {
+    const base = createPipeline({ ...pipelineOptionsFrom(o), registry });
+    // Source validation often precedes the first split render. Let it hand off the tree
+    // once, without retaining an entire article when an incremental preview skips it.
+    let validated: { source: string; tree: WeakRef<NonNullable<ParseResult["tree"]>> } | null = null;
+    return {
+      ...base,
+      validate(source) {
+        const { tree, diagnostics } = base.parse(source);
+        validated = mode === "split" && tree ? { source, tree: new WeakRef(tree) } : null;
+        return diagnostics;
+      },
+      parseTree(source) {
+        const tree = validated?.source === source ? validated.tree.deref() : undefined;
+        validated = null;
+        return tree ?? base.parseTree(source);
+      },
+    };
+  }
+
   function renderOptions(): RenderOptions {
     return {
       pipeline,
@@ -230,6 +252,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       dir: o.dir,
       locale: o.locale,
       contentLanguage: o.contentLanguage,
+      justifyParagraphs: o.features.justifyParagraphs,
       math: o.features.math,
       mermaid: o.features.mermaid,
       rawHtml: o.features.rawHtml,
@@ -296,7 +319,11 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   function standaloneModeSwitch(modes: EditorMode[]): HTMLElement {
     const group = h(doc, "div", { class: "rst-mode-switch", role: "group", "aria-label": t("mode.switch") });
     for (const m of modes) {
-      const b = h(doc, "button", { type: "button", class: "rst-mode-btn", "data-mode": m, "aria-pressed": String(m === mode), title: t(`mode.${m}`) }, h(doc, "span", { class: "rst-mode-label" }, t(`mode.${m}`)));
+      const label = t(`mode.${m}`);
+      const b = h(doc, "button", {
+        type: "button", class: "rst-mode-btn", "data-mode": m,
+        "aria-pressed": String(m === mode), "aria-label": label, title: label,
+      }, icon(doc, ICONS[`mode-${m}`]));
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => void controller.setMode(m));
       group.append(b);
@@ -630,6 +657,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   function openImageDialog() {
     closeDialog();
     const a = o.assets;
+    const pending = new AbortController();
     dialog = imageDialog(
       overlay,
       {
@@ -647,10 +675,13 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
           engine.insertMarkdown(formatImageMarkdown(ref));
           return true;
         },
-        upload: uploadFiles,
+        upload: (files) => uploadFiles(files, pending.signal),
         pick: () => pickAssets("image"),
       },
-      () => (dialog = null),
+      () => {
+        pending.abort();
+        dialog = null;
+      },
     );
   }
 
@@ -677,7 +708,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   }
 
   /* ------------------------------------------------------------- assets */
-  async function uploadFiles(files: File[]): Promise<AssetRef[]> {
+  async function uploadFiles(files: File[], signal?: AbortSignal): Promise<AssetRef[]> {
     const a = o.assets;
     if (!a?.upload || o.readOnly) return [];
     const accept = a.accept ?? "image/*";
@@ -690,6 +721,8 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         }
         const id = `u${++uploadSeq}`;
         const ac = new AbortController();
+        const cancel = () => ac.abort();
+        signal?.addEventListener("abort", cancel, { once: true });
         uploads.set(id, ac);
         const kind: AssetKind = file.type.startsWith("image/") ? "image" : "file";
         const note = notices.show({ kind: `upload:${id}`, tone: "info", message: `${file.name} — ${t("image.uploading", { percent: 0 })}` });
@@ -714,6 +747,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
             notices.show({ kind: "upload-error", tone: "error", message: `${t("image.uploadFailed")}: ${file.name}`, timeout: 6000 });
           return null;
         } finally {
+          signal?.removeEventListener("abort", cancel);
           uploads.delete(id);
           note.remove();
         }
@@ -917,7 +951,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       const sig = JSON.stringify(pipelineOptionsFrom(o));
       const pipelineChanged = sig !== pipelineSig;
       pipelineSig = sig;
-      pipeline = createPipeline({ ...pipelineOptionsFrom(o), registry });
+      pipeline = editorPipeline();
       maybeInjectStyles();
       applyRootAttrs();
       notices.clear();

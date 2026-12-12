@@ -36,10 +36,14 @@ export function openDialog(
     doc,
     "div",
     { class: `rst-dialog ${opts.className ?? ""}`.trim(), role: "dialog", "aria-modal": "false", "aria-labelledby": titleId, "data-dialog": kind, tabindex: -1 },
-    h(doc, "div", { class: "rst-dialog-header" }, h(doc, "h2", { class: "rst-dialog-title", id: titleId }, title), closeBtn),
+    h(doc, "div", { class: "rst-dialog-header" },
+      h(doc, "span", { class: "rst-dialog-symbol" }, icon(doc, ICONS[kind])),
+      h(doc, "h2", { class: "rst-dialog-title", id: titleId }, title),
+      closeBtn,
+    ),
     h(doc, "div", { class: "rst-dialog-body" }, ...body),
   );
-  const previous = doc.activeElement as HTMLElement | null;
+  const previous = (layer.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null;
   let closed = false;
   function close() {
     if (closed) return;
@@ -81,6 +85,7 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
   const alt = h(doc, "input", { type: "text", name: "alt", class: "rst-input", dir: "auto" });
   const status = h(doc, "div", { class: "rst-dialog-status", "aria-live": "polite" });
   const file = h(doc, "input", { type: "file", accept: d.accept, hidden: true, "data-action": "file" });
+  const sources = h(doc, "div", { class: "rst-image-sources" });
   const actions = h(doc, "div", { class: "rst-dialog-actions" });
   const form = h(
     doc,
@@ -88,11 +93,19 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
     { class: "rst-form" },
     h(doc, "label", { class: "rst-field" }, h(doc, "span", {}, t("image.src")), src),
     h(doc, "label", { class: "rst-field" }, h(doc, "span", {}, t("image.alt")), alt),
+    sources,
     status,
     actions,
   );
   let dialog: DialogHandle;
+  const setBusy = (busy: boolean) => {
+    form.setAttribute("aria-busy", String(busy));
+    for (const button of form.querySelectorAll<HTMLButtonElement>('button:not([data-action="cancel"])')) {
+      button.disabled = busy;
+    }
+  };
   const done = (ref: AssetRef) => {
+    if (!dialog.el.isConnected) return;
     src.value = ref.url;
     if (ref.alt && !alt.value) alt.value = ref.alt;
     dialog.close();
@@ -103,9 +116,10 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
     up.addEventListener("click", () => file.click());
     file.addEventListener("change", async () => {
       const files = [...(file.files ?? [])];
-      if (!files.length) return;
+      if (!files.length || form.ariaBusy === "true") return;
+      file.value = "";
       status.textContent = t("image.uploading", { percent: 0 });
-      form.dataset.busy = "true";
+      setBusy(true);
       try {
         const refs = await d.upload(files);
         if (refs[0]) done(refs[0]);
@@ -113,34 +127,37 @@ export function imageDialog(layer: HTMLElement, d: ImageDialogDeps, onClose?: ()
       } catch {
         status.textContent = t("image.uploadFailed");
       } finally {
-        delete form.dataset.busy;
+        setBusy(false);
       }
     });
-    actions.append(up, file);
+    sources.append(up, file);
   }
   if (d.canPick) {
     const lib = h(doc, "button", { type: "button", class: "rst-btn", "data-action": "library" }, icon(doc, ICONS.library), t("image.pick"));
     lib.addEventListener("click", async () => {
-      if (form.dataset.busy) return;
-      form.dataset.busy = "true";
+      if (form.ariaBusy === "true") return;
+      setBusy(true);
       try {
         const refs = await d.pick();
         if (refs?.[0]) done(refs[0]);
-        else if (dialog.el.isConnected) lib.focus();
       } catch {
-        if (dialog.el.isConnected) lib.focus();
+        status.textContent = t("image.uploadFailed");
       } finally {
-        delete form.dataset.busy;
+        setBusy(false);
+        if (dialog.el.isConnected) lib.focus();
       }
     });
-    actions.append(lib);
+    sources.append(lib);
   }
+  const cancel = h(doc, "button", { type: "button", class: "rst-btn", "data-action": "cancel" }, t("cancel"));
+  cancel.addEventListener("click", () => dialog.close());
   actions.append(
-    h(doc, "span", { class: "rst-spacer" }),
-    h(doc, "button", { type: "submit", class: "rst-btn rst-btn-primary", "data-action": "insert" }, t("shell.insert")),
+    cancel,
+    h(doc, "button", { type: "submit", class: "rst-btn rst-btn-primary", "data-action": "insert" }, icon(doc, ICONS.check), t("shell.insert")),
   );
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (form.ariaBusy === "true") return;
     const url = src.value.trim();
     if (!url) {
       src.focus();
@@ -172,15 +189,15 @@ export function componentDialog(
 ): DialogHandle {
   const doc = layer.ownerDocument;
   const specs = registry.list().filter((s) => !s.hidden);
-  const list = h(doc, "div", { class: "rst-component-list", role: "list" });
+  const list = h(doc, "div", { class: "rst-component-list" });
   let dialog: DialogHandle;
   for (const spec of specs) {
     const desc = localize(spec.description, locale);
     const b = h(
       doc,
       "button",
-      { type: "button", class: "rst-component-option", role: "listitem", "data-component": spec.name },
-      icon(doc, spec.icon ?? ICONS.component),
+      { type: "button", class: "rst-component-option", "data-component": spec.name },
+      h(doc, "span", { class: "rst-dialog-symbol" }, icon(doc, spec.icon ?? ICONS.component)),
       h(
         doc,
         "span",
@@ -196,6 +213,15 @@ export function componentDialog(
     });
     list.append(b);
   }
+  list.addEventListener("keydown", (e) => {
+    const buttons = [...list.querySelectorAll("button")];
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
+    if (i < 0) return;
+    const target = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: buttons.length - 1 }[e.key];
+    if (target == null) return;
+    e.preventDefault();
+    buttons[(target + buttons.length) % buttons.length]?.focus();
+  });
   if (!specs.length) list.append(h(doc, "p", { class: "rst-empty" }, t("shell.noComponents")));
   dialog = openDialog(layer, "component", t("component.insert"), [list], { t, onClose });
   return dialog;

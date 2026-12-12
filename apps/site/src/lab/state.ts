@@ -13,6 +13,7 @@ export interface LabFeatureState {
   showInvisibles: boolean;
   normalizePersianOnPaste: boolean;
   scrollSync: boolean;
+  justifyParagraphs: boolean;
   sourceLineNumbers: boolean;
   sourceActiveLine: boolean;
   sourceWordWrap: boolean;
@@ -63,6 +64,7 @@ export const DEFAULT_LAB_STATE: LabState = {
     showInvisibles: false,
     normalizePersianOnPaste: false,
     scrollSync: true,
+    justifyParagraphs: false,
     sourceLineNumbers: true,
     sourceActiveLine: true,
     sourceWordWrap: true,

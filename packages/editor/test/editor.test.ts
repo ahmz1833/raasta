@@ -459,6 +459,31 @@ describe("commands, dialogs and assets", () => {
     expect(engines.last().calls).toContainEqual(["exec", "component", { name: "Note", props: { tone: "a" } }]);
   });
 
+  it("navigates the component picker and restores focus inside a shadow root", () => {
+    const shadow = host.attachShadow({ mode: "open" });
+    const target = document.createElement("div");
+    shadow.append(target);
+    const ed = createInternal(target, {
+      injectStyles: false,
+      engines: fakeEngines({}),
+      components: [
+        { name: "Note", kind: "flow", hasChildren: true },
+        { name: "Tip", kind: "flow", hasChildren: true },
+      ],
+    });
+    editors.push(ed);
+    const anchor = target.querySelector<HTMLButtonElement>(".rst-mode-btn")!;
+    anchor.focus();
+    ed.exec("component");
+    const first = target.querySelector<HTMLButtonElement>('[data-component="Note"]')!;
+    const last = target.querySelector<HTMLButtonElement>('[data-component="Tip"]')!;
+    expect(shadow.activeElement).toBe(first);
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    expect(shadow.activeElement).toBe(last);
+    last.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(shadow.activeElement).toBe(anchor);
+  });
+
   it("help dialog and fullscreen toggle", () => {
     const ed = create();
     $("button[data-command='fullscreen']")!.click();
@@ -576,6 +601,8 @@ describe("commands, dialogs and assets", () => {
 describe("toolbar overflow", () => {
   it("computeOverflow fits leading items and reserves the More button only when needed", () => {
     expect(computeOverflow([30, 30, 30], 100, 30)).toBe(3);
+    expect(computeOverflow([30, 9, 30], 73, 34, 2)).toBe(3);
+    expect(computeOverflow([30, 9, 30], 72.75, 34, 2)).toBe(1);
     expect(computeOverflow([30, 30, 30, 30], 100, 30)).toBe(2);
     expect(computeOverflow([30, 30, 30, 30], 20, 30)).toBe(0);
   });

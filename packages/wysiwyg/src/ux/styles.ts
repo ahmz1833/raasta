@@ -109,8 +109,21 @@ export const uxCss = /* css */ `
   }
 
   /* Link popover */
-  .rst-link-popover { padding: 0.375rem; min-width: 16rem; }
-  .rst-link-preview { display: flex; align-items: center; gap: 0.25rem; }
+  .rst-link-popover {
+    width: min(21rem, calc(100% - 10px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--rst-bg, white);
+    border-radius: calc(var(--rst-radius, 8px) + 5px);
+    box-shadow: var(--rst-shadow, 0 8px 24px rgb(0 0 0 / 14%)), 0 12px 30px rgb(0 0 0 / 10%);
+  }
+  @keyframes rst-link-in { from { opacity: 0; transform: translateY(3px); } }
+  @media (prefers-reduced-motion: no-preference) {
+    .rst-link-popover { animation: rst-link-in 130ms ease-out; }
+  }
+  .rst-link-heading { display: flex; gap: 8px; align-items: center; font-weight: 650; margin-bottom: 4px; }
+  .rst-link-heading .rst-icon { color: var(--rst-accent, #2563eb); }
+  .rst-link-preview { padding: 6px; display: flex; align-items: center; gap: 0.25rem; }
   .rst-link-preview[hidden], .rst-link-form[hidden], .rst-link-error[hidden] { display: none; }
   .rst-link-href {
     flex: 1;
@@ -122,7 +135,9 @@ export const uxCss = /* css */ `
     unicode-bidi: isolate;
     padding-inline: 0.25rem;
   }
-  .rst-link-form { display: grid; gap: 0.25rem; }
+  .rst-link-form { display: grid; grid-template-columns: minmax(0, 1fr); padding: 16px; gap: 6px; }
+  .rst-link-form .rst-input { min-width: 0; }
+  .rst-link-form .rst-input + label { margin-top: 5px; }
   .rst-link-form label { font-size: 0.75rem; color: var(--rst-fg-muted, #57606a); }
   .rst-input {
     box-sizing: border-box;
@@ -137,7 +152,10 @@ export const uxCss = /* css */ `
   .rst-input:focus { outline: 2px solid var(--rst-focus-ring, var(--rst-accent, #2563eb)); outline-offset: -1px; }
   .rst-input[aria-invalid="true"] { border-color: var(--rst-danger, #cf222e); }
   .rst-link-error { color: var(--rst-danger, #cf222e); font-size: 0.75rem; }
-  .rst-link-actions { display: flex; gap: 0.25rem; justify-content: flex-end; margin-top: 0.25rem; }
+  .rst-link-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+  .rst-link-actions [data-action="remove"] { margin-inline-end: auto; color: var(--rst-danger, #cf222e); }
+  .rst-link-actions [hidden] { display: none; }
+  .rst-link-preview .rst-btn { border-color: transparent; padding-inline: 5px; }
 
   /* Block handles */
   .rst-block-handle {

@@ -2,6 +2,7 @@ import { isSafeUrl, localize, URL_ATTRIBUTES, type ComponentMountHandle, type Co
 import type { Node as PMNode } from "prosemirror-model";
 import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
+import { trackNodePopover } from "../ux/popover.js";
 import { button, dismissOn, h } from "./dom.js";
 import { InlineAtomView } from "./inline-atom.js";
 import { buildPropsForm, firstField } from "./props-form.js";
@@ -201,7 +202,13 @@ export class ComponentBlockView implements NodeView {
     });
     this.popover = h("div", { class: "rst-popover rst-props-popover", role: "dialog", dir: this.pctx.getOptions().uiDir }, form);
     this.header.append(this.popover);
-    this.disposePopover = dismissOn(this.popover, close);
+    this.popover.setAttribute("aria-label", this.pctx.engine.t("component.props"));
+    const dismiss = dismissOn(this.popover, close);
+    const untrack = trackNodePopover(this.view, this.header, this.popover);
+    this.disposePopover = () => {
+      dismiss();
+      untrack();
+    };
     setTimeout(() => firstField(form)?.focus(), 0);
   }
 
@@ -322,6 +329,7 @@ export class ComponentInlineView extends InlineAtomView {
       onRemove: () => this.remove(),
     });
     popover.classList.add("rst-props-popover");
+    popover.setAttribute("aria-label", this.t("component.props"));
     popover.append(form);
     this.disposePopover = dismissOn(popover, () => this.close());
     return firstField(form);

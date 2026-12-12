@@ -3,6 +3,7 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import { redo, undo } from "prosemirror-history";
 import type { EditorView, NodeView } from "prosemirror-view";
 import type { WysiwygPluginContext } from "../ux/contract.js";
+import { trackNodePopover } from "../ux/popover.js";
 import { computedDir, h } from "./dom.js";
 
 /**
@@ -15,6 +16,7 @@ export abstract class InlineAtomView implements NodeView {
   /** Chip body; `render()` writes here so the popover sibling survives re-renders. */
   protected content: HTMLElement;
   protected popover: HTMLElement | null = null;
+  private untrack: (() => void) | null = null;
 
   constructor(
     protected node: PMNode,
@@ -69,10 +71,13 @@ export abstract class InlineAtomView implements NodeView {
     const focusEl = this.buildEditor(pop);
     this.popover = pop;
     this.dom.append(pop);
+    this.untrack = trackNodePopover(this.view, this.dom, pop);
     if (focusEl) setTimeout(() => focusEl.isConnected && focusEl.focus(), 0);
   }
 
   protected close() {
+    this.untrack?.();
+    this.untrack = null;
     this.popover?.remove();
     this.popover = null;
   }

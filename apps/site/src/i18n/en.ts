@@ -270,6 +270,7 @@ export const en = {
   "lab.f.zwnjShortcuts": "ZWNJ shortcuts",
   "lab.f.showInvisibles": "Show invisibles",
   "lab.f.normalizePersianOnPaste": "Normalize paste",
+  "lab.f.justifyParagraphs": "Justify paragraphs",
   "lab.f.scrollSync": "Scroll sync",
   "lab.f.sourceLineNumbers": "Source line numbers",
   "lab.f.sourceActiveLine": "Highlight active line",

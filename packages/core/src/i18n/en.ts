@@ -159,6 +159,7 @@ export const en = {
   "placeholder": "Start writing, or type / for commands…",
   "placeholder.emptyBlock": "Type / for commands…",
   "editor.label": "Editor",
+  "preview.scrollTable": "Scroll table horizontally",
   "preview.label": "Preview",
   "shortcuts.title": "Keyboard shortcuts",
   "close": "Close",

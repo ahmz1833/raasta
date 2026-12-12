@@ -65,6 +65,7 @@ export const BOOLEAN_FEATURES = [
   "showInvisibles",
   "normalizePersianOnPaste",
   "scrollSync",
+  "justifyParagraphs",
   "spellcheck",
   "sourceLineNumbers",
   "sourceActiveLine",

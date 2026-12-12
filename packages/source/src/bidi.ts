@@ -175,7 +175,27 @@ export function lineIsolates(tree: Tree, text: string, lineFrom: number): TextRa
       return false;
     },
   });
-  return mergeRanges(ranges);
+  // Separate isolates reverse the order of tags, labels and operators inside an RTL paragraph.
+  // Keep the browser and CodeMirror on the same visual run, without absorbing RTL children.
+  const out: TextRange[] = [];
+  let previousTag: string | undefined;
+  for (const range of mergeRanges(ranges)) {
+    const token = text.slice(range.from - lineFrom, range.to - lineFrom);
+    const tag = /^<\/?[A-Za-z][\w.:-]*(?:\s[^<>]*)?\/?>$/.test(token) ? token : undefined;
+    const last = out[out.length - 1];
+    if (last && previousTag && tag) {
+      const gap = text.slice(last.to - lineFrom, range.from - lineFrom);
+      const insideElement = !previousTag.startsWith("</") && !previousTag.endsWith("/>");
+      if ((insideElement && !hasRtl(gap)) || /^[\t +|&/=-]*$/.test(gap)) {
+        last.to = range.to;
+        previousTag = tag;
+        continue;
+      }
+    }
+    out.push(range);
+    previousTag = tag;
+  }
+  return out;
 }
 
 const ltrIsolate = Decoration.mark({

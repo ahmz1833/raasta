@@ -31,7 +31,7 @@ exports[`snapshots > renders a representative Persian article 1`] = `
 <div class="rst-callout" data-callout="tip" data-source-line="20" data-source-end-line="21" dir="rtl"><div class="rst-callout-title" dir="rtl">نکته</div><div class="rst-callout-body">
 <p dir="rtl">از میان‌بر <kbd>Ctrl</kbd>+<kbd>/</kbd> استفاده کنید.</p>
 </div></div>
-<table data-source-line="23" data-source-end-line="26">
+<table data-source-line="23" data-source-end-line="26" dir="rtl">
 <thead>
 <tr data-source-line="23" data-source-end-line="23">
 <th align="left" dir="rtl">ویژگی</th>
@@ -46,9 +46,9 @@ exports[`snapshots > renders a representative Persian article 1`] = `
 <td align="right" dir="ltr">KaTeX</td>
 </tr>
 <tr data-source-line="26" data-source-end-line="26">
-<td align="left" dir="ltr">123</td>
+<td align="left" dir="rtl">123</td>
 <td align="center" dir="ltr">done</td>
-<td align="right" dir="ltr">—</td>
+<td align="right" dir="rtl">—</td>
 </tr>
 </tbody>
 </table>

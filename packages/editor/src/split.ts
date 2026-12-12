@@ -15,6 +15,15 @@ export interface SplitHost {
 
 const ECHO_MS = 180;
 
+// A shared top line cannot align the ends of panes with different wrapping and block heights.
+function scrollEdge(el?: HTMLElement): "start" | "end" | undefined {
+  if (!el || !el.clientHeight) return;
+  const max = el.scrollHeight - el.clientHeight;
+  if (max <= 1) return;
+  if (el.scrollTop <= 1) return "start";
+  if (el.scrollTop >= max - 1) return "end";
+}
+
 /** Source engine + live preview, with a draggable divider and a tabbed layout for narrow containers. */
 export class SplitView {
   readonly el: HTMLElement;
@@ -94,12 +103,18 @@ export class SplitView {
 
   private fromEngine(line: number) {
     if (!this.scrollSync || this.collapsed || !this.claim("engine")) return;
-    this.preview.scrollToLine(line);
+    this.preview.scrollToLine(line, scrollEdge(this.host.engine()?.scrollDOM));
   }
 
   private fromPreview(line: number) {
     if (!this.scrollSync || this.collapsed || !this.claim("preview")) return;
-    this.host.engine()?.scrollToLine(Math.max(1, Math.floor(line)));
+    const engine = this.host.engine();
+    const edge = scrollEdge(this.preview.dom);
+    if (edge && engine?.scrollDOM) {
+      engine.scrollDOM.scrollTop = edge === "start" ? 0 : engine.scrollDOM.scrollHeight;
+    } else {
+      engine?.scrollToLine(Math.max(1, Math.floor(line)));
+    }
   }
 
   update(value: string) {
@@ -129,21 +144,48 @@ export class SplitView {
   private startDrag(e: PointerEvent) {
     if (e.button !== 0) return;
     e.preventDefault();
+    this.dragCleanup?.();
     const rect = this.el.getBoundingClientRect();
+    if (!rect.width) return;
     const rtl = getComputedStyle(this.el).direction === "rtl";
-    const move = (ev: PointerEvent) => {
-      if (!rect.width) return;
-      const x = rtl ? rect.right - ev.clientX : ev.clientX - rect.left;
-      this.setRatio(x / rect.width);
-    };
-    const up = () => this.dragCleanup?.();
     const doc = this.host.doc;
+    // Rewrapping thousands of blocks on every pointer event stalls the next frame.
+    const deferLayout = this.host.getValue().length >= 32_000;
+    const initial = this.ratio;
+    let pending = initial;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const delta = (ev.clientX - e.clientX) * (rtl ? -1 : 1);
+      const next = clamp(initial + delta / rect.width);
+      if (next === pending) return;
+      pending = next;
+      if (deferLayout) {
+        const shift = (pending - initial) * rect.width * (rtl ? -1 : 1);
+        this.divider.style.transform = `translateX(${shift}px)`;
+        this.divider.setAttribute("aria-valuenow", String(Math.round(pending * 100)));
+      } else {
+        this.setRatio(pending);
+      }
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      this.dragCleanup?.();
+      if (ev.type === "pointercancel") this.setRatio(initial);
+      else if (pending !== this.ratio) this.setRatio(pending);
+    };
+    const cancel = () => this.dragCleanup?.();
     doc.addEventListener("pointermove", move);
     doc.addEventListener("pointerup", up);
+    doc.addEventListener("pointercancel", up);
+    doc.defaultView?.addEventListener("blur", cancel);
     this.el.dataset.dragging = "true";
     this.dragCleanup = () => {
       doc.removeEventListener("pointermove", move);
       doc.removeEventListener("pointerup", up);
+      doc.removeEventListener("pointercancel", up);
+      doc.defaultView?.removeEventListener("blur", cancel);
+      this.divider.style.removeProperty("transform");
+      this.divider.setAttribute("aria-valuenow", String(Math.round(this.ratio * 100)));
       delete this.el.dataset.dragging;
       this.dragCleanup = null;
     };

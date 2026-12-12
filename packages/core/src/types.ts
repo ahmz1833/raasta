@@ -254,6 +254,8 @@ export interface FeatureFlags {
   /** Normalize Arabic-Indic / Latin digits on paste. `keep` leaves digits untouched. */
   pasteDigits: "keep" | "persian" | "latin";
   scrollSync: boolean;
+  /** Justify prose in visual editing and rendered output. Source text stays start-aligned. */
+  justifyParagraphs: boolean;
   spellcheck: boolean;
   sourceLineNumbers: boolean;
   sourceActiveLine: boolean;
@@ -512,6 +514,8 @@ export interface EditorEngine {
   updateOptions(options: ResolvedEditorOptions): void;
   /** Source engine only: current diagnostics. */
   getDiagnostics?(): Diagnostic[];
+  /** Optional scroll container for exact split synchronization at document boundaries. */
+  readonly scrollDOM?: HTMLElement;
   /** Source engine only: subscribe to viewport scroll for split sync. */
   onScroll?(cb: (topLine: number) => void): () => void;
   destroy(): void;

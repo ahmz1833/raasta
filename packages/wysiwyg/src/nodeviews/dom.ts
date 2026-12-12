@@ -36,7 +36,7 @@ export function computedDir(node: Node | null): "rtl" | "ltr" {
 /** Close a popover on outside pointer-down or Escape. Returns a disposer. */
 export function dismissOn(el: HTMLElement, close: () => void): () => void {
   const onDown = (e: Event) => {
-    if (!el.contains(e.target as Node)) close();
+    if (!e.composedPath().includes(el)) close();
   };
   const doc = el.ownerDocument;
   doc.addEventListener("mousedown", onDown, true);

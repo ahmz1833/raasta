@@ -564,6 +564,10 @@ class SourceEngine implements EditorEngine {
     return selectionInfo(state, this.showInvisibles, this.features);
   }
 
+  get scrollDOM(): HTMLElement {
+    return this.view.scrollDOM;
+  }
+
   getTopLine(): number {
     const view = this.view;
     const rect = view.scrollDOM.getBoundingClientRect();
@@ -664,14 +668,20 @@ class SourceEngine implements EditorEngine {
     let frame = 0;
     const win = this.dom.ownerDocument.defaultView;
     const raf = (fn: () => void) => (win ? win.requestAnimationFrame(fn) : (fn(), 0));
+    const target = this.view.scrollDOM;
+    let lastScrollTop = target.scrollTop;
     const handler = () => {
+      if (Math.abs(target.scrollTop - lastScrollTop) < 0.5) return;
       if (frame) return;
       frame = raf(() => {
         frame = 0;
-        if (!this.destroyed) cb(this.getTopLine());
+        if (this.destroyed) return;
+        const top = target.scrollTop;
+        if (Math.abs(top - lastScrollTop) < 0.5) return;
+        lastScrollTop = top;
+        cb(this.getTopLine());
       });
     };
-    const target = this.view.scrollDOM;
     target.addEventListener("scroll", handler, { passive: true });
     const cleanup = () => {
       target.removeEventListener("scroll", handler);

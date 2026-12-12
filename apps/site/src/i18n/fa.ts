@@ -271,6 +271,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "lab.f.zwnjShortcuts": "میان‌بر نیم‌فاصله",
   "lab.f.showInvisibles": "نمایش نامرئی‌ها",
   "lab.f.normalizePersianOnPaste": "اصلاح متن چسبانده",
+  "lab.f.justifyParagraphs": "تراز دوطرفهٔ بندها",
   "lab.f.scrollSync": "پیمایش هم‌زمان",
   "lab.f.sourceLineNumbers": "شمارهٔ خط (کد)",
   "lab.f.sourceActiveLine": "برجسته‌سازی خط فعال",

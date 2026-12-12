@@ -104,6 +104,16 @@ The syntax palette follows the active CSS `color-scheme`. Override `--rst-syntax
 
 Override `features`, `chrome` and `layout` per instance. The toolbar and split panes adapt to the editor's container. Theme the `.rst-editor` root with `--rst-` CSS variables. Place host resets before `@layer raasta`. The editor injects styles by default and ships local KaTeX fonts.
 
+To justify prose in visual editing and split preview, enable `features.justifyParagraphs` when creating the editor or change it at runtime. The setting defaults to `false`. It keeps the last line at the paragraph’s starting edge and preserves table alignment, headings, source text and stored Markdown.
+
+```ts
+editor.updateOptions({ features: { justifyParagraphs: true } });
+```
+
+For standalone rendering, pass `{ justifyParagraphs: true }` to `createPreview` or `renderToHtml` and include the renderer stylesheet.
+
+Table columns follow the first row with prose, usually the header. An RTL table starts with its first column on the right, while each cell retains its own text direction. In a live preview, wide tables support native horizontal scrolling and show a draggable, keyboard-accessible control on systems with overlay scrollbars.
+
 Use `assets.upload`, `assets.openPicker` and `assets.resolvePreviewUrl` to connect your storage. The [Workbench](./apps/workbench) demonstrates asynchronous uploads and file selection.
 
 ## MDX and security

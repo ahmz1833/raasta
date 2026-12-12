@@ -119,6 +119,7 @@ class WysiwygEngine implements EditorEngine {
 
   private syncRoot() {
     this.dom.dataset.readonly = String(this.options.readOnly);
+    this.dom.toggleAttribute("data-rst-justify", this.options.features.justifyParagraphs);
     this.dom.dataset.invisibles = String(this.options.features.showInvisibles);
   }
 
