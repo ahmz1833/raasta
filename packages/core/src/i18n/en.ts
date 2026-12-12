@@ -134,6 +134,7 @@ export const en = {
   "code.language": "Language",
   "code.copy": "Copy",
   "code.copied": "Copied",
+  "code.copyFailed": "Copy failed",
   "callout.title": "Title",
   "callout.note": "Note",
   "callout.tip": "Tip",

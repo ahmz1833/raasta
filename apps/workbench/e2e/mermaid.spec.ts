@@ -9,7 +9,9 @@ test("a Mermaid island updates its preview and preserves the edited fence across
   await loadText(page, fence(diagram));
   const island = page.locator(SEL.island("code"));
   await expect(island.locator("svg[role=img]")).toContainText("Finish");
-  await island.locator(".cm-content").click();
+  await expect(island.locator(".cm-content")).toBeHidden();
+  await island.locator(".rst-mermaid-preview").click();
+  await expect(island.locator(".cm-content")).toBeFocused();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText(" --> C[Published]");
   await expect(island.locator("svg[role=img]")).toContainText("Published");

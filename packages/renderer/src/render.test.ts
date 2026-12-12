@@ -254,6 +254,31 @@ describe("content handling", () => {
     expect(fragment.querySelector("img")).toBeNull();
   });
 
+  it("keeps language labels outside code and localizes clipboard errors for unlabeled fences", async () => {
+    const src = ["```c++ title=example", "return 1;", "```", "", "```", "sample", "```", "", "`inline`"].join("\n");
+    const fragment = renderToDom(src, { locale: "fa" });
+    const buttons = fragment.querySelectorAll<HTMLButtonElement>(".rst-code-copy");
+    expect(buttons).toHaveLength(2);
+    expect(fragment.querySelector(".rst-code-language")?.textContent).toBe("c++");
+    expect(fragment.querySelector("pre")?.textContent).toBe("return 1;\n");
+    const button = buttons[1]!;
+    expect(button.textContent).toBe("");
+    const original = button.getAttribute("aria-label");
+    expect(original).toBeTruthy();
+    expect(original).not.toBe("Copy");
+    vi.useFakeTimers();
+    try {
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(button.dataset.state).toBe("copyFailed");
+      expect(button.getAttribute("aria-label")).not.toBe(original);
+      await vi.runAllTimersAsync();
+      expect(button.getAttribute("aria-label")).toBe(original);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps unknown, unlabeled, oversized and inline code as plain text", () => {
     for (const info of ["", "unknown", "text", "__proto__"]) {
       const code = renderToDom(["```" + info, "return 1", "```"].join("\n")).querySelector("code")!;
@@ -375,7 +400,8 @@ describe("css", () => {
     expect(katexCss(false)).not.toContain("@font-face");
     expect(rendererCss).not.toContain("__KATEX_FONTS__");
     expect(katexCss("/fonts/")).toContain("url(/fonts/KaTeX_AMS-Regular.woff2)");
-    expect(rendererCss).not.toMatch(/@media/);
+    expect(rendererCss).not.toMatch(/@media[^{]*(width|height)/);
+    expect(rendererCss).toContain("@media (prefers-reduced-motion: no-preference)");
     // Editorial spacing (top > bottom) and Mermaid styles
     expect(rendererCss).toContain("margin-block: 2.1em 0.9em");
     expect(rendererCss).toContain("margin-block: 0.95em 0.85em");

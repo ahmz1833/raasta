@@ -530,7 +530,8 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     }
   }
 
-  function mountMode(pos: Position | null) {
+  let modeTransition: Animation | undefined;
+  function mountMode(pos: Position | null, previous?: EditorMode) {
     const kind = mode === "wysiwyg" ? "wysiwyg" : "source";
     if (!engine || engine.kind !== kind) {
       destroyEngine();
@@ -567,6 +568,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       main.replaceChildren(engineHost);
     }
     root.dataset.mode = mode;
+    modeTransition?.cancel();
+    if (previous && previous !== mode && doc.defaultView?.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) {
+      modeTransition = main.animate?.([{ opacity: 0.65 }, { opacity: 1 }], { duration: 160, easing: "ease-out" });
+    }
     selection = null;
     if (pos && engine) {
       try {
@@ -863,7 +868,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       const previous = mode;
       mode = next;
       flush();
-      mountMode(pos);
+      mountMode(pos, previous);
       notices.dismiss("mode-blocked");
       emit("modeChange", { mode, previous });
       return { ok: true, mode, diagnostics: [] };
@@ -965,7 +970,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       if (!o.features.modes.includes(mode)) {
         const previous = mode;
         mode = o.features.modes.includes(o.mode) ? o.mode : o.features.modes[0]!;
-        mountMode(pos);
+        mountMode(pos, previous);
         emit("modeChange", { mode, previous });
       } else if (pipelineChanged && engine) {
         destroyEngine();
@@ -991,6 +996,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       flush();
       emit("destroy", undefined);
       destroyed = true;
+      modeTransition?.cancel();
       cancelFlush?.();
       cancelChrome?.();
       if (idleTimer) clearTimeout(idleTimer);

@@ -1,5 +1,5 @@
 import { codeTokenCss } from "@raasta/core/code";
-import { listMarkerCss } from "@raasta/renderer";
+import { codeCopyCss, listMarkerCss } from "@raasta/renderer";
 
 /** Core WYSIWYG styles (content typography, islands, components). UX chrome CSS comes from `ux/`. */
 export const wysiwygCoreCss = /* css */ `
@@ -152,52 +152,52 @@ ${listMarkerCss(".rst-wysiwyg .ProseMirror")}
 .rst-island.ProseMirror-selectednode, .rst-island:focus-within { border-color: var(--rst-accent, #2563eb); outline: none; }
 .rst-island-header {
   display: flex; align-items: center; gap: 0.5em;
-  padding: 0.2em 0.5em;
-  font: 0.75rem/1.6 var(--rst-font-sans, system-ui, sans-serif);
+  padding: 0.25rem 0.625rem 0.25rem 0.75rem; min-height: 1.875rem; box-sizing: content-box;
+  font: 0.8125rem/1.6 var(--rst-font-sans, system-ui, sans-serif);
   color: var(--rst-fg-muted, #59636e);
   border-block-end: 1px solid var(--rst-border, #d0d7de);
   user-select: none;
 }
 .rst-island-lang {
   font: inherit; color: inherit; background: transparent;
-  border: 1px solid transparent; border-radius: 4px; padding: 0 0.3em; width: 9em;
+  border: 1px solid transparent; border-radius: 4px; padding: 0 0.25rem; width: 9em; min-width: 0;
 }
 .rst-island-lang:is(:hover, :focus) { border-color: var(--rst-border, #d0d7de); outline: none; }
-.rst-island-copy { margin-inline-start: auto; }
-.rst-island-header button, .rst-component-header button, .rst-callout-header button {
+.rst-island-header[hidden], .rst-island-editor[hidden], .rst-island-preview[hidden] { display: none; }
+${codeCopyCss(".rst-island")}
+.rst-component-header button, .rst-callout-header button {
   font: inherit; color: inherit; background: transparent; cursor: pointer;
   border: 1px solid transparent; border-radius: 4px; padding: 0 0.45em;
 }
-.rst-island-header button:is(:hover, :focus-visible), .rst-component-header button:is(:hover, :focus-visible), .rst-callout-header button:is(:hover, :focus-visible) {
+.rst-component-header button:is(:hover, :focus-visible), .rst-callout-header button:is(:hover, :focus-visible) {
   border-color: var(--rst-border, #d0d7de); background: var(--rst-surface, transparent); outline: none;
 }
 .rst-island-badge {
   font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase;
-  padding: 0 0.4em; border-radius: 4px; background: var(--rst-surface-2, rgba(127, 127, 127, 0.14));
+  padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--rst-surface-2, rgba(127, 127, 127, 0.14));
 }
 .rst-island-raw .rst-island-badge { color: var(--rst-warning, #b45309); }
 .rst-island .cm-editor { background: transparent; font-size: 0.9em; }
-.rst-island .cm-editor.cm-focused { outline: none; }
-.rst-island .cm-scroller { font-family: var(--rst-font-mono, ui-monospace, Menlo, Consolas, monospace); line-height: 1.6; }
-.rst-island .cm-content { padding: 0.6em 0; caret-color: var(--rst-fg, #1f2328); }
-.rst-island .cm-cursor, .rst-island .cm-dropCursor {
-  /* CodeMirror installs its default cursor border outside the raasta layer. */
-  border-left-color: var(--rst-fg, #1f2328) !important;
-  border-right-color: var(--rst-fg, #1f2328) !important;
-  border-inline-start-color: var(--rst-fg, #1f2328) !important;
-}
-.rst-island .cm-line { padding-inline: 0.8em; }
 .rst-island .cm-placeholder { color: var(--rst-fg-muted, #8c959f); }
 .rst-island .cm-matchingBracket { background: var(--rst-selection, rgba(37, 99, 235, 0.2)); }
 ${codeTokenCss(".rst-island")}
 .rst-island-preview {
-  padding: 0.75em 1em;
+  padding: 0.875rem 1rem;
   border-block-start: 1px dashed var(--rst-border, #d0d7de);
   background: var(--rst-bg, transparent);
   overflow-x: auto;
-  cursor: text;
+  white-space: normal;
 }
-.rst-island-frontmatter { font-size: 0.92em; }
+.rst-island-preview[role="button"] { cursor: pointer; }
+.rst-island-preview[role="button"]:focus-visible { outline: 2px solid var(--rst-accent, currentColor); outline-offset: -2px; }
+.rst-island[data-collapsed] > .rst-island-preview { border-block-start: 0; }
+.rst-island-preview .katex-display { margin: 0.35em 0; }
+.rst-island-preview:empty { min-height: 1.5em; }
+.rst-raw-preview > pre { margin: 0.5rem 0 0; font: 0.9em/1.6 var(--rst-font-mono, monospace); white-space: pre-wrap; }
+.rst-raw-preview .rst-island-badge { font-size: 0.75rem; }
+.rst-html-content { text-align: start; }
+.rst-html-content > :first-child { margin-block-start: 0; }
+.rst-html-content > :last-child { margin-block-end: 0; }
 .rst-mermaid-preview { text-align: center; white-space: normal; }
 .rst-mermaid-preview svg { display: block; margin-inline: auto; max-width: 100%; height: auto; }
 .rst-mermaid-preview .rst-mermaid-loading { color: var(--rst-fg-muted, #59636e); }
@@ -274,7 +274,15 @@ ${codeTokenCss(".rst-island")}
   border-radius: var(--rst-radius, 6px);
   background: var(--rst-surface, transparent);
 }
-.rst-component-block.ProseMirror-selectednode { border-color: var(--rst-accent, #2563eb); }
+.rst-component-block:is(.ProseMirror-selectednode, :focus-within) { border-color: var(--rst-accent, #2563eb); }
+.rst-component-block:has(> .rst-component-preview:not(:empty), > .rst-component-body:not([hidden])) > .rst-component-header {
+  display: none;
+}
+.rst-wysiwyg[data-readonly="false"] .rst-component-block > .rst-component-header:has(.rst-props-popover),
+.rst-wysiwyg[data-readonly="false"] .rst-component-block:focus-within > .rst-component-header,
+.rst-wysiwyg[data-readonly="false"] .ProseMirror-focused .rst-component-block:is(.ProseMirror-selectednode, .rst-component-active) > .rst-component-header {
+  display: flex;
+}
 .rst-component-header {
   position: relative;
   display: flex; align-items: center; gap: 0.5em;
@@ -292,7 +300,10 @@ ${codeTokenCss(".rst-island")}
 .rst-component-preview[hidden], .rst-component-body[hidden] { display: none; }
 .rst-component-body { padding: 0.6em 0.8em; }
 .rst-component-preview + .rst-component-body { border-block-start: 1px dashed var(--rst-border, #d0d7de); }
-.rst-component-preview [data-rst-slot="children"] { outline: 1px dashed var(--rst-border, #d0d7de); outline-offset: 2px; min-height: 1.5em; }
+.rst-component-preview [data-rst-slot="children"] { min-height: 1.5em; }
+.rst-wysiwyg[data-readonly="false"] .ProseMirror-focused .rst-component-active > .rst-component-preview [data-rst-slot="children"] {
+  outline: 1px dashed var(--rst-border, #d0d7de); outline-offset: 2px;
+}
 .rst-component-inline {
   display: inline-flex; align-items: baseline; gap: 0.3em;
   padding: 0 0.35em; border-radius: 4px;
@@ -344,7 +355,7 @@ ${codeTokenCss(".rst-island")}
 .rst-callout-title::placeholder { color: var(--rst-fg-muted, #8c959f); font-weight: 400; }
 .rst-callout-fold[aria-pressed="false"] { opacity: 0.4; }
 
-.rst-wysiwyg[data-readonly="true"] .rst-island-lang,
-.rst-wysiwyg[data-readonly="true"] .rst-component-props-button { pointer-events: none; }
+.rst-wysiwyg[data-readonly="true"] .rst-island-lang { pointer-events: none; }
+.rst-wysiwyg[data-readonly="true"] .rst-component-props-button { display: none; }
 }
 `;

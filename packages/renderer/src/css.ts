@@ -1,4 +1,5 @@
 import { codeTokenCss } from "@raasta/core/code";
+import { codeCopyCss } from "./code-copy.js";
 import { listMarkerCss } from "./lists.js";
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
 import { KATEX_FONT_URLS } from "./katex-fonts.js";
@@ -45,7 +46,7 @@ const CONTENT_CSS = /* css */ `
 }
 .rst-content p { margin-block: 0.95em 0.85em; }
 .rst-content dl, .rst-content figure, .rst-content details { margin-block: 1.25em 1em; }
-.rst-content pre, .rst-content table, .rst-content .rst-table-frame, .rst-content .rst-math-display,
+.rst-content .rst-code-block, .rst-content pre, .rst-content table, .rst-content .rst-table-frame, .rst-content .rst-math-display,
 .rst-content .rst-component, .rst-content .rst-mermaid { margin-block: 1.5em 1.15em; }
 .rst-content [dir] { unicode-bidi: isolate; }
 .rst-content p, .rst-content li, .rst-content td, .rst-content th,
@@ -160,6 +161,17 @@ ${listMarkerCss(".rst-content")}
 .rst-content details.rst-callout[open] > summary.rst-callout-title::after { transform: rotate(45deg); }
 .rst-content details.rst-callout:not([open]) > summary.rst-callout-title { margin-block-end: 0; }
 .rst-content details.rst-callout > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .rst-content details.rst-callout > summary.rst-callout-title::after { transition: transform 160ms ease-out; }
+  .rst-content details.rst-callout > summary.rst-callout-title { transition: margin-block-end 180ms ease; }
+  .rst-content details.rst-callout::details-content {
+    display: grid; grid-template-rows: 0fr;
+    transition: grid-template-rows 180ms ease, content-visibility 180ms allow-discrete;
+  }
+  .rst-content details.rst-callout[open]::details-content { grid-template-rows: 1fr; }
+  .rst-content details.rst-callout > .rst-callout-body { min-height: 0; overflow: clip; transition: opacity 160ms ease; }
+  .rst-content details.rst-callout:not([open]) > .rst-callout-body { opacity: 0; }
+}
 .rst-content .rst-callout-body > :first-child { margin-block-start: 0; }
 .rst-content .rst-callout-body > :last-child { margin-block-end: 0; }
 .rst-content .rst-callout:is([data-callout="tip"], [data-callout="hint"], [data-callout="success"], [data-callout="check"], [data-callout="done"]) { --_c: var(--rst-success, #2f9e44); }
@@ -176,21 +188,41 @@ ${listMarkerCss(".rst-content")}
 }
 
 /* code */
-.rst-content pre {
+.rst-content .rst-code-block, .rst-content pre {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
   direction: ltr;
+  unicode-bidi: isolate;
   text-align: left;
-  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
-  font-size: 0.875em;
-  line-height: 1.6;
   background: var(--_code-bg);
   border: 1px solid color-mix(in srgb, var(--_border) 60%, transparent);
   border-radius: var(--_radius);
-  padding: 0.85em 1em;
+}
+.rst-content .rst-code-block { overflow: hidden; }
+.rst-content .rst-code-header {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.625rem 0.25rem 1rem;
+  font: 0.8125rem/1.6 var(--rst-font-sans, system-ui, sans-serif); color: var(--_muted);
+  border-block-end: 1px solid var(--_border); user-select: none;
+}
+.rst-content .rst-code-header:empty { display: none; }
+.rst-content .rst-code-language { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: isolate; }
+${codeCopyCss(".rst-content")}
+.rst-content .rst-code-block > pre { margin: 0; background: none; border: 0; border-radius: 0; }
+.rst-content pre {
+  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-size: 0.875em;
+  line-height: 1.6;
+  padding: 0.875rem 1rem;
   overflow: auto;
   tab-size: 2;
 }
 ${codeTokenCss(".rst-content pre code")}
-.rst-content pre code { background: none; padding: 0; font-size: inherit; border-radius: 0; overflow-wrap: normal; white-space: pre; }
+.rst-content pre code {
+  display: block; direction: ltr; unicode-bidi: isolate; text-align: left;
+  background: none; border: 0; padding: 0; font: inherit; border-radius: 0;
+  overflow-wrap: normal; word-break: normal; white-space: pre;
+}
 
 /* tables */
 .rst-content table {

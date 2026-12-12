@@ -54,8 +54,8 @@ exports[`snapshots > renders a representative Persian article 1`] = `
 </table>
 <p data-source-line="28" data-source-end-line="28" dir="rtl">فرمول <span class="rst-math rst-math-inline" dir="ltr">[katex E = mc^2]</span> مشهور است.</p>
 <div class="rst-math rst-math-display" dir="ltr" data-source-line="30" data-source-end-line="32"><span class="katex-display">[katex \\int_0^1 x\\,dx = \\tfrac{1}{2}]</span></div>
-<pre data-source-line="34" data-source-end-line="36" dir="ltr"><code class="language-js"><span class="tok-variableName">console</span><span class="tok-operator">.</span><span class="tok-propertyName">log</span><span class="tok-punctuation">(</span><span class="tok-string">"سلام"</span><span class="tok-punctuation">)</span><span class="tok-punctuation">;</span>
-</code></pre>
+<div class="rst-code-block" dir="ltr" data-source-line="34" data-source-end-line="36"><div class="rst-code-header"><span class="rst-code-language">js</span></div><pre dir="ltr"><code class="language-js"><span class="tok-variableName">console</span><span class="tok-operator">.</span><span class="tok-propertyName">log</span><span class="tok-punctuation">(</span><span class="tok-string">"سلام"</span><span class="tok-punctuation">)</span><span class="tok-punctuation">;</span>
+</code></pre></div>
 <hr data-source-line="38" data-source-end-line="38">
 <p data-source-line="40" data-source-end-line="40" dir="rtl">پیوند به <a href="https://example.com/path?q=1" rel="noopener noreferrer nofollow" dir="ltr">https://example.com/path?q=1</a> و <a href="https://raasta.dev" rel="noopener noreferrer nofollow">مستندات</a>.</p></div>"
 `;

@@ -3,6 +3,7 @@ import { toDom } from "hast-util-to-dom";
 import { fromHtml } from "hast-util-from-html";
 import type { ComponentMountHandle, ComponentRenderContext, TextDirection } from "@raasta/core";
 import type { BuildState } from "./render.js";
+import { createCodeCopyButton } from "./code-copy.js";
 import { mountTableScroll } from "./table-scroll.js";
 import { mountMermaidDiagram } from "./mermaid.js";
 import { isSafeUrl, sanitizeTree } from "./sanitize.js";
@@ -61,6 +62,12 @@ function fillSlot(el: HTMLElement, children: DocumentFragment, fallbackAppend: b
 export function hydrate(root: DocumentFragment | HTMLElement, st: BuildState, doc: Document): MountedComponent[] {
   const { ctx } = st;
   const mounted: MountedComponent[] = [];
+  for (const header of root.querySelectorAll(".rst-code-block > .rst-code-header")) {
+    const code = header.nextElementSibling?.querySelector(":scope > code");
+    if (!code) continue;
+    // mdast-util-to-hast appends one newline to nonempty code, even without a trailing blank line.
+    header.append(createCodeCopyButton(doc, () => code.textContent.replace(/\n$/, ""), (key) => ctx.messages[key] ?? key));
+  }
   for (const table of root.querySelectorAll("table")) {
     const handle = mountTableScroll(table, ctx.messages["preview.scrollTable"] ?? "Scroll table horizontally");
     if (handle) mounted.push({ el: table, handle });

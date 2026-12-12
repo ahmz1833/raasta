@@ -90,6 +90,10 @@ Select text and press a backtick to make it inline code. Type an opening parenth
 
 Label a fenced block with its language, for example `python`, `py`, `bash` or `sh`. The visual editor, source view and preview share the same [language registry](./packages/core/src/code.ts). Highlighting runs locally and preserves the original code. Unlabeled blocks and unknown languages stay plain. To keep rendering responsive, preview and HTML output also leave blocks over 100,000 UTF-16 code units unhighlighted.
 
+Fenced code stays left-aligned inside RTL lists and callouts. The visual editor and live preview show the language and an icon-only copy button. Copy uses the browser clipboard and keeps indentation and blank lines. Static HTML includes the language label.
+
+In visual mode, click a formula, Mermaid diagram or HTML block to edit its source. You can also move into it with the arrow keys. Press **Escape** or move focus away to return to the preview. Select a component or edit its children to reveal **Properties**. Ordinary code and front matter stay directly editable. Mode switches and collapsible preview callouts respect the system’s reduced-motion setting.
+
 The syntax palette follows the active CSS `color-scheme`. Override `--rst-syntax-keyword`, `--rst-syntax-string`, `--rst-syntax-comment`, `--rst-syntax-number`, `--rst-syntax-function`, `--rst-syntax-type` or `--rst-syntax-property` to match your theme.
 
 ## Presets and embedding

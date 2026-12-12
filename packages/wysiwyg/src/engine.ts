@@ -28,7 +28,7 @@ import {
   type BridgeOptions,
   type BridgeSourceMap,
 } from "./bridge/index.js";
-import { createNodeViews, islandArrowPlugin, openEditorFor } from "./nodeviews/index.js";
+import { componentFocusPlugin, createNodeViews, islandArrowPlugin, openEditorFor } from "./nodeviews/index.js";
 import { markdownSlice, pastePlugin } from "./plugins/paste.js";
 import { placeholderPlugin } from "./plugins/placeholder.js";
 import { uploadPlugin } from "./plugins/upload.js";
@@ -164,6 +164,7 @@ class WysiwygEngine implements EditorEngine {
     const extra = (this.options.extensions.wysiwyg ?? []).filter((p): p is Plugin => p instanceof Plugin);
     return [
       islandArrowPlugin(),
+      componentFocusPlugin(),
       uploadPlugin(this.pctx),
       pastePlugin(this.pctx),
       ...ux.createUxPlugins(this.pctx),
