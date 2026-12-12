@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   push:
     branches:
       - main
@@ -89,6 +90,9 @@ jobs:
 
       - name: Run unit tests
         run: pnpm test
+
+      - name: Test release tooling
+        run: pnpm release:test
 
   build:
     name: Build & package sanity

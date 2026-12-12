@@ -12,7 +12,7 @@
 - [ ] `pnpm test`
 - [ ] `pnpm build`
 - [ ] `pnpm e2e` (if UI, engines, or workbench changed)
-- [ ] Added a changeset (`pnpm changeset`) if this affects any published `@raasta/*` package
+- [ ] Used a Conventional Commit title and documented any breaking changes and migration steps
 
 ## Related Issues
 

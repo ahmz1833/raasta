@@ -1,6 +1,7 @@
 {
   "name": "raasta-monorepo",
   "private": true,
+  "license": "GPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -18,7 +19,7 @@
     "dev": "pnpm --filter @raasta/workbench dev",
     "site:dev": "pnpm --filter @raasta/site dev",
     "site:build": "pnpm --filter @raasta/site build",
-    "build": "pnpm -r --filter './packages/*' build",
+    "build": "pnpm -r --filter './packages/*' build && node scripts/package-notices.mjs",
     "typecheck": "tsc -b --emitDeclarationOnly --declarationMap false",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -27,12 +28,11 @@
     "e2e:ui": "playwright test --ui",
     "lint": "prettier --check .",
     "format": "prettier --write .",
-    "changeset": "changeset",
-    "version-packages": "changeset version",
-    "release": "pnpm build && changeset publish"
+    "release:plan": "node scripts/release.mjs",
+    "release:test": "node --test scripts/release.test.mjs",
+    "release": "gh workflow run release.yml --ref main"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.1.0",
     "@playwright/test": "^1.66.0",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",

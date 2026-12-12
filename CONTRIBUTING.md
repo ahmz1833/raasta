@@ -12,25 +12,26 @@ Thank you for your interest in contributing to Raasta!
 ```bash
 git clone https://github.com/ahmz1833/raasta.git
 cd raasta
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
 Packages export their TypeScript sources (`src/*.ts`) directly during development, so no upfront build step is required to run unit tests or the workbench.
 
 ## Common Scripts
 
-| Script | Description |
-|---|---|
-| `pnpm dev` | Start the `@raasta/workbench` development server |
-| `pnpm typecheck` | Run TypeScript project references check (`tsc -b`) |
-| `pnpm test` | Run all Vitest unit test projects once |
-| `pnpm test:watch` | Run Vitest in watch mode |
-| `pnpm build` | Bundle JavaScript with `tsup` and emit declarations with TypeScript 7 |
-| `pnpm e2e` | Run Playwright E2E tests against the workbench (Chromium and Firefox) |
-| `pnpm e2e:ui` | Open the Playwright interactive UI |
-| `pnpm lint` | Check formatting with Prettier |
-| `pnpm format` | Format files with Prettier |
-| `pnpm changeset` | Create a new changeset for release notes and versioning |
+| Script              | Description                                                           |
+| ------------------- | --------------------------------------------------------------------- |
+| `pnpm dev`          | Start the `@raasta/workbench` development server                      |
+| `pnpm typecheck`    | Run TypeScript project references check (`tsc -b`)                    |
+| `pnpm test`         | Run all Vitest unit test projects once                                |
+| `pnpm test:watch`   | Run Vitest in watch mode                                              |
+| `pnpm build`        | Bundle JavaScript with `tsup` and emit declarations with TypeScript 7 |
+| `pnpm e2e`          | Run Playwright E2E tests against the workbench (Chromium and Firefox) |
+| `pnpm e2e:ui`       | Open the Playwright interactive UI                                    |
+| `pnpm lint`         | Check formatting with Prettier                                        |
+| `pnpm format`       | Format files with Prettier                                            |
+| `pnpm release:plan` | Preview the next version and release notes                            |
+| `pnpm release:test` | Test the release planner in an isolated Git repository                |
 
 To run unit tests for a single package:
 
@@ -46,27 +47,19 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 - **English-only code and comments**: All code, identifiers, comments, logs, commit messages, and documentation must be written in English.
 - **Persian text scope**: Persian text is allowed **only** in i18n dictionaries (`packages/core/src/i18n/fa.ts`) and test fixtures (`fixtures/`). Keep English and Persian i18n keys in parity.
-- **Comments explain *why*, never *what***: Keep comments rare and focused on invariants, browser quirks, or non-obvious rationale rather than restating the code.
+- **Comments explain _why_, never _what_**: Keep comments rare and focused on invariants, browser quirks, or non-obvious rationale rather than restating the code.
 - **Strict ESM TypeScript**: All packages are strict TypeScript ESM modules. Keep framework dependencies confined to `@raasta/react`.
 - **Security hygiene**: Never use `eval`, `new Function`, unsanitized `innerHTML`, or inline event handler attributes.
 
-## Changesets & Releases
+## Pull requests and releases
 
-Raasta uses [Changesets](https://github.com/changesets/changesets) to manage versioning and changelogs. All publishable `@raasta/*` packages are versioned together in a fixed group, and `@raasta/workbench` is private and ignored.
+Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Describe user-visible behavior clearly because the release workflow uses these titles in the changelog. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon or a `BREAKING CHANGE:` footer and document how to migrate.
 
-If your pull request introduces a user-facing change (bug fix, feature, or breaking change) to any publishable package, include a changeset:
+The [release workflow](./docs/RELEASING.md) versions all public packages together. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
 
-```bash
-pnpm changeset
-```
+## Pull request checklist
 
-Follow the prompts to select the affected packages, choose the semver bump level (`patch`, `minor`, or `major`), and write a clear, concise summary in English. Commit the generated markdown file in `.changeset/` alongside your PR.
-
-Internal changes that do not affect published packages (docs, CI, workbench-only changes, test-only changes) do not require a changeset.
-
-## Pull Request Checklist
-
-1. Run `pnpm typecheck`, `pnpm test`, and `pnpm build` locally.
-2. Run `pnpm e2e` when changing editor UI, engines, or workbench behavior.
-3. Add a changeset (`pnpm changeset`) if your change affects any published `@raasta/*` package.
-4. Keep pull requests focused and describe how the change was verified.
+1. Add regression coverage and run `pnpm typecheck`, `pnpm test` and `pnpm build`.
+2. Run `pnpm e2e` for UI or editing changes and `pnpm --filter @raasta/site e2e` for site changes.
+3. Check the PR title and squash subject for the correct release intent.
+4. Keep the pull request focused and describe how you verified it.

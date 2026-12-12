@@ -1,57 +1,58 @@
 name: Release
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: raasta-production-release
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
-  release:
-    name: Version Packages or Publish
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish GitHub release
+    needs: verify
     runs-on: ubuntu-latest
-    env:
-      # Publishing is skipped (not failed) until the maintainer adds the NPM_TOKEN secret.
-      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+    permissions:
+      contents: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-          registry-url: https://registry.npmjs.org
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Create Release Pull Request or Publish to npm
-        if: env.HAS_NPM_TOKEN == 'true'
-        id: changesets
-        uses: changesets/action@v2
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          version-script: pnpm version-packages
-          publish-script: pnpm release
-          pr-title: "Version Packages"
-          commit-message: "chore: version packages"
+      - name: Determine version and collect release notes
+        id: plan
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: true
+          BUMP: ${{ inputs.bump }}
+        run: node scripts/release.mjs --write --bump="$BUMP"
+      - name: Build and verify versioned packages
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          bash scripts/bundle-release.sh "$VERSION"
+      - name: Push version and tag together, then publish assets
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: bash scripts/publish-release.sh "$VERSION"
