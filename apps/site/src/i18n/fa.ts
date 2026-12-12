@@ -31,7 +31,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "ui.loading": "در حال بارگذاری ویرایشگر…",
   "ui.loadFailed": "ویرایشگر این‌جا بارگذاری نشد. باقی صفحه همچنان کار می‌کند.",
 
-  "hero.eyebrow": "متن‌باز · MIT · نسخهٔ ۰٫۱",
+  "hero.eyebrow": "متن‌باز · GPL-3.0",
   "hero.title1": "هر جهتی،",
   "hero.title2": "دقیقاً هم‌راستا.",
   "hero.lede":
@@ -86,7 +86,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
     "متنی که از صفحه‌کلید عربی یا وب می‌آید ي و ك با خود دارد. راستا آن‌ها را به ی و ک فارسی تبدیل می‌کند — اما هرگز درون کد، نشانی‌ها یا ویژگی‌های کامپوننت.",
   "persian.prefix.title": "خط‌هایی که با کد یا پیوند شروع می‌شوند",
   "persian.prefix.body":
-    "⟦dir=auto⟧ جهت را با نخستین حرف قوی تعیین می‌کند. راستا نشانه‌های مارک‌داون، کد، فرمول و نشانی پیوندها را کنار می‌گذارد. اگر بیش از نیمی از حروف متن راست‌به‌چپ باشند، خط را راست‌به‌چپ نمایش می‌دهد.",
+    "⟦dir=auto⟧ جهت را با نخستین حرف قوی تعیین می‌کند. راستا نشانه‌های مارک‌داون، کد، فرمول و نشانی پیوندها را کنار می‌گذارد. اگر بیش از ۳۰ درصد حروف متن راست‌به‌چپ باشند، خط را راست‌به‌چپ نمایش می‌دهد.",
   "persian.baseline": "فیلد سادهٔ مرورگر",
   "persian.baselineSub": "dir=auto، بدون مدیریت متن دوسویه",
   "persian.raasta": "راستا",
@@ -225,13 +225,13 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "footer.source": "کد منبع",
   "footer.setup": "راه‌اندازی محلی",
   "footer.issues": "گزارش مشکل",
-  "footer.license": "مجوز MIT",
+  "footer.license": "مجوز GPL-3.0",
   "footer.readme": "شروع به کار",
   "footer.contracts": "قراردادهای فنی",
   "footer.presets": "پیش‌تنظیم‌ها و گزینه‌ها",
   "footer.lab": "آزمایشگاه",
   "footer.workbench": "میز آزمون",
-  "footer.legal": "منتشرشده با مجوز MIT.",
+  "footer.legal": "منتشرشده با مجوز GPL-3.0.",
   "footer.top": "بازگشت به بالا",
 
   "lab.title": "آزمایشگاه",

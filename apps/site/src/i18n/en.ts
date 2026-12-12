@@ -30,7 +30,7 @@ export const en = {
   "ui.loading": "Loading the editor…",
   "ui.loadFailed": "The editor could not be loaded here. The rest of the page still works.",
 
-  "hero.eyebrow": "Open source · MIT · v0.1",
+  "hero.eyebrow": "Open source · GPL-3.0",
   "hero.title1": "Every direction,",
   "hero.title2": "perfectly aligned.",
   "hero.lede":
@@ -85,7 +85,7 @@ export const en = {
     "Text pasted from Arabic keyboards or the web brings in ي and ك. Raasta converts them to Persian ی and ک — but never inside code, URLs or component props.",
   "persian.prefix.title": "Lines that start with code or a link",
   "persian.prefix.body":
-    "⟦dir=auto⟧ follows the first strong letter. Raasta counts the letters in the prose, skipping Markdown markers, inline code, math and URLs. A majority of right-to-left letters makes the line right-to-left.",
+    "⟦dir=auto⟧ follows the first strong letter. Raasta counts the letters in the prose, skipping Markdown markers, inline code, math and URLs. A line reads right-to-left when more than 30% of those letters are right-to-left.",
   "persian.baseline": "Plain browser field",
   "persian.baselineSub": "dir=auto, no BiDi handling",
   "persian.raasta": "Raasta",
@@ -224,13 +224,13 @@ export const en = {
   "footer.source": "Source code",
   "footer.setup": "Local setup",
   "footer.issues": "Issues",
-  "footer.license": "MIT License",
+  "footer.license": "GNU GPL v3.0",
   "footer.readme": "Getting started",
   "footer.contracts": "Engineering contracts",
   "footer.presets": "Presets & options",
   "footer.lab": "Lab",
   "footer.workbench": "QA workbench",
-  "footer.legal": "Released under the MIT License.",
+  "footer.legal": "Released under the GNU GPL v3.0.",
   "footer.top": "Back to top",
 
   "lab.title": "Lab",

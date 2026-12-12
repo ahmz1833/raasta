@@ -2,8 +2,8 @@
   "name": "@raasta/core",
   "version": "0.1.0",
   "description": "Contracts, config presets, MDX pipeline and Persian/BiDi utilities for the Raasta editor",
-  "license": "MIT",
-  "author": "",
+  "license": "GPL-3.0-only",
+  "author": "Raasta contributors",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ahmz1833/raasta.git",

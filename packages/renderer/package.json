@@ -2,8 +2,8 @@
   "name": "@raasta/renderer",
   "version": "0.1.0",
   "description": "Safe MDX renderer (sanitized HTML/DOM, KaTeX, component registry) for Raasta",
-  "license": "MIT",
-  "author": "",
+  "license": "GPL-3.0-only",
+  "author": "Raasta contributors",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ahmz1833/raasta.git",

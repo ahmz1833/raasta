@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security fixes are applied to the latest published minor release of `@raasta/*` packages on npm.
+Security fixes are applied to the latest [Raasta release](https://github.com/ahmz1833/raasta/releases).
 
 | Version | Supported |
 | --- | --- |
