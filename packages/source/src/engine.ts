@@ -311,7 +311,7 @@ class SourceEngine implements EditorEngine {
         spellcheck: String(this.features.spellcheck),
         autocorrect: "off",
         autocapitalize: "off",
-        lang: this.options.locale,
+        lang: this.options.contentLanguage,
         "aria-label": this.ctx.t("editor.label"),
       }),
       EditorView.editorAttributes.of({ dir: this.options.dir }),

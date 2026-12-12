@@ -35,7 +35,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   sourceLineNumbers: true,
   sourceActiveLine: true,
   sourceWordWrap: true,
-  sourceMonospace: false,
+  sourceMonospace: true,
 };
 
 export const DEFAULT_CHROME: ChromeConfig = {

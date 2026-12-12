@@ -141,7 +141,7 @@ describe("source engine", () => {
     ["toggleLineNumbers", ".cm-lineNumbers", true],
     ["toggleActiveLine", ".cm-activeLine", true],
     ["toggleWordWrap", ".cm-lineWrapping", true],
-    ["toggleMonospace", ".cm-editor.rst-source-mono", false],
+    ["toggleMonospace", ".cm-editor.rst-source-mono", true],
   ] as const)("runs %s in read-only mode and reports the live display state", (command, selector, initial) => {
     const { engine, parent, calls } = mount("hello", { readOnly: true });
     expect(engine.can(command)).toBe(true);

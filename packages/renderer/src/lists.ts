@@ -21,7 +21,7 @@ ${scope} ul > li { list-style-type: disc; }
 ${scope} :is(ul, ol) ul > li { list-style-type: circle; }
 ${scope} :is(ul, ol) :is(ul, ol) ul > li { list-style-type: square; }
 ${scope} ol > li { list-style-type: decimal; }
-${scope} ol:where(:lang(fa)) > li { list-style-type: persian; }
+${scope} ol:where(:lang(fa)) > li:where([dir="rtl"]) { list-style-type: persian; }
 ${scope} li::marker { color: var(--rst-fg-muted, #656d76); font-variant-numeric: tabular-nums; }
 ${widths.join("\n")}
 `;

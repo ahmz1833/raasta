@@ -145,5 +145,5 @@ test("the number gutter resizes on Enter and undo", async ({ page }) => {
   await expect(list).toHaveAttribute("data-rst-digits", "3");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(list).not.toHaveAttribute("data-rst-digits");
-  await expect(list.locator("li")).toHaveCSS("list-style-type", "persian");
+  await expect(list.locator("li")).toHaveCSS("list-style-type", "decimal");
 });

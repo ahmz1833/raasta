@@ -1,6 +1,6 @@
 export type * from "./types.js";
 export type { Callout, CalloutData } from "./mdast-ext.js";
-export { resolveOptions, resolvePreset, pipelineOptionsFrom } from "./config.js";
+export { languageDirection, resolveOptions, resolvePreset, pipelineOptionsFrom } from "./config.js";
 export {
   PRESETS,
   DEFAULT_FEATURES,

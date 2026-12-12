@@ -2,6 +2,7 @@ import {
   createComponentRegistry,
   createPipeline,
   getMessages,
+  languageDirection,
   type AssetAdapter,
   type ComponentRegistry,
   type Locale,
@@ -21,6 +22,7 @@ export interface RenderOptions {
   /** Base direction for blocks with no strong characters. */
   dir?: TextDirection;
   locale?: Locale;
+  contentLanguage?: string;
   /** Add `data-source-line` / `data-source-end-line` to block elements (scroll sync). */
   sourceLines?: boolean;
   /** Render KaTeX (math nodes stay as escaped TeX when false). */
@@ -57,7 +59,7 @@ export interface RenderContext {
   registry: ComponentRegistry;
   dir: TextDirection;
   locale: Locale;
-  lang: Locale | undefined;
+  lang: string | undefined;
   messages: Messages;
   sourceLines: boolean;
   math: boolean;
@@ -97,9 +99,9 @@ export function resolveRenderContext(options: RenderOptions = {}): RenderContext
     // Broken MDX still previews: re-parse as plain GFM so the user sees their text.
     fallbackPipeline: () => (fallback ??= createPipeline({ ...pipeline.options, mdx: false, registry })),
     registry,
-    dir: options.dir ?? (locale === "en" ? "ltr" : "rtl"),
+    dir: options.dir ?? languageDirection(options.contentLanguage || locale, locale),
     locale,
-    lang: options.locale,
+    lang: options.contentLanguage || options.locale,
     messages: getMessages(locale),
     sourceLines: options.sourceLines ?? false,
     math: options.math ?? pipeline.options.math ?? true,

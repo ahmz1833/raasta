@@ -95,3 +95,17 @@ describe("createComponentRegistry", () => {
     expect(r.list()).toHaveLength(1);
   });
 });
+
+describe("content language", () => {
+  it("keeps UI direction, editing defaults, and language overrides independent", () => {
+    expect(resolveOptions({ locale: "fa", contentLanguage: "en-GB" })).toMatchObject({
+      locale: "fa", dir: "ltr", uiDir: "rtl", features: { normalizePersianOnPaste: false, sourceMonospace: true },
+    });
+    expect(resolveOptions({ locale: "en", contentLanguage: "fa-IR" })).toMatchObject({
+      locale: "en", dir: "rtl", uiDir: "ltr", features: { normalizePersianOnPaste: true },
+    });
+    expect(resolveOptions({ locale: "en", contentLanguage: "ar", dir: "ltr", features: { normalizePersianOnPaste: true } }))
+      .toMatchObject({ dir: "ltr", features: { normalizePersianOnPaste: true } });
+    expect(resolveOptions({ locale: "en", contentLanguage: "invalid tag" }).dir).toBe("ltr");
+  });
+});

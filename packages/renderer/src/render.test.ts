@@ -313,3 +313,10 @@ describe("css", () => {
     expect(rendererCss).toContain(".rst-mermaid-error");
   });
 });
+
+it("exposes the document language and fallback direction independently of the UI locale", () => {
+  const html = renderToHtml("123", { locale: "fa", contentLanguage: "de-AT" });
+  const wrapper = new DOMParser().parseFromString(html, "text/html").querySelector(".rst-content")!;
+  expect(wrapper.getAttribute("lang")).toBe("de-AT");
+  expect(wrapper.getAttribute("dir")).toBe("ltr");
+});

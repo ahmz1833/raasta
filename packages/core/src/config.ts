@@ -69,11 +69,32 @@ export function resolvePreset(preset: EditorOptions["preset"]): EditorPreset[] {
   return flattenPreset(preset);
 }
 
+export function languageDirection(language: string, fallback: "en" | "fa") {
+  if (language === "fa" || language === "en") return LOCALE_DIR[language];
+  try {
+    const locale = new Intl.Locale(language);
+    if ("getTextInfo" in locale && typeof locale.getTextInfo === "function") {
+      return locale.getTextInfo().direction === "rtl" ? "rtl" : "ltr";
+    }
+    const script = locale.maximize().script;
+    if (script) return /^(Adlm|Arab|Hebr|Mand|Mend|Nkoo|Rohg|Samr|Syrc|Thaa|Yezi)$/.test(script) ? "rtl" : "ltr";
+  } catch {
+    // An invalid host-provided language tag must not prevent editing.
+  }
+  return LOCALE_DIR[fallback];
+}
+
 export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptions {
   const layers = resolvePreset(options.preset);
   const top = layers[layers.length - 1]!;
 
-  const features: FeatureFlags = mergeLayers(DEFAULT_FEATURES, [...layers.map((l) => l.features), options.features]);
+  const locale = options.locale ?? "fa";
+  const contentLanguage = options.contentLanguage || locale;
+  const features: FeatureFlags = mergeLayers(DEFAULT_FEATURES, [
+    { normalizePersianOnPaste: /^fa(?:-|$)/i.test(contentLanguage) },
+    ...layers.map((l) => l.features),
+    options.features,
+  ]);
   if (features.modes.length === 0) features.modes = ["wysiwyg"];
   const format = options.format ?? "mdx";
   if (format === "md") {
@@ -90,8 +111,7 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
   let mode: EditorMode = options.mode ?? presetMode ?? features.modes[0]!;
   if (!features.modes.includes(mode)) mode = features.modes[0]!;
 
-  const locale = options.locale ?? "fa";
-  const dir = options.dir ?? LOCALE_DIR[locale];
+  const dir = options.dir ?? languageDirection(contentLanguage, locale);
 
   let toolbar: ResolvedEditorOptions["chrome"]["toolbar"];
   let toolbarVariant: ResolvedEditorOptions["chrome"]["toolbarVariant"];
@@ -136,6 +156,7 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
     value: options.value ?? "",
     mode,
     locale,
+    contentLanguage,
     messages: getMessages(locale, options.messages),
     dir,
     uiDir: options.uiDir ?? LOCALE_DIR[locale],

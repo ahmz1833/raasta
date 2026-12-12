@@ -108,7 +108,7 @@ class WysiwygEngine implements EditorEngine {
     return {
       class: "rst-wysiwyg-content",
       dir: o.dir,
-      lang: o.locale,
+      lang: o.contentLanguage,
       spellcheck: String(o.features.spellcheck),
       role: "textbox",
       "aria-multiline": "true",

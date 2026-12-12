@@ -106,10 +106,11 @@ async function bootLab(): Promise<void> {
   const statusWidth = $("#status-width")!;
 
   const state: LabState = structuredClone(DEFAULT_LAB_STATE);
+  state.features.normalizePersianOnPaste = locale() === "fa";
   const restored = await decodeLabHash(location.hash);
   if (restored) {
     Object.assign(state, restored, {
-      features: { ...DEFAULT_LAB_STATE.features, ...(restored.features ?? {}) },
+      features: { ...state.features, ...(restored.features ?? {}) },
       chrome: { ...DEFAULT_LAB_STATE.chrome, ...(restored.chrome ?? {}) },
     });
   }

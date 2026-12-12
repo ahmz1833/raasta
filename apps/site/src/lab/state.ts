@@ -66,7 +66,7 @@ export const DEFAULT_LAB_STATE: LabState = {
     sourceLineNumbers: true,
     sourceActiveLine: true,
     sourceWordWrap: true,
-    sourceMonospace: false,
+    sourceMonospace: true,
     readOnly: false,
   },
   chrome: {

@@ -249,6 +249,7 @@ export interface FeatureFlags {
   smartPairs: boolean;
   zwnjShortcuts: boolean;
   showInvisibles: boolean;
+  /** Defaults to true for Persian content. */
   normalizePersianOnPaste: boolean;
   /** Normalize Arabic-Indic / Latin digits on paste. `keep` leaves digits untouched. */
   pasteDigits: "keep" | "persian" | "latin";
@@ -370,8 +371,10 @@ export interface EditorOptions {
   value?: string;
   mode?: EditorMode;
   locale?: Locale;
+  /** BCP 47 document language, independent of the toolbar locale. Defaults to the locale. */
+  contentLanguage?: string;
   messages?: MessagesOverride;
-  /** Default content direction for empty or neutral blocks. Defaults to `rtl` for `fa`, `ltr` for `en`. */
+  /** Fallback for neutral blocks. Defaults to the direction of the content language. */
   dir?: TextDirection;
   /** Direction of UI chrome (toolbar, menus). Defaults to the locale direction. */
   uiDir?: TextDirection;
@@ -408,6 +411,7 @@ export interface ResolvedEditorOptions {
   value: string;
   mode: EditorMode;
   locale: Locale;
+  contentLanguage: string;
   messages: Messages;
   dir: TextDirection;
   uiDir: TextDirection;

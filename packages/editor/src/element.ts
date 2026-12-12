@@ -2,7 +2,7 @@
 import type { EditorController, EditorMode, EditorOptions, EditorPresetName, Locale, TextDirection, ThemeName } from "@raasta/core";
 import { createEditor } from "./controller.js";
 
-const ATTRS = ["preset", "mode", "locale", "dir", "theme", "placeholder", "readonly", "disabled", "name", "value", "format", "style-nonce"] as const;
+const ATTRS = ["preset", "mode", "locale", "content-language", "dir", "theme", "placeholder", "readonly", "disabled", "name", "value", "format", "style-nonce"] as const;
 
 export interface RaastaEditorElement extends HTMLElement {
   value: string;
@@ -67,6 +67,7 @@ function makeClass(): CustomElementConstructor {
       const a = (n: string) => this.getAttribute(n);
       if (a("preset")) out.preset = a("preset") as EditorPresetName;
       if (a("mode")) out.mode = a("mode") as EditorMode;
+      out.contentLanguage = a("content-language") || base.contentLanguage;
       if (a("locale")) out.locale = a("locale") as Locale;
       if (a("dir") === "rtl" || a("dir") === "ltr") out.dir = a("dir") as TextDirection;
       if (a("theme")) out.theme = a("theme") as ThemeName;

@@ -11,7 +11,7 @@ async function expectView(page: Page, defaults: boolean) {
   await expect(page.locator(".cm-activeLine")).toHaveCount(count);
   await expect(surface(page, "source")).toHaveCSS("white-space", defaults ? /break-spaces|pre-wrap/ : "pre");
   const line = page.locator(SEL.sourceLine).nth(1);
-  if (defaults) await expect(line).not.toHaveCSS("font-family", /monospace/i);
+  if (!defaults) await expect(line).not.toHaveCSS("font-family", /monospace/i);
   else await expect(line).toHaveCSS("font-family", /monospace/i);
   await expect
     .poll(() => line.evaluate((el) => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight) * 2))
@@ -33,7 +33,7 @@ for (const locale of ["en", "fa"] as const) {
       expect(box.x).toBeGreaterThanOrEqual(frame.x);
       expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width);
       const item = menu.locator('[data-command="' + command + '"]');
-      await expect(item).toHaveAttribute("aria-pressed", String(command !== "toggleMonospace"));
+      await expect(item).toHaveAttribute("aria-pressed", "true");
       await item.click();
       await expect(surface(page, "source")).toBeFocused();
     }
@@ -56,7 +56,7 @@ test("view flags apply on mount and update live without resetting selection or u
       "f.sourceLineNumbers": "0",
       "f.sourceActiveLine": "0",
       "f.sourceWordWrap": "0",
-      "f.sourceMonospace": "1",
+      "f.sourceMonospace": "0",
     },
   });
   await loadText(page, doc);
@@ -65,7 +65,7 @@ test("view flags apply on mount and update live without resetting selection or u
   await page.keyboard.type("!");
   await page.evaluate(() =>
     window.__raasta.editor.updateOptions({
-      features: { sourceLineNumbers: true, sourceActiveLine: true, sourceWordWrap: true, sourceMonospace: false },
+      features: { sourceLineNumbers: true, sourceActiveLine: true, sourceWordWrap: true, sourceMonospace: true },
     }),
   );
   await expectView(page, true);
@@ -125,7 +125,7 @@ for (const mode of ["source", "split"] as const) {
   });
 }
 
-test("typing across a document majority changes sides without changing line direction or undo", async ({ page }) => {
+test("typing across the document threshold changes sides without changing line direction or undo", async ({ page }) => {
   await openWorkbench(page, { mode: "source", locale: "en" });
   await focusEnd(page, "source");
   await page.keyboard.insertText("متن فارسی");
