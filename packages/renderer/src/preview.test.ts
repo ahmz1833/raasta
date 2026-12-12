@@ -229,6 +229,36 @@ describe("scroll mapping", () => {
     expect(s.scrollTop).toBe(0);
   });
 
+  it("reuses anchor geometry across scrolls and remeasures after layout or content changes", () => {
+    let resize = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const p = setup();
+      p.update("First\n\nSecond");
+      p.flush();
+      layout(p, { "p:1": [0, 40], "p:3": [60, 40] });
+      const first = blocksOf(p)[0]!;
+      const measure = vi.spyOn(first, "getBoundingClientRect");
+      p.scrollToLine(3);
+      expect(p.getTopLine()).toBe(3);
+      p.scrollToLine(1);
+      expect(measure).toHaveBeenCalledTimes(1);
+      resize();
+      p.getTopLine();
+      expect(measure).toHaveBeenCalledTimes(2);
+      p.update("First\n\nSecond edited");
+      p.flush();
+      p.getTopLine();
+      expect(measure).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("getTopLine inverts the mapping", () => {
     const { p, s } = setupScroll();
     p.scrollToLine(5);
