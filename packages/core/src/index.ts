@@ -24,6 +24,7 @@ export {
   detectMajorityDirection,
   detectDirection,
   detectLineDirection,
+  detectDocumentDirection,
   detectSourceLineDirections,
   blockPrefixLength,
   stripBlockPrefix,

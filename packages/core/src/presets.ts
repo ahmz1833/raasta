@@ -56,6 +56,7 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
   toolbarOverflow: "menu",
   contentMaxWidth: "52rem",
   splitRatio: 0.5,
+  lineNumberPosition: "auto",
 };
 
 export const TOOLBAR_FULL: ToolbarItemId[] = [

@@ -19,6 +19,7 @@ export interface ToolbarHost {
   options(): ResolvedEditorOptions;
   getMode(): EditorMode;
   setMode(mode: EditorMode): void;
+  setLineNumberPosition(position: ResolvedEditorOptions["layout"]["lineNumberPosition"]): void;
   /** Runs a built-in command or chrome action; `anchor` positions dialogs/menus. */
   run(id: string, anchor?: HTMLElement): void;
   runHeading(level: 0 | 1 | 2 | 3 | 4 | 5 | 6): void;
@@ -307,7 +308,7 @@ export class Toolbar {
 
   sourceOptionEntries(): MenuEntry[] {
     const st = this.lastState;
-    return SOURCE_OPTION_COMMANDS.map((id) => {
+    const entries: MenuEntry[] = SOURCE_OPTION_COMMANDS.map((id) => {
       const pressed = st ? st.active(id) : false;
       return {
         label: this.labelFor(id),
@@ -319,6 +320,18 @@ export class Toolbar {
         run: () => this.host.run(id, this.sourceOptionsBtn),
       };
     });
+    entries.push({ separator: true });
+    for (const position of ["auto", "left", "right"] as const) {
+      const pressed = this.host.options().layout.lineNumberPosition === position;
+      entries.push({
+        label: this.host.t("toolbar.lineNumbers." + position),
+        icon: pressed ? ICONS.check : EMPTY_ICON,
+        attrs: { "data-line-number-position": position },
+        pressed,
+        run: () => this.host.setLineNumberPosition(position),
+      });
+    }
+    return entries;
   }
 
   private toggleSourceOptionsMenu() {

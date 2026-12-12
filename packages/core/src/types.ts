@@ -293,6 +293,7 @@ export interface LayoutConfig {
   contentMaxWidth: string;
   /** Initial split ratio of the source pane (0..1). */
   splitRatio: number;
+  lineNumberPosition: "auto" | "left" | "right";
 }
 
 export interface ToolbarItemSpec {

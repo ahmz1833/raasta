@@ -66,6 +66,9 @@ export const fa: Record<MessageKey, string> = {
   // toolbar & menus
   "toolbar.label": "قالب‌بندی",
   "toolbar.more": "بیشتر",
+  "toolbar.lineNumbers.auto": "شمارهٔ سطرها · خودکار",
+  "toolbar.lineNumbers.left": "شمارهٔ سطرها · چپ",
+  "toolbar.lineNumbers.right": "شمارهٔ سطرها · راست",
   "toolbar.sourceOptions": "تنظیمات نمای متن خام",
   "menu.slash.placeholder": "برای جست‌وجو بنویسید…",
   "menu.slash.empty": "موردی پیدا نشد",

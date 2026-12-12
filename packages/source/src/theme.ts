@@ -17,6 +17,7 @@ export const sourceTheme = EditorView.theme({
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
+    direction: "var(--_rst-gutter-dir, inherit)",
     fontFamily: sans,
     lineHeight: "var(--rst-line-height, 1.75)",
   },
@@ -42,7 +43,7 @@ export const sourceTheme = EditorView.theme({
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
   },
   ".cm-gutters": {
-    direction: "ltr",
+    direction: "inherit",
     backgroundColor: "var(--rst-surface, #f9fafb)",
     color: muted,
     border: "none",
@@ -51,6 +52,7 @@ export const sourceTheme = EditorView.theme({
     fontSize: "0.82em",
     userSelect: "none",
   },
+  ".cm-lineNumbers": { direction: "ltr" },
   ".cm-activeLine": {
     backgroundColor: "var(--rst-active-line, color-mix(in srgb, var(--rst-fg, #111827) 5%, transparent))",
   },
@@ -140,6 +142,10 @@ export function themeExtension(): Extension {
 
 /** Wrapper chrome; CodeMirror's own theme is injected by the view at runtime. */
 export const sourceCss = `@layer raasta {
+  .rst-source[data-line-number-position="auto"][data-document-dir="rtl"] { --_rst-gutter-dir: var(--rst-line-number-direction, rtl); }
+  .rst-source[data-line-number-position="auto"][data-document-dir="ltr"] { --_rst-gutter-dir: var(--rst-line-number-direction, ltr); }
+  .rst-source[data-line-number-position="left"] { --_rst-gutter-dir: ltr; }
+  .rst-source[data-line-number-position="right"] { --_rst-gutter-dir: rtl; }
   .rst-source {
     position: relative;
     display: flex;

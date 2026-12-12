@@ -266,6 +266,12 @@ export function detectLineDirection(line: string): TextDirection | null {
   const explicit = leadingDirMark(line, prefix);
   if (explicit) return explicit;
 
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+  const hasIsland = countLineProse(line, prefix, counts);
+  return detectMajorityDirection(counts) ?? (hasIsland ? "ltr" : null);
+}
+
+function countLineProse(line: string, prefix: number, counts: DirectionCounts): boolean {
   const islands = findLtrIslands(line);
   IMAGE_RE.lastIndex = 0;
   for (let m = IMAGE_RE.exec(line); m; m = IMAGE_RE.exec(line)) {
@@ -273,7 +279,6 @@ export function detectLineDirection(line: string): TextDirection | null {
   }
   islands.sort((a, b) => a.from - b.from || b.to - a.to);
 
-  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
   let pos = prefix;
   for (const island of islands) {
     if (island.to <= pos) continue;
@@ -282,65 +287,73 @@ export function detectLineDirection(line: string): TextDirection | null {
   }
   if (pos < line.length) countStrongDirections(line, pos, line.length, counts);
 
-  const majority = detectMajorityDirection(counts);
-  if (majority) return majority;
-  return islands.some((r) => r.to > prefix) ? "ltr" : null;
+  return islands.some((r) => r.to > prefix);
 }
 
 const FENCE_RE = /^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*(`{3,}|~{3,})/;
 
-/**
- * Per-line directions for a whole Markdown source (0-based array).
- * Code fences, math blocks and front matter are `ltr`. Lines without strong
- * text inherit from the previous line of the same block, else `fallback`.
- */
-export function detectSourceLineDirections(source: string, fallback: TextDirection): TextDirection[] {
-  const lines = source.split("\n");
-  const out: TextDirection[] = new Array(lines.length);
+function visitSourceLines(lines: string[], visit: (index: number, prose: string | null) => void): void {
   let fence: string | null = null;
   let math = false;
   let front = lines[0]?.trimEnd() === "---";
-  let inherited: TextDirection | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.replace(/\r$/, "");
     if (front) {
-      out[i] = "ltr";
+      visit(i, null);
       if (i > 0 && (line.trimEnd() === "---" || line.trimEnd() === "...")) front = false;
       continue;
     }
     if (fence) {
-      out[i] = "ltr";
+      visit(i, null);
       const close = FENCE_RE.exec(line);
       if (close && close[1]![0] === fence[0] && close[1]!.length >= fence.length && line.slice(close.index + close[0].length).trim() === "") fence = null;
       continue;
     }
     if (math) {
-      out[i] = "ltr";
+      visit(i, null);
       if (stripBlockPrefix(line).trim().endsWith("$$")) math = false;
       continue;
     }
     const open = FENCE_RE.exec(line);
     if (open) {
       fence = open[1]!;
-      out[i] = "ltr";
+      visit(i, null);
       continue;
     }
     const content = stripBlockPrefix(line).trim();
     if (content.startsWith("$$")) {
       math = !(content.length > 2 && content.endsWith("$$"));
-      out[i] = "ltr";
+      visit(i, null);
       continue;
     }
-    if (content === "") {
+    visit(i, content ? line : "");
+  }
+}
+
+/** Document direction is weighted by prose letters so wrapping and short lines cannot skew the gutter. */
+export function detectDocumentDirection(source: string, fallback: TextDirection): TextDirection {
+  const counts: DirectionCounts = { rtl: 0, ltr: 0, first: null };
+  visitSourceLines(source.split(/\r\n?|\n/), (_, line) => {
+    if (line) countLineProse(line, blockPrefixLength(line), counts);
+  });
+  return detectMajorityDirection(counts) ?? fallback;
+}
+
+export function detectSourceLineDirections(source: string, fallback: TextDirection): TextDirection[] {
+  const lines = source.split("\n");
+  const out: TextDirection[] = new Array(lines.length);
+  let inherited: TextDirection | null = null;
+  visitSourceLines(lines, (i, line) => {
+    if (line === null) out[i] = "ltr";
+    else if (!line) {
       inherited = null;
       out[i] = fallback;
-      continue;
+    } else {
+      inherited = detectLineDirection(line) ?? inherited ?? fallback;
+      out[i] = inherited;
     }
-    const d: TextDirection = detectLineDirection(line) ?? inherited ?? fallback;
-    out[i] = d;
-    inherited = d;
-  }
+  });
   return out;
 }
 

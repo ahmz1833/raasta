@@ -86,3 +86,56 @@ test("the drawn source cursor follows the foreground when the theme changes", as
   await expect.poll(foreground).not.toBe(dark);
   await expect(cursor).toHaveCSS("border-left-color", await foreground());
 });
+
+for (const mode of ["source", "split"] as const) {
+  test(mode + " places line numbers by document, toolbar, CSS and runtime configuration", async ({ page }) => {
+    await openWorkbench(page, { mode, width: 1100, locale: "fa" });
+    const gutter = page.locator(".rst-source .cm-lineNumbers");
+    const position = () =>
+      gutter.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const outer = el.closest(".cm-editor")!.getBoundingClientRect();
+        return box.left - outer.left < outer.right - box.right ? "left" : "right";
+      });
+    const choose = async (side: string) => {
+      await page.locator(optionsButton).click();
+      await page.locator(optionsMenu + ' [data-line-number-position="' + side + '"]').click();
+    };
+    const persian = "# API\n\nمتن فارسی طولانی\n\n```js\nlet variable = 'ignored by the gutter';\n```";
+    await loadText(page, "English");
+    await expect.poll(position).toBe("left");
+    await loadText(page, persian);
+    await expect.poll(position).toBe("right");
+    await choose("left");
+    await expect.poll(position).toBe("left");
+    await expect(page.locator(SEL.sourceLine).nth(2)).toHaveCSS("direction", "rtl");
+    await choose("right");
+    await loadText(page, "English");
+    await expect.poll(position).toBe("right");
+    await choose("auto");
+    await expect.poll(position).toBe("left");
+    await page
+      .locator(SEL.root)
+      .evaluate((el) => (el as HTMLElement).style.setProperty("--rst-line-number-direction", "rtl"));
+    await expect.poll(position).toBe("right");
+    await page.evaluate(() => window.__raasta.editor.updateOptions({ layout: { lineNumberPosition: "left" } }));
+    await expect.poll(position).toBe("left");
+    expect(await getValue(page)).toBe("English");
+    expect(await page.evaluate(() => window.__raasta.editor.isDirty())).toBe(false);
+  });
+}
+
+test("typing across a document majority changes sides without changing line direction or undo", async ({ page }) => {
+  await openWorkbench(page, { mode: "source", locale: "en" });
+  await focusEnd(page, "source");
+  await page.keyboard.insertText("متن فارسی");
+  const scroller = page.locator(".rst-source .cm-scroller");
+  await expect(scroller).toHaveCSS("direction", "rtl");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("This line makes English the majority.");
+  await expect(scroller).toHaveCSS("direction", "ltr");
+  await expect(page.locator(SEL.sourceLine).first()).toHaveCSS("direction", "rtl");
+  await expect(page.locator(SEL.sourceLine).last()).toHaveCSS("direction", "ltr");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => getValue(page)).not.toContain("majority");
+});

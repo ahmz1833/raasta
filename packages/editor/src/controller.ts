@@ -253,6 +253,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         options: () => o,
         getMode: () => mode,
         setMode: (m) => void controller.setMode(m),
+        setLineNumberPosition: (lineNumberPosition) => {
+          controller.updateOptions({ layout: { lineNumberPosition } });
+          engine?.focus();
+        },
         run: runItem,
         runHeading,
         extensionItem: (id) => o.extensions.toolbarItems?.find((x) => x.id === id),

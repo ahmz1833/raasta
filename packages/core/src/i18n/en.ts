@@ -68,6 +68,9 @@ export const en = {
   // toolbar & menus
   "toolbar.label": "Formatting",
   "toolbar.more": "More",
+  "toolbar.lineNumbers.auto": "Line numbers · Auto",
+  "toolbar.lineNumbers.left": "Line numbers · Left",
+  "toolbar.lineNumbers.right": "Line numbers · Right",
   "toolbar.sourceOptions": "Source view options",
   "menu.slash.placeholder": "Type to filter…",
   "menu.slash.empty": "No matching blocks",

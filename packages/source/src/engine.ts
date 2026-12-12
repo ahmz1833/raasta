@@ -28,6 +28,7 @@ import {
 } from "@codemirror/view";
 import {
   COMMAND_KEYS,
+  detectDocumentDirection,
   HEADING_KEY_PREFIX,
   MODE_KEYS,
   type CommandArg,
@@ -199,6 +200,7 @@ class SourceEngine implements EditorEngine {
   private scrollCleanup = new Set<() => void>();
   private offModeBlocked?: () => void;
   private langKey: string;
+  private gutterTimer?: ReturnType<typeof setTimeout>;
 
   private readonly compartments = {
     language: new Compartment(),
@@ -231,6 +233,7 @@ class SourceEngine implements EditorEngine {
     this.syncWrapper();
     parent.appendChild(this.dom);
     this.view = new EditorView({ state: this.createState(value), parent: this.dom });
+    this.syncGutter();
     this.syncLint();
     this.offModeBlocked = ctx.editor?.on?.("modeBlocked", ({ diagnostics }) => {
       if (this.destroyed) return;
@@ -251,6 +254,16 @@ class SourceEngine implements EditorEngine {
   private syncWrapper(): void {
     this.dom.dataset.readonly = String(this.options.readOnly);
     this.dom.dataset.invisibles = String(this.showInvisibles);
+  }
+
+  private syncGutter(): void {
+    clearTimeout(this.gutterTimer);
+    const position = this.options.layout.lineNumberPosition;
+    this.dom.dataset.lineNumberPosition = this.features.sourceLineNumbers ? position : "hidden";
+    if (position === "auto" && this.features.sourceLineNumbers) {
+      this.dom.dataset.documentDir = detectDocumentDirection(this.getValue(), this.options.dir);
+    }
+    this.view.requestMeasure();
   }
 
   private readOnlyExt(): Extension {
@@ -404,6 +417,11 @@ class SourceEngine implements EditorEngine {
       EditorView.updateListener.of((u) => {
         if (u.docChanged && !this.silent) {
           this.pristine = null;
+          if (this.features.sourceLineNumbers && this.options.layout.lineNumberPosition === "auto") {
+            // Avoid rescanning a long document on every keystroke or during a burst of IME updates.
+            clearTimeout(this.gutterTimer);
+            this.gutterTimer = setTimeout(() => this.syncGutter(), 180);
+          }
           this.ctx.onChange();
         }
         if (u.docChanged || u.selectionSet) this.ctx.onSelectionChange(this.getSelectionInfo(u.state));
@@ -452,6 +470,7 @@ class SourceEngine implements EditorEngine {
       this.silent = false;
     }
     this.pristine = value;
+    this.syncGutter();
     this.diagnostics.reset();
     this.syncLint();
     this.ctx.onSelectionChange(this.getSelectionInfo());
@@ -499,6 +518,7 @@ class SourceEngine implements EditorEngine {
       const enabled = !this.features[option.feature];
       this.features = { ...this.features, [option.feature]: enabled };
       view.dispatch({ effects: option.compartment.reconfigure(enabled ? option.extension : []) });
+      if (command === "toggleLineNumbers") this.syncGutter();
       this.ctx.onSelectionChange(this.getSelectionInfo());
       return true;
     }
@@ -620,6 +640,7 @@ class SourceEngine implements EditorEngine {
     // Swapping the language reparses the document, so only do it when the grammar changes.
     if (prevLang !== this.langKey) effects.push(c.language.reconfigure(markdownSupport(this.features)));
     this.view.dispatch({ effects });
+    this.syncGutter();
     this.syncLint();
     this.ctx.onSelectionChange(this.getSelectionInfo());
   }
@@ -659,6 +680,7 @@ class SourceEngine implements EditorEngine {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    clearTimeout(this.gutterTimer);
     this.offModeBlocked?.();
     this.offModeBlocked = undefined;
     for (const fn of [...this.scrollCleanup]) fn();

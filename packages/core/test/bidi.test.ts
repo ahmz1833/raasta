@@ -8,6 +8,7 @@ import {
   countStrongDirections,
   detectDirection,
   detectLineDirection,
+  detectDocumentDirection,
   detectMajorityDirection,
   detectSourceLineDirections,
   findLtrIslands,
@@ -174,6 +175,19 @@ describe("leading direction mark helpers", () => {
   it("ignores punctuation in both scripts when counting prose letters", () => {
     expect(countStrongDirections("abc اب؟؟؛")).toEqual({ rtl: 2, ltr: 3, first: "ltr" });
     expect(detectLineDirection("Hi سلام???!!")).toBe("rtl");
+  });
+});
+
+describe("detectDocumentDirection", () => {
+  it("counts letters rather than lines and skips markup and verbatim blocks", () => {
+    const source = [
+      "---", "title: English metadata", "---", "a", "b", "c", "متن فارسی",
+      "```js", "const text = 'English code';", "```", "$$", "English math", "$$",
+      "[متن](https://example.com/long-url) `English code` $english$",
+    ].join("\r\n");
+    expect(detectDocumentDirection(source, "ltr")).toBe("rtl");
+    expect(detectDocumentDirection("۱۲۳!\n`code`", "rtl")).toBe("rtl");
+    expect(detectDocumentDirection("Title\nسلام", "rtl")).toBe("ltr");
   });
 });
 
