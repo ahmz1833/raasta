@@ -2,7 +2,20 @@
 
 ## Unreleased
 
+## [v0.4.1](https://github.com/ahmz1833/raasta/releases/tag/v0.4.1) — 2026-12-15
+
 - Install the editor, React bindings or standalone renderer from npm. Each package includes a usage guide. GitHub Releases and npm share the same verified archives.
+
+<details>
+<summary>Commit history</summary>
+
+### Other changes
+
+- publish verified Raasta archives to npm from GitHub Actions (#5) ([bac2e27](https://github.com/ahmz1833/raasta/commit/bac2e279330f081929dc681a0b25d38abe22b468))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.4.0...v0.4.1)
+
+</details>
 
 ## [v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/v0.4.0) — 2026-12-12
 
