@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Install the editor, React bindings or standalone renderer from npm. Each package includes a usage guide. GitHub Releases and npm share the same verified archives.
+
 ## [v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/v0.4.0) — 2026-12-12
 
 ### Features
@@ -73,7 +75,7 @@ Raasta's first public release ships six ESM packages for editing and rendering M
 
 ### Install
 
-Download the package bundle below and follow INSTALL.md. The packages have not been published to npm.
+For v0.2.0, use the [GitHub package bundle](https://github.com/ahmz1833/raasta/releases/tag/v0.2.0) and its INSTALL.md. npm distribution began with v0.4.0.
 
 <details>
 <summary>Commit history</summary>

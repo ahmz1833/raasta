@@ -25,6 +25,9 @@ jobs:
     name: Publish GitHub release
     needs: verify
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      checksums: ${{ steps.assets.outputs.checksums }}
     permissions:
       contents: write
     steps:
@@ -51,8 +54,40 @@ jobs:
           pnpm build
           bash scripts/bundle-release.sh "$VERSION"
       - name: Push version and tag together, then publish assets
+        id: assets
         if: steps.plan.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: bash scripts/publish-release.sh "$VERSION"
+        run: |
+          bash scripts/publish-release.sh "$VERSION"
+          echo "checksums=$(sha256sum dist/release/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  npm:
+    name: Publish packages to npm
+    needs: publish
+    if: needs.publish.outputs.version != '' && vars.NPM_PUBLISH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.publish.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Fetch the verified release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKSUMS: ${{ needs.publish.outputs.checksums }}
+        run: |
+          gh release download "v$VERSION" --dir dist/release --pattern '*.tgz' --pattern SHA256SUMS
+          echo "$CHECKSUMS  dist/release/SHA256SUMS" | sha256sum --check --strict
+      - name: Publish with npm trusted publishing
+        run: node scripts/publish-npm.mjs "$VERSION" dist/release --publish

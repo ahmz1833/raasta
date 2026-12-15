@@ -1,6 +1,7 @@
 # Raasta
 
 [![CI](https://github.com/ahmz1833/raasta/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmz1833/raasta/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@raasta/editor)](https://www.npmjs.com/package/@raasta/editor)
 [![GitHub release](https://img.shields.io/github/v/release/ahmz1833/raasta)](https://github.com/ahmz1833/raasta/releases/latest)
 [![GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](./LICENSE)
 
@@ -19,18 +20,14 @@ Raasta preserves untouched blocks when you edit visually. An edited block can be
 
 ## Quick start
 
-Download the **package ZIP** from [GitHub Releases](https://github.com/ahmz1833/raasta/releases/latest) and extract it next to your app. The packages are distributed through GitHub. Use a bundler that supports ES modules.
-
-From your app directory, install the local packages together. The override keeps the math parser on the same KaTeX line as this workspace. See [installation and checksums](./docs/INSTALL.md) for React, server rendering and local builds.
+Install [`@raasta/editor`](https://www.npmjs.com/package/@raasta/editor) in an app with an ES module bundler such as Vite. The first command aligns the math parser with Raasta’s KaTeX version. Check any existing override before changing it.
 
 ```sh
 npm pkg set 'overrides.micromark-extension-math.katex=^0.19.1'
-npm install ../raasta-packages/raasta-core-*.tgz \
-  ../raasta-packages/raasta-renderer-*.tgz \
-  ../raasta-packages/raasta-source-*.tgz \
-  ../raasta-packages/raasta-wysiwyg-*.tgz \
-  ../raasta-packages/raasta-editor-*.tgz
+npm install @raasta/editor
 ```
+
+For React 18+ use `npm install @raasta/react`. For read-only pages use `npm install @raasta/renderer`. Each package pulls in its own Raasta dependencies. The [installation guide](./docs/INSTALL.md) covers pnpm, upgrades, KaTeX and verified GitHub archives.
 
 Add a container to your page.
 
@@ -52,12 +49,9 @@ const editor = createEditor(document.getElementById("editor")!, {
   value: "# Getting started\n\n- [ ] Write a **draft**\n- [ ] Review it",
   layout: { height: "32rem", lineNumberPosition: "auto" },
 });
-
-const result = editor.setMode("wysiwyg");
-if (!result.ok) console.warn(result.diagnostics);
 ```
 
-Use `onChange(value, editor)` to synchronize a draft, `editor.getValue()` to read the source and `editor.markClean()` after a successful save. For a new document, call `editor.setValue(text, { markClean: true })`. Call `editor.destroy()` when the host unmounts.
+To switch modes, call `const result = editor.setMode("wysiwyg")` and check `result.ok`. Use `onChange(value, editor)` to synchronize a draft, `editor.getValue()` to read the source and `editor.markClean()` after a successful save. For a new document, call `editor.setValue(text, { markClean: true })`. Call `editor.destroy()` when the host unmounts.
 
 [Web Component, React, SSR, CSS and CSP examples](./docs/INTEGRATION.md) · [TypeScript API](./packages/core/src/types.ts) · [Default settings](./packages/core/src/presets.ts)
 
@@ -160,7 +154,7 @@ pnpm --filter @raasta/site e2e
 
 ## Contributing and releases
 
-Read the [contribution guide](./CONTRIBUTING.md) and [engineering contracts](./docs/CONTRACTS.md). Use Conventional Commit titles so the release planner can distinguish fixes, features and breaking changes. Maintainers can preview with `pnpm release:plan` and publish from main with `pnpm release`. [Release procedure and recovery](./docs/RELEASING.md).
+Read the [contribution guide](./CONTRIBUTING.md) and [engineering contracts](./docs/CONTRACTS.md). Use Conventional Commit titles so the release planner can distinguish fixes, features and breaking changes. Maintainers can preview with `pnpm release:plan` and publish the same six archives to GitHub Releases and npm from main with `pnpm release`. [Release procedure and recovery](./docs/RELEASING.md).
 
 ## License
 

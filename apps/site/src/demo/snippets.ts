@@ -1,6 +1,6 @@
 import type { Lang } from "../lib/highlight";
 
-export type SnippetId = "install" | "vanilla" | "element" | "react" | "component" | "assets";
+export type SnippetId = "install" | "vanilla" | "element" | "react" | "renderer" | "component" | "assets";
 
 export interface Snippet {
   file: string;
@@ -12,29 +12,31 @@ export const SNIPPETS: Record<SnippetId, Snippet> = {
   install: {
     file: "terminal",
     lang: "bash",
-    code: `git clone https://github.com/ahmz1833/raasta.git
-cd raasta
-pnpm install --frozen-lockfile
-pnpm dev`,
+    code: `# Keep the math parser on the same KaTeX version as Raasta.
+npm pkg set 'overrides.micromark-extension-math.katex=^0.19.1'
+npm install @raasta/editor
+
+# For an existing React 18+ app, use this package instead
+# npm install @raasta/react
+
+# For read-only rendering
+# npm install @raasta/renderer`,
   },
   vanilla: {
     file: "editor.ts",
     lang: "ts",
     code: `import { createEditor } from "@raasta/editor";
 
-const editor = createEditor(document.getElementById("host")!, {
+const host = document.createElement("div");
+document.body.append(host);
+const editor = createEditor(host, {
   preset: "cms",
-  locale: "fa",
-  dir: "rtl",
-  mode: "wysiwyg",
+  mode: "split",
   value: "# Article\\n\\nTry **bold** and \`code()\`.",
   onChange(value) {
     console.log("MDX:", value);
   },
-});
-
-// Switch modes or update any option at runtime
-editor.setMode("split");`,
+});`,
   },
   element: {
     file: "index.html",
@@ -77,10 +79,19 @@ export function ArticleEditor() {
   );
 }`,
   },
+  renderer: {
+    file: "render.ts",
+    lang: "ts",
+    code: `import { renderToHtml } from "@raasta/renderer";
+
+export const html = renderToHtml("# Article\\n\\nRead **more**.", {
+  format: "md",
+});`,
+  },
   component: {
     file: "note-component.ts",
     lang: "ts",
-    code: `import type { MdxComponentSpec } from "@raasta/core";
+    code: `import type { MdxComponentSpec } from "@raasta/editor";
 
 export const Note: MdxComponentSpec = {
   name: "Note",
@@ -105,7 +116,7 @@ export const Note: MdxComponentSpec = {
   assets: {
     file: "assets.ts",
     lang: "ts",
-    code: `import type { AssetAdapter } from "@raasta/core";
+    code: `import type { AssetAdapter } from "@raasta/editor";
 
 export const assets: AssetAdapter = {
   accept: "image/*",

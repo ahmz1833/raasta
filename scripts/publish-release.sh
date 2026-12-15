@@ -23,6 +23,8 @@ fi
 
 if draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"; then
   if [[ "$draft" == false ]]; then
+    # A rebuild can produce a different ZIP timestamp. Pin the original assets on retries.
+    gh release download "$tag" --pattern SHA256SUMS --dir dist/release --clobber
     echo "$tag is already published."
     exit 0
   fi

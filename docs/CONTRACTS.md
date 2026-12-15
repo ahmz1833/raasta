@@ -8,7 +8,7 @@ Read this before touching any package. TypeScript contracts live in
 
 - pnpm 12 workspace (`~/.local/bin/pnpm`; prefix commands with `export PATH=$HOME/.local/bin:$PATH`).
 - Packages export `src/index.ts` directly in dev (no build step needed for tests or the workbench);
-  `publishConfig` switches to `dist/` on publish. Run `pnpm build` to bundle JavaScript with
+  `pnpm pack` applies `publishConfig` and switches exports to `dist/`. The [release workflow](./RELEASING.md) publishes those exact archives to GitHub and npm. Run `pnpm build` to bundle JavaScript with
   `tsup` and generate declarations with `tsc`. TypeScript 7 no longer includes the compiler API used by tsup's declaration plugin.
 - Unit tests: Vitest projects, colocated as `src/**/*.test.ts` or `test/**/*.test.ts`.
   Run one package: `npx vitest run --project <core|renderer|source|wysiwyg|editor|react>`.

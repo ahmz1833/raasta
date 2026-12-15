@@ -189,13 +189,15 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "vscode.badge": "در نقشهٔ راه",
 
   "install.kicker": "شروع کنید",
-  "install.title": "راستا را روی رایانهٔ خود اجرا کنید.",
-  "install.lede": "تا پیش از انتشار نخستین نسخه در npm، مخزن را بگیرید و ویرایشگر، کامپوننت وب و نسخهٔ React را امتحان کنید.",
+  "install.title": "راستا را به برنامهٔ خود اضافه کنید.",
+  "install.lede": "برای جاوااسکریپت یا کامپوننت وب، بستهٔ ⟦@raasta/editor⟧ را از npm نصب کنید. برای React از ⟦@raasta/react⟧ و برای نمایش متن بدون ویرایش از ⟦@raasta/renderer⟧ استفاده کنید.",
+  "install.guide": "راهنمای نصب و تنظیم KaTeX",
   "install.tabs": "نمونه‌های کاربرد",
   "install.tab.install": "نصب",
   "install.tab.vanilla": "جاوااسکریپت خالص",
   "install.tab.element": "کامپوننت وب",
   "install.tab.react": "React",
+  "install.tab.renderer": "نمایش متن",
   "install.tab.component": "کامپوننت سفارشی",
   "install.tab.assets": "AssetAdapter",
 

@@ -117,23 +117,23 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Verify the release bundle and npm manifests
+        run: |
+          version="$(node -p 'require("./packages/core/package.json").version')"
+          bash scripts/bundle-release.sh "$version"
+          node --input-type=module -e '
+            import { verifyArchives } from "./scripts/publish-npm.mjs";
+            verifyArchives(process.argv[1], "dist/release");
+          ' "$version"
+
       - name: Check packed packages with publint and attw
         shell: bash
         run: |
           set -euo pipefail
-          pack_dir="$(mktemp -d)"
-          trap 'rm -rf "$pack_dir"' EXIT
-          for pkg in packages/*; do
-            [ -f "$pkg/package.json" ] || continue
-            name="$(basename "$pkg")"
-            pkg_tmp="$pack_dir/$name"
-            mkdir -p "$pkg_tmp"
-            echo "::group::Verify $pkg"
-            pnpm --dir "$pkg" pack --pack-destination "$pkg_tmp"
-            for tarball in "$pkg_tmp"/*.tgz; do
-              npx --yes publint "$tarball"
-              npx --yes @arethetypeswrong/cli "$tarball" --profile esm-only --exclude-entrypoints style.css
-            done
+          for tarball in dist/release/*.tgz; do
+            echo "::group::Verify $tarball"
+            npx --yes publint "$tarball"
+            npx --yes @arethetypeswrong/cli "$tarball" --profile esm-only --exclude-entrypoints style.css
             echo "::endgroup::"
           done
 
