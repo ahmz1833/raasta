@@ -7,7 +7,12 @@
 
 **Raasta is a framework-independent Markdown and MDX editor for English, Persian and multilingual documents.** Embed it in a CMS form, a documentation portal or a writing app. Your application owns the text, storage and component registry.
 
-[Try the Lab](https://ahmz1833.github.io/raasta/lab/) · [Open the QA Workbench](https://ahmz1833.github.io/raasta/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
+[Quick start](#quick-start) · [Try the Lab](https://ahmz1833.github.io/raasta/lab/) · [Open the QA Workbench](https://ahmz1833.github.io/raasta/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/images/split-dark.png">
+  <img src="./docs/images/split-light.png" alt="Raasta in split mode with Markdown source on the left and a live preview of Persian text, inline math, TypeScript and a callout on the right.">
+</picture>
 
 ## What you can build
 
@@ -64,6 +69,13 @@ Raasta starts with an English, left-to-right interface. Line numbers begin on th
 - **Shift+Space** inserts a zero-width non-joiner. `features.showInvisibles` reveals invisible characters. Persian paste normalization defaults to on for Persian documents and protects code, URLs, math and JSX props.
 - Automatic line numbers use the document's prose as a whole. Select **Left**, **Right** or **Auto** in Source view options, or change the layout at runtime. With Auto, `--rst-line-number-direction: rtl` places numbers on the right and `ltr` on the left. Explicit layout settings take precedence.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/persian-half-space.png">
+  <img src="./docs/images/persian-half-space.gif" width="680" alt="Typing a Persian word with Shift+Space. An amber mark shows the half-space and the ZWNJ indicator lights up in the status bar.">
+</picture>
+
+### Source view settings
+
 ```ts
 editor.updateOptions({
   layout: { lineNumberPosition: "left" },
@@ -81,6 +93,13 @@ These four source settings default to `true`. Changing them preserves the docume
 ## Code and selection shortcuts
 
 Select text and press a backtick to make it inline code. Type an opening parenthesis, bracket, brace or quotation mark to surround the selection and keep it selected. This works in visual and source editing, including Select All. Set `features.smartPairs` to `false` to disable these shortcuts.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/inline-code.png">
+  <img src="./docs/images/inline-code.gif" width="680" alt="Selecting npm install @raasta/editor in visual mode, pressing a backtick and switching to source mode to see the Markdown delimiters.">
+</picture>
+
+### Code blocks and previews
 
 Label a fenced block with its language, for example `python`, `py`, `bash` or `sh`. The visual editor, source view and preview share the same [language registry](./packages/core/src/code.ts). Highlighting runs locally and preserves the original code. Unlabeled blocks and unknown languages stay plain. To keep rendering responsive, preview and HTML output also leave blocks over 100,000 UTF-16 code units unhighlighted.
 
@@ -101,6 +120,8 @@ The syntax palette follows the active CSS `color-scheme`. Override `--rst-syntax
 | `source-only` | Source, split         | CodeMirror and a compact toolbar     |
 
 Override `features`, `chrome` and `layout` per instance. The toolbar and split panes adapt to the editor's container. Theme the `.rst-editor` root with `--rst-` CSS variables. Place host resets before `@layer raasta`. The editor injects styles by default and ships local KaTeX fonts.
+
+![The compact preset with an English checklist beside the CMS preset with a Persian toolbar and a table whose first column is on the right.](./docs/images/editor-presets.png)
 
 To justify prose in visual editing and split preview, enable `features.justifyParagraphs` when creating the editor or change it at runtime. The setting defaults to `false`. It keeps the last line at the paragraph’s starting edge and preserves table alignment, headings, source text and stored Markdown.
 

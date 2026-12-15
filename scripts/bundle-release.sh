@@ -6,7 +6,7 @@ mkdir -p dist
 stage="$(mktemp -d "$PWD/dist/bundle.XXXXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 packages="$stage/raasta-packages"
-mkdir -p "$packages"
+mkdir -p "$packages/docs"
 for manifest in packages/*/package.json; do
   jq -e '.private != true' "$manifest" >/dev/null || continue
   pnpm --dir "$(dirname "$manifest")" pack --pack-destination "$packages" >/dev/null
@@ -24,6 +24,7 @@ for manifest in packages/*/package.json; do
   ' >/dev/null
 done
 cp LICENSE NOTICE README.md CHANGELOG.md docs/INSTALL.md "$packages/"
+cp -R docs/images "$packages/docs/"
 (
   cd "$packages"
   sha256sum ./*.tgz > SHA256SUMS
