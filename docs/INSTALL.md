@@ -1,39 +1,66 @@
-# Install a Raasta release
+# Install Raasta
 
-Download `raasta-vX.Y.Z.zip` from [GitHub Releases](https://github.com/ahmz1833/raasta/releases/latest). Pick the package bundle, which includes the compiled ESM packages. GitHub's automatic source archives require a build.
+Choose the package your application imports. Raasta ships ES modules and TypeScript declarations. Use an ES module bundler such as Vite for browser apps. All six packages are public on npm and require no sign-in to install.
 
-Extract the ZIP alongside your application. The commands below assume your current directory contains your application's `package.json` and the extracted folder is `../raasta-packages`. Keep the package files available to build machines that use the lockfile. Use one version for every Raasta package.
+| Use case                                    | npm                            | pnpm                        |
+| ------------------------------------------- | ------------------------------ | --------------------------- |
+| JavaScript, TypeScript or `<raasta-editor>` | `npm install @raasta/editor`   | `pnpm add @raasta/editor`   |
+| React and React DOM 18+                     | `npm install @raasta/react`    | `pnpm add @raasta/react`    |
+| Server HTML or browser previews             | `npm install @raasta/renderer` | `pnpm add @raasta/renderer` |
+| Parsing, serialization and BiDi utilities   | `npm install @raasta/core`     | `pnpm add @raasta/core`     |
 
-## Check the download
+The editor includes both editing engines and re-exports the core API. The React wrapper installs the editor automatically. Add a direct dependency for every package you import, including `@raasta/editor` if you import its static stylesheet from a React app. Lower-level integrations can also install `@raasta/source` and `@raasta/wysiwyg` separately.
 
-On Linux, run `(cd ../raasta-packages && sha256sum -c SHA256SUMS)`. On macOS use `shasum -a 256 -c SHA256SUMS` in the extracted folder. The separate `SHA256SUMS` release asset also lists the ZIP digest.
+## Configure KaTeX
 
-## Browser editor and Web Component
+The math parser depends on an older KaTeX line covered by [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7). The repository’s override applies only to its own workspace. Apply the same override in your application before installing any Raasta package. Check existing overrides before editing them.
 
-Raasta ships ES modules for a bundler such as Vite. Install the five packages together so npm can resolve the exact internal versions locally. The math parser requests an older KaTeX dependency. Set the same override as the Raasta workspace before installation. If your application already defines that override, review it before changing it.
+With npm, run the following in the directory containing your application's root `package.json`. Substitute the package you need from the table above.
 
 ```sh
 npm pkg set 'overrides.micromark-extension-math.katex=^0.19.1'
+npm install @raasta/editor
+npm ls katex
+```
+
+With pnpm 12, merge this setting into the root `pnpm-workspace.yaml` and run the appropriate `pnpm add` command.
+
+```yaml
+overrides:
+  "micromark-extension-math>katex": "^0.19.1"
+```
+
+## Start using Raasta
+
+- [Mount an editor](https://github.com/ahmz1833/raasta#quick-start) in a browser app. Styles load automatically.
+- [Connect a form, React app, or server renderer](https://github.com/ahmz1833/raasta/blob/main/docs/INTEGRATION.md). These examples use the public package exports.
+- [Try the Lab](https://ahmz1833.github.io/raasta/lab/) to explore modes, presets and direction settings.
+
+## Upgrade or migrate from local archives
+
+Keep direct Raasta dependencies on the same release. Replace any `file:` entries for Raasta in your application manifest with the desired npm version, remove direct entries you only needed for local tarball resolution, and regenerate the lockfile with your package manager. Verify the result with `npm ls @raasta/core @raasta/editor` or `pnpm why @raasta/core`. Keep the old tarballs until builds using the previous lockfile have finished.
+
+To update an app that imports both the editor and renderer, run `npm install @raasta/editor@latest @raasta/renderer@latest`. Commit the updated manifest and lockfile together.
+
+## Install from GitHub Releases
+
+For a pinned archive or an earlier release, download `raasta-vX.Y.Z.zip` from [GitHub Releases](https://github.com/ahmz1833/raasta/releases). GitHub’s automatic source archives require a build. Extract the package ZIP next to your app so that `../raasta-packages` contains the six tarballs. Keep those files available to machines that install from your lockfile.
+
+On Linux, verify the extracted packages with `(cd ../raasta-packages && sha256sum -c SHA256SUMS)`. On macOS use `shasum -a 256 -c SHA256SUMS` inside the extracted folder. The separate `SHA256SUMS` release asset also lists the ZIP digest.
+
+Apply the KaTeX override above, then install the local packages together to resolve internal versions. For the editor and Web Component, run the following.
+
+```sh
 npm install ../raasta-packages/raasta-core-*.tgz \
   ../raasta-packages/raasta-renderer-*.tgz \
   ../raasta-packages/raasta-source-*.tgz \
   ../raasta-packages/raasta-wysiwyg-*.tgz \
   ../raasta-packages/raasta-editor-*.tgz
-npm ls katex
 ```
 
-## React
+For React, use `npm install ../raasta-packages/*.tgz`. For server rendering, install just the core and renderer tarballs together.
 
-For an application with React and React DOM 18 or later, use this installation sequence to include the wrapper.
-
-```sh
-npm pkg set 'overrides.micromark-extension-math.katex=^0.19.1'
-npm install ../raasta-packages/*.tgz
-```
-
-For server rendering alone, install the core and renderer tarballs together with the same override. See the [quick start](https://github.com/ahmz1833/raasta#quick-start) and [integration examples](https://github.com/ahmz1833/raasta/blob/main/docs/INTEGRATION.md).
-
-## Building from a checkout
+## Build from a checkout
 
 Use the Node and pnpm versions specified in the root manifest. From the repository root, run the following commands.
 
@@ -44,4 +71,4 @@ mkdir -p ../raasta-packages
 pnpm -r --filter './packages/*' pack --pack-destination "$PWD/../raasta-packages"
 ```
 
-Keep the extracted `LICENSE` and `NOTICE` with redistributions. The release source is available from the matching Git tag.
+Keep the included `LICENSE` and `NOTICE` with redistributions. The release source is available from the matching Git tag.

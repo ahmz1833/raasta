@@ -2,7 +2,7 @@
 
 ویرایشگر **Markdown/MDX** برای متن فارسی، راست‌به‌چپ و دوجهته. این فایل یک README معمولی به قالب `.md` است.
 
-[![npm](https://img.shields.io/npm/v/raasta.svg)](https://www.npmjs.com/package/raasta)
+[![npm](https://img.shields.io/npm/v/@raasta/editor.svg)](https://www.npmjs.com/package/@raasta/editor)
 
 ## نصب
 

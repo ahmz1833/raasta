@@ -13,7 +13,7 @@ for manifest in packages/*/package.json; do
   file="raasta-$(basename "$(dirname "$manifest")")-$version.tgz"
   echo "Verifying $file"
   tar -tzf "$packages/$file" > "$stage/contents"
-  for entry in dist/LICENSE dist/NOTICE dist/index.js dist/index.d.ts; do
+  for entry in README.md dist/LICENSE dist/NOTICE dist/index.js dist/index.d.ts; do
     grep -Fxq "package/$entry" "$stage/contents"
   done
   tar -xOzf "$packages/$file" package/dist/LICENSE | cmp - LICENSE

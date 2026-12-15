@@ -188,13 +188,15 @@ export const en = {
   "vscode.badge": "On the roadmap",
 
   "install.kicker": "Get started",
-  "install.title": "Run Raasta locally.",
-  "install.lede": "Clone the workspace to try the editor, Web Component, and React wrapper before the first npm release.",
+  "install.title": "Add Raasta to your app.",
+  "install.lede": "Install ⟦@raasta/editor⟧ from npm for JavaScript or the Web Component. Use ⟦@raasta/react⟧ for React or ⟦@raasta/renderer⟧ for read-only pages.",
+  "install.guide": "Installation guide and KaTeX setup",
   "install.tabs": "Usage examples",
   "install.tab.install": "Install",
   "install.tab.vanilla": "Vanilla",
   "install.tab.element": "Web Component",
   "install.tab.react": "React",
+  "install.tab.renderer": "Renderer",
   "install.tab.component": "Custom component",
   "install.tab.assets": "AssetAdapter",
 

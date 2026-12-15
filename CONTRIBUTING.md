@@ -31,7 +31,7 @@ Packages export their TypeScript sources (`src/*.ts`) directly during developmen
 | `pnpm lint`         | Check formatting with Prettier                                        |
 | `pnpm format`       | Format files with Prettier                                            |
 | `pnpm release:plan` | Preview the next version and release notes                            |
-| `pnpm release:test` | Test the release planner in an isolated Git repository                |
+| `pnpm release:test` | Test versioning, package verification and npm retry behavior                |
 
 To run unit tests for a single package:
 
@@ -55,7 +55,7 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Describe user-visible behavior clearly because the release workflow uses these titles in the changelog. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon or a `BREAKING CHANGE:` footer and document how to migrate.
 
-The [release workflow](./docs/RELEASING.md) versions all public packages together. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
+The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Pull request checklist
 

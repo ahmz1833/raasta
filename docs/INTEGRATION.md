@@ -1,10 +1,28 @@
 # Raasta integrations
 
-Start with the [installation guide](./INSTALL.md). See the [editor options](../packages/core/src/types.ts) for the full TypeScript API.
+Apply the [KaTeX setting](./INSTALL.md#configure-katex) in your app, then install the npm package used in your example. See the [editor options](../packages/core/src/types.ts) for the full TypeScript API.
+
+## JavaScript and TypeScript
+
+Run `npm install @raasta/editor` and add `<div id="editor"></div>` to your page. Mount the editor after that element exists.
+
+```js
+import { createEditor } from "@raasta/editor";
+
+const editor = createEditor(document.getElementById("editor"), {
+  mode: "split",
+  value: localStorage.getItem("draft") ?? "# New article",
+  onChange(value) {
+    localStorage.setItem("draft", value);
+  },
+});
+```
+
+Read the current Markdown or MDX with `editor.getValue()`. To change modes, call `const result = editor.setMode("wysiwyg")`. When `result.ok` is false, display `result.diagnostics` and let the author fix the source. Call `editor.destroy()` when removing the host.
 
 ## Web Component (`<raasta-editor>`)
 
-Import the form-associated custom element in your client bundle. The example assumes a bundler or an import map.
+Run `npm install @raasta/editor`. Importing `@raasta/editor/element` in the browser registers the form-associated custom element. The example assumes a bundler or an import map.
 
 ```html
 <script type="module">
@@ -22,7 +40,11 @@ Import the form-associated custom element in your client bundle. The example ass
 
 ## React (`@raasta/react`)
 
+Run `npm install @raasta/react` in an application with React and React DOM 18 or later. Use a client component in apps that render on the server.
+
 ```tsx
+"use client";
+
 import { useState } from "react";
 import { RaastaEditor } from "@raasta/react";
 
@@ -37,22 +59,24 @@ You can also wrap React components as allowlisted MDX components with `reactComp
 
 ## Standalone SSR & DOM Renderer (`@raasta/renderer`)
 
-Render Markdown/MDX safely on the server (`renderToHtml`, no DOM required) or hydrate interactive components and previews in the browser (`renderToDom`, `createPreview`).
+Run `npm install @raasta/renderer`. Use `renderToHtml` on the server. It returns an HTML string and requires no DOM.
 
 ```ts
-import { renderToHtml, renderToDom } from "@raasta/renderer";
+import { renderToHtml } from "@raasta/renderer";
 
 const source = "# Geometry\n\n$a^2 + b^2 = c^2$";
-const html = renderToHtml(source, {
-  locale: "fa",
-  dir: "rtl",
-  format: "mdx",
-});
+const html = renderToHtml(source, { format: "mdx" });
+```
 
-const fragment = renderToDom(source, {
-  locale: "fa",
-});
-document.getElementById("article")!.replaceChildren(fragment);
+In the browser, mount a fragment with `renderToDom` or use `createPreview` for repeated updates. Include the exported `rendererCss` stylesheet once per document. The following example assumes an `<article id="article"></article>` host.
+
+```ts
+import { rendererCss, renderToDom } from "@raasta/renderer";
+
+const style = document.createElement("style");
+style.textContent = rendererCss;
+document.head.append(style);
+document.getElementById("article")!.replaceChildren(renderToDom("# Geometry\n\n$a^2 + b^2 = c^2$"));
 ```
 
 ## Styling & CSS `@layer raasta`

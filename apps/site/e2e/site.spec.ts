@@ -66,6 +66,12 @@ test.describe("Raasta public site", () => {
 
     // Install tabs switch
     await page.locator("#install").scrollIntoViewIfNeeded();
+    await expect(page.locator("#npm-cmd")).toHaveText("npm install @raasta/editor");
+    await expect(page.locator("#code-body")).toContainText("npm install @raasta/editor");
+    await expect(page.locator("#code-body")).toContainText("npm install @raasta/react");
+    await expect(page.locator("#code-body")).toContainText("npm install @raasta/renderer");
+    await page.locator("#snip-renderer").click();
+    await expect(page.locator("#code-body")).toContainText('import { renderToHtml } from "@raasta/renderer"');
     await page.locator("#snip-react").click();
     await expect(page.locator("#code-file")).toHaveText("ArticleEditor.tsx");
     await expect(page.locator("#code-body")).toContainText("RaastaEditor");

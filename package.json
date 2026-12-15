@@ -29,7 +29,7 @@
     "lint": "prettier --check .",
     "format": "prettier --write .",
     "release:plan": "node scripts/release.mjs",
-    "release:test": "node --test scripts/release.test.mjs",
+    "release:test": "node --test scripts/*.test.mjs",
     "release": "gh workflow run release.yml --ref main"
   },
   "devDependencies": {

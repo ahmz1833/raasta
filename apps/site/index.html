@@ -145,7 +145,7 @@
                 </div>
                 <div class="install-pill" dir="ltr">
                   <span class="install-prompt" aria-hidden="true">$</span>
-                  <code id="npm-cmd">pnpm install &amp;&amp; pnpm dev</code>
+                  <code id="npm-cmd">npm install @raasta/editor</code>
                   <button type="button" class="copy-btn" data-copy-from="npm-cmd">
                     <span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span>
                     <span class="copy-label" data-i18n="ui.copy"></span>
@@ -408,6 +408,7 @@
             <p class="kicker"><span class="kicker-index">05</span><span data-i18n="install.kicker"></span></p>
             <h2 id="install-title" data-i18n="install.title"></h2>
             <p class="lede" data-i18n="install.lede"></p>
+            <a href="https://github.com/ahmz1833/raasta/blob/main/docs/INSTALL.md" data-i18n="install.guide"></a>
           </header>
           <div class="code-tabs reveal" id="code-tabs">
             <div class="code-tablist" role="tablist" data-i18n-attr="aria-label:install.tabs" aria-label="Usage examples">
@@ -415,6 +416,7 @@
               <button type="button" role="tab" data-snippet="vanilla" aria-selected="false" aria-controls="code-panel" id="snip-vanilla" tabindex="-1" data-i18n="install.tab.vanilla"></button>
               <button type="button" role="tab" data-snippet="element" aria-selected="false" aria-controls="code-panel" id="snip-element" tabindex="-1" data-i18n="install.tab.element"></button>
               <button type="button" role="tab" data-snippet="react" aria-selected="false" aria-controls="code-panel" id="snip-react" tabindex="-1" data-i18n="install.tab.react"></button>
+              <button type="button" role="tab" data-snippet="renderer" aria-selected="false" aria-controls="code-panel" id="snip-renderer" tabindex="-1" data-i18n="install.tab.renderer"></button>
               <button type="button" role="tab" data-snippet="component" aria-selected="false" aria-controls="code-panel" id="snip-component" tabindex="-1" data-i18n="install.tab.component"></button>
               <button type="button" role="tab" data-snippet="assets" aria-selected="false" aria-controls="code-panel" id="snip-assets" tabindex="-1" data-i18n="install.tab.assets"></button>
             </div>
@@ -423,7 +425,7 @@
                 <span class="code-file" id="code-file">terminal</span>
                 <button type="button" class="copy-btn copy-btn-sm" data-copy-from="code-body"><span class="copy-icons" aria-hidden="true"><svg class="ci-copy"><use href="#i-copy" /></svg><svg class="ci-check"><use href="#i-check" /></svg></span><span class="copy-label" data-i18n="ui.copy"></span></button>
               </div>
-              <pre dir="ltr"><code id="code-body">pnpm dev</code></pre>
+              <pre dir="ltr"><code id="code-body">npm install @raasta/editor</code></pre>
             </div>
           </div>
         </div>
