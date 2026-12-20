@@ -213,4 +213,13 @@ describe("visual two-step BiDi caret & boundary flag", () => {
     expect(ltr.state.selection.main.assoc).toBe(-1);
     expect(ltr.dom.dataset.bidiFlag).toBe("right");
   });
+
+  it("keeps the caret on the LTR run edge when backspacing its first character inside RTL prose", () => {
+    // Caret at `c|reate` (offset 6 inside LTR run `create` at 5..11) -> Backspace deletes `c` -> stays at (5, assoc=+1, flag="right").
+    const view = mount("سلام create لام", "rtl", 6);
+    view.dispatch({ changes: { from: 5, to: 6 }, selection: EditorSelection.cursor(5), userEvent: "delete.backward" });
+    expect(view.state.selection.main.head).toBe(5);
+    expect(view.state.selection.main.assoc).toBe(1);
+    expect(view.dom.dataset.bidiFlag).toBe("right");
+  });
 });

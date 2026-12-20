@@ -610,13 +610,14 @@ export function buildVisualCaretStops(
 /**
  * Find the visual stop index for `(offset, assoc)`.
  * When `offset` appears twice (at two different seams, with `assoc = -1` and `assoc = +1`),
- * `assoc` disambiguates uniquely; `preferredLevel` breaks ties when `assoc === 0`.
+ * `assoc` disambiguates uniquely; `preferredLevel` or `preferredDir` breaks ties when `assoc === 0`.
  */
 export function findVisualCaretStopIndex(
   stops: ReadonlyArray<VisualCaretStop>,
   offset: number,
   assoc: -1 | 0 | 1 = 0,
   preferredLevel?: number | null,
+  preferredDir?: TextDirection | null,
 ): number {
   const matches: number[] = [];
   for (let i = 0; i < stops.length; i++) {
@@ -628,6 +629,10 @@ export function findVisualCaretStopIndex(
       const want: -1 | 1 = assoc < 0 ? -1 : 1;
       const exact = matches.find((i) => stops[i]!.assoc === want);
       if (exact !== undefined) return exact;
+    }
+    if (preferredDir != null) {
+      const byDir = matches.find((i) => stops[i]!.dir === preferredDir);
+      if (byDir !== undefined) return byDir;
     }
     if (preferredLevel != null) {
       const byLevel = matches.find((i) => stops[i]!.level === preferredLevel);
@@ -674,7 +679,8 @@ export function caretStopAt(
   offset: number,
   assoc: -1 | 0 | 1 = 0,
   preferredLevel?: number | null,
+  preferredDir?: TextDirection | null,
 ): VisualCaretStop | null {
   if (!stops.length) return null;
-  return stops[findVisualCaretStopIndex(stops, offset, assoc, preferredLevel)] ?? null;
+  return stops[findVisualCaretStopIndex(stops, offset, assoc, preferredLevel, preferredDir)] ?? null;
 }

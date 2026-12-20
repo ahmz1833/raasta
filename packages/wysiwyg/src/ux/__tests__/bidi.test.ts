@@ -313,6 +313,14 @@ describe("bidi plugin", () => {
     expect(v.view.dom.dataset.bidiFlag).toBe("left");
   });
 
+  it("keeps the caret at the LTR start edge when backspacing the first character of an embedded LTR run", () => {
+    const v = (tv = makeView(doc(p("سلام ", txt("create", ["code"]), " لام")), { options: { dir: "rtl" }, cursor: 7 }));
+    // Pos 7 = after `c` inside `create`; deleting `c` (pos 6..7) lands on pos 6 with assoc=+1 (LTR edge), not assoc=-1 (RTL edge).
+    v.view.dispatch(v.view.state.tr.delete(6, 7));
+    expect(v.view.state.selection.from).toBe(6);
+    expect(bidiKey.getState(v.view.state)?.caret).toMatchObject({ assoc: 1, runDir: "ltr", flag: "right" });
+  });
+
   it("steps visually across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
     const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
