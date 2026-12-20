@@ -44,18 +44,19 @@ export const sourceTheme = EditorView.theme({
     content: '""',
     position: "absolute",
     top: "0",
-    width: "6px",
+    width: "5px",
     height: "6px",
     backgroundColor: "var(--rst-fg, #111827)",
     pointerEvents: "none",
   },
+  // Arrow sits on the insertion side and points into the vertical caret bar (growth direction).
   '&[data-bidi-flag="right"] .cm-cursor-primary::after': {
-    left: "-0.5px",
-    clipPath: "polygon(0 0, 100% 45%, 0 100%)",
+    left: "-1px",
+    clipPath: "polygon(0 50%, 100% 0, 100% 100%)",
   },
   '&[data-bidi-flag="left"] .cm-cursor-primary::after': {
-    left: "-6.5px",
-    clipPath: "polygon(100% 0, 0 45%, 100% 100%)",
+    left: "-5px",
+    clipPath: "polygon(100% 50%, 0 0, 0 100%)",
   },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",

@@ -210,8 +210,8 @@ export const uxCss = /* css */ `
   .rst-bidi-caret {
     position: absolute;
     z-index: 25;
-    width: 2px;
-    margin-left: -1px;
+    width: 1px;
+    margin-left: -0.5px;
     background: var(--rst-accent, #2563eb);
     pointer-events: none;
     animation: rst-bidi-caret-blink-a 1.1s steps(2, start) infinite;
@@ -226,18 +226,19 @@ export const uxCss = /* css */ `
     content: "";
     position: absolute;
     top: 0;
-    width: 6px;
+    width: 5px;
     height: 6px;
     background: var(--rst-accent, #2563eb);
     pointer-events: none;
   }
+  /* Arrow sits on the insertion side and points into the vertical caret bar (growth direction). */
   .rst-bidi-caret[data-flag="right"]::after {
-    left: 1px;
-    clip-path: polygon(0 0, 100% 45%, 0 100%);
+    left: 0;
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
   }
   .rst-bidi-caret[data-flag="left"]::after {
-    left: -5px;
-    clip-path: polygon(100% 0, 0 45%, 100% 100%);
+    left: -4px;
+    clip-path: polygon(100% 50%, 0 0, 0 100%);
   }
   @keyframes rst-bidi-caret-blink-a {
     0%, 50% { opacity: 1; }
