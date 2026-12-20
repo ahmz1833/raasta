@@ -1,18 +1,39 @@
 import { syntaxTree } from "@codemirror/language";
-import { EditorSelection, Facet, Prec, RangeSetBuilder, type EditorState, type Extension, type SelectionRange } from "@codemirror/state";
+import {
+  EditorSelection,
+  EditorState,
+  Facet,
+  Prec,
+  RangeSetBuilder,
+  type Extension,
+  type Line,
+  type SelectionRange,
+} from "@codemirror/state";
 import {
   Decoration,
   Direction,
   EditorView,
   ViewPlugin,
   keymap,
-  type BidiSpan,
   type Command,
   type DecorationSet,
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { detectLineDirection, findLtrIslands, hasRtl, type TextDirection, type TextRange } from "@raasta/core";
+import {
+  buildVisualCaretStops,
+  caretStopAt,
+  detectLineDirection,
+  findLtrIslands,
+  hasRtl,
+  resolveBidiRuns,
+  stepVisualCaret,
+  type BidiRun,
+  type CaretBoundaryFlag,
+  type TextDirection,
+  type TextRange,
+  type VisualCaretStop,
+} from "@raasta/core";
 import { VERBATIM_BLOCKS } from "./language.js";
 
 export type LineKind = "prose" | "code" | "table" | "heading";
@@ -132,15 +153,7 @@ export function lineInfoAt(state: EditorState, tree: Tree, lineNumber: number): 
   return computeLineInfos(state, tree, lineNumber, lineNumber, state.facet(baseDirection))[0]!;
 }
 
-const ISOLATE_NODES = new Set([
-  "InlineCode",
-  "InlineMath",
-  "URL",
-  "Autolink",
-  "JsxTag",
-  "JsxExpression",
-  "HTMLTag",
-]);
+const ISOLATE_NODES = new Set(["InlineCode", "InlineMath", "URL", "Autolink", "JsxTag", "JsxExpression", "HTMLTag"]);
 
 function mergeRanges(ranges: TextRange[]): TextRange[] {
   ranges.sort((a, b) => a.from - b.from || b.to - a.to);
@@ -251,69 +264,125 @@ function buildDecorations(view: EditorView): BidiDecorations {
   return { lines: lines.finish(), isolates: isolates.finish() };
 }
 
+function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
+  const dir = view.textDirectionAt(line.from);
+  const spans = view.bidiSpans(line);
+  // CodeMirror orders spans in paragraph reading direction; reverse for RTL so stops run left-to-right.
+  const ordered = dir === Direction.RTL ? [...spans].reverse() : spans;
+  const runs: BidiRun[] = ordered.map((s) => ({
+    from: s.from,
+    to: s.to,
+    level: s.level,
+    dir: s.dir === Direction.RTL ? "rtl" : "ltr",
+  }));
+  return buildVisualCaretStops(line.text, runs, dir === Direction.RTL ? "rtl" : "ltr");
+}
+
+/** Pure-state visual stops (safe inside `ViewPlugin` constructor/update without reading layout). */
+function stateLineVisualStops(state: EditorState, line: Line): VisualCaretStop[] {
+  const tree = syntaxTree(state);
+  const info = lineInfoAt(state, tree, line.number);
+  const isolates =
+    info.kind !== "code" && hasRtl(line.text)
+      ? lineIsolates(tree, line.text, line.from).map((r) => ({
+          from: r.from - line.from,
+          to: r.to - line.from,
+          dir: "ltr" as const,
+        }))
+      : undefined;
+  return buildVisualCaretStops(line.text, resolveBidiRuns(line.text, info.dir, isolates), info.dir);
+}
+
+function boundaryFlagForState(state: EditorState): CaretBoundaryFlag | null {
+  if (state.readOnly) return null;
+  const main = state.selection.main;
+  if (!main.empty) return null;
+  const line = state.doc.lineAt(main.head);
+  if (!line.length) return null;
+  const stops = stateLineVisualStops(state, line);
+  const stop = caretStopAt(stops, main.head - line.from, main.assoc, main.bidiLevel);
+  return stop?.boundaryFlag ?? null;
+}
+
 const bidiPlugin = ViewPlugin.fromClass(
   class {
     decorations: BidiDecorations;
+    private dom: HTMLElement;
+    private lastFlag: CaretBoundaryFlag | null = null;
     constructor(view: EditorView) {
+      this.dom = view.dom;
       this.decorations = buildDecorations(view);
+      this.syncFlag(view.state);
     }
     update(u: ViewUpdate) {
-      if (
+      const decosChanged =
         u.docChanged ||
         u.viewportChanged ||
         syntaxTree(u.startState) !== syntaxTree(u.state) ||
-        u.startState.facet(baseDirection) !== u.state.facet(baseDirection)
-      ) {
-        this.decorations = buildDecorations(u.view);
+        u.startState.facet(baseDirection) !== u.state.facet(baseDirection);
+      if (decosChanged) this.decorations = buildDecorations(u.view);
+      if (decosChanged || u.selectionSet || u.focusChanged || u.startState.readOnly !== u.state.readOnly) {
+        this.syncFlag(u.state);
       }
+    }
+    private syncFlag(state: EditorState) {
+      const flag = boundaryFlagForState(state);
+      if (flag === this.lastFlag) return;
+      this.lastFlag = flag;
+      if (flag) this.dom.dataset.bidiFlag = flag;
+      else delete this.dom.dataset.bidiFlag;
+    }
+    destroy() {
+      this.lastFlag = null;
+      delete this.dom.dataset.bidiFlag;
     }
   },
 );
 
-function spanSide(span: BidiSpan, end: boolean, dir: Direction): number {
-  return (span.dir === dir) === end ? span.to : span.from;
-}
+/**
+ * Step one visual stop left (`visualDelta = -1`) or right (`visualDelta = +1`),
+ * pausing at both sides of every opposite-direction seam before crossing into the
+ * adjacent run. Steps onto the neighbouring line at visual line edges.
+ */
+function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta: -1 | 1): SelectionRange {
+  const { doc } = view.state;
+  const line = doc.lineAt(range.head);
+  const lineDir = view.textDirectionAt(line.from);
+  const stops = lineVisualStops(view, line);
+  const next = stepVisualCaret(stops, range.head - line.from, range.assoc, visualDelta, range.bidiLevel);
+  if (next) return EditorSelection.cursor(line.from + next.offset, next.assoc, next.level);
 
-function spanForward(span: BidiSpan, forward: boolean, dir: Direction): boolean {
-  return forward === (span.dir === dir);
+  const lineDelta = (visualDelta === 1) === (lineDir === Direction.LTR) ? 1 : -1;
+  const targetLineNum = line.number + lineDelta;
+  if (targetLineNum < 1 || targetLineNum > doc.lines) return range;
+  const targetLine = doc.line(targetLineNum);
+  const targetDir = view.textDirectionAt(targetLine.from);
+  const targetStops = lineVisualStops(view, targetLine);
+  const enterFromStart = lineDelta === 1;
+  const entry =
+    enterFromStart === (targetDir === Direction.LTR) ? targetStops[0]! : targetStops[targetStops.length - 1]!;
+  return EditorSelection.cursor(targetLine.from + entry.offset, entry.assoc, entry.level);
 }
 
 /**
- * Single-character visual motion that fixes CodeMirror's asymmetric backward boundary
- * transition (`nextSpan.level + 1 < span.level`), which skips the outer boundary when
- * leaving an embedded run in the backward visual direction (e.g. ArrowRight across an
- * LTR isolate inside an RTL line).
+ * Single-character visual motion in paragraph reading direction (`forward = true` moves
+ * right in LTR lines and left in RTL lines), including two-step stops at RTL↔LTR seams.
  */
 export function moveCharVisually(view: EditorView, range: SelectionRange, forward: boolean): SelectionRange {
-  const next = view.moveByChar(range, forward);
-  if (forward || next.bidiLevel == null) return next;
   const line = view.state.doc.lineAt(range.head);
-  if (next.head < line.from || next.head > line.to) return next;
-  const spans = view.bidiSpans(line);
-  if (spans.length <= 1) return next;
-  const dir = view.textDirectionAt(line.from);
-  const index = next.head - line.from;
-  const spanI = spans.findIndex((s) => s.level === next.bidiLevel && spanSide(s, false, dir) === index);
-  if (spanI <= 0) return next;
-  const span = spans[spanI]!;
-  const prevSpan = spans[spanI - 1]!;
-  if (prevSpan.level >= span.level) return next;
-  return EditorSelection.cursor(
-    spanSide(prevSpan, true, dir) + line.from,
-    spanForward(prevSpan, false, dir) ? 1 : -1,
-    prevSpan.level,
-  );
+  const lineDir = view.textDirectionAt(line.from);
+  const visualDelta: -1 | 1 = forward === (lineDir === Direction.LTR) ? 1 : -1;
+  return stepVisualInSource(view, range, visualDelta);
 }
 
-function ltrAtCursor(view: EditorView): boolean {
-  return view.textDirectionAt(view.state.selection.main.head) === Direction.LTR;
-}
-
-function cursorByChar(view: EditorView, forward: boolean): boolean {
+function cursorByVisualDelta(view: EditorView, visualDelta: -1 | 1): boolean {
   const sel = EditorSelection.create(
-    view.state.selection.ranges.map((r) =>
-      r.empty ? moveCharVisually(view, r, forward) : EditorSelection.cursor(forward ? r.to : r.from),
-    ),
+    view.state.selection.ranges.map((r) => {
+      if (r.empty) return stepVisualInSource(view, r, visualDelta);
+      const lineDir = view.textDirectionAt(r.head);
+      const toEnd = (visualDelta === 1) === (lineDir === Direction.LTR);
+      return EditorSelection.cursor(toEnd ? r.to : r.from, toEnd ? -1 : 1);
+    }),
     view.state.selection.mainIndex,
   );
   if (sel.eq(view.state.selection, true)) return false;
@@ -321,34 +390,66 @@ function cursorByChar(view: EditorView, forward: boolean): boolean {
   return true;
 }
 
-function selectByChar(view: EditorView, forward: boolean): boolean {
+function selectByVisualDelta(view: EditorView, visualDelta: -1 | 1): boolean {
   const sel = EditorSelection.create(
     view.state.selection.ranges.map((r) => {
+      const lineDir = view.textDirectionAt(r.head);
+      const forward = (visualDelta === 1) === (lineDir === Direction.LTR);
       const range = r.undirectional && r.head >= r.anchor !== forward ? EditorSelection.range(r.head, r.anchor) : r;
-      const head = moveCharVisually(view, range, forward);
+      const head = stepVisualInSource(view, range, visualDelta);
       return EditorSelection.range(range.anchor, head.head, head.goalColumn, head.bidiLevel ?? undefined, head.assoc);
     }),
     view.state.selection.mainIndex,
   );
-  if (sel.eq(view.state.selection)) return false;
+  if (sel.eq(view.state.selection, true)) return false;
   view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
   return true;
 }
 
-const cursorCharLeft: Command = (view) => cursorByChar(view, !ltrAtCursor(view));
-const cursorCharRight: Command = (view) => cursorByChar(view, ltrAtCursor(view));
-const selectCharLeft: Command = (view) => selectByChar(view, !ltrAtCursor(view));
-const selectCharRight: Command = (view) => selectByChar(view, ltrAtCursor(view));
+const cursorCharLeft: Command = (view) => cursorByVisualDelta(view, -1);
+const cursorCharRight: Command = (view) => cursorByVisualDelta(view, 1);
+const selectCharLeft: Command = (view) => selectByVisualDelta(view, -1);
+const selectCharRight: Command = (view) => selectByVisualDelta(view, 1);
+
+/**
+ * Attach the caret to the character just typed (or before a backward deletion) so
+ * CodeMirror's `coordsAtPos(head, assoc || 1)` keeps the caret and boundary flag on
+ * the run being edited instead of jumping to the opposite side of the inserted run.
+ */
+const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
+  if (!tr.docChanged || tr.isUserEvent("input.type.compose")) return tr;
+  const isInsertOrBack = tr.isUserEvent("input") || tr.isUserEvent("delete.backward");
+  const isForwardDelete = tr.isUserEvent("delete.forward");
+  if (!isInsertOrBack && !isForwardDelete) return tr;
+  const sel = tr.newSelection;
+  let changed = false;
+  const doc = tr.newDoc;
+  const ranges = sel.ranges.map((r) => {
+    if (!r.empty) return r;
+    const line = doc.lineAt(r.head);
+    if (isInsertOrBack && r.head > line.from && r.assoc !== -1) {
+      changed = true;
+      return EditorSelection.cursor(r.head, -1);
+    }
+    if (isForwardDelete && r.head < line.to && r.assoc !== 1) {
+      changed = true;
+      return EditorSelection.cursor(r.head, 1);
+    }
+    return r;
+  });
+  return changed ? [tr, { selection: EditorSelection.create(ranges, sel.mainIndex), sequential: true }] : tr;
+});
 
 /**
  * Per-line `dir` (so CodeMirror's bidi-aware cursor motion uses the right
- * paragraph direction) plus isolated LTR runs registered with
- * `bidiIsolatedRanges` so the editor's visual order matches what it renders.
+ * paragraph direction), isolated LTR runs registered with `bidiIsolatedRanges`,
+ * two-step visual boundary navigation, and directional caret flag tracking.
  */
 export function bidiExtension(): Extension {
   const isolates = (v: EditorView) => v.plugin(bidiPlugin)?.decorations.isolates ?? Decoration.none;
   return [
     EditorView.perLineTextDirection.of(true),
+    typingAssocFilter,
     bidiPlugin,
     EditorView.decorations.of((v) => v.plugin(bidiPlugin)?.decorations.lines ?? Decoration.none),
     // Outer decorations wrap syntax highlighting, so each isolate stays one DOM element.

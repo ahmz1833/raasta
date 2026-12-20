@@ -70,6 +70,27 @@ async function isolationOf(page: Page, rootSel: string, needle: string) {
   );
 }
 
+/** Active directional flag attribute on the current engine surface, or null when not on a seam. */
+async function bidiFlag(page: Page, engine: Engine): Promise<string | null> {
+  const sel = engine === "wysiwyg" ? ".rst-wysiwyg .ProseMirror" : ".rst-source .cm-editor";
+  return page
+    .locator(sel)
+    .first()
+    .evaluate((el) => (el as HTMLElement).dataset.bidiFlag ?? null);
+}
+
+/** Visual X coordinate of the rendered directional caret (Source `.cm-cursor-primary` or WYSIWYG `.rst-bidi-caret`). */
+async function boundaryCaretX(page: Page, engine: Engine): Promise<number | null> {
+  const sel = engine === "wysiwyg" ? ".rst-wysiwyg .rst-bidi-caret" : ".cm-cursor-primary";
+  return page.evaluate(async (s) => {
+    await new Promise(requestAnimationFrame);
+    const el = document.querySelector(s) as HTMLElement | null;
+    if (!el || el.hidden) return null;
+    const r = el.getBoundingClientRect();
+    return r.height > 0 ? r.left : null;
+  }, sel);
+}
+
 for (const engine of ENGINES) {
   test.describe(`BiDi caret movement — ${engine}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -112,20 +133,137 @@ for (const engine of ENGINES) {
       }
       // Every logical position is reachable.
       const visited = new Set([0, ...left]);
-      for (let i = 0; i <= text.length; i++) expect(visited.has(i), `offset ${i} never visited: ${JSON.stringify(left)}`).toBe(true);
-      // ArrowRight walks back to the start with the same guarantees. Exact mirroring is not required:
-      // an island boundary is one logical offset at two visual spots (CodeMirror moves visually).
+      for (let i = 0; i <= text.length; i++)
+        expect(visited.has(i), `offset ${i} never visited: ${JSON.stringify(left)}`).toBe(true);
+      // ArrowRight walks back to the start with the same guarantees.
       const right = await walk(page, "ArrowRight", 0, text.length + 12);
       expect(right.at(-1), `visited ${JSON.stringify(right)}`).toBe(0);
       expect(right.length).toBeLessThanOrEqual(text.length + 8);
       const back = new Set([text.length, ...right]);
-      for (let i = 0; i <= text.length; i++) expect(back.has(i), `offset ${i} never visited going right: ${JSON.stringify(right)}`).toBe(true);
+      for (let i = 0; i <= text.length; i++)
+        expect(back.has(i), `offset ${i} never visited going right: ${JSON.stringify(right)}`).toBe(true);
       for (const word of [engine === "wysiwyg" ? "const x" : "`const x`", "React", "۱۴۰۳", "2024"]) {
         const from = text.indexOf(word);
-        expect(traversedOnce(right, from, from + word.length), `island "${word}" in ${JSON.stringify(right)}`).toBe(true);
+        expect(traversedOnce(right, from, from + word.length), `island "${word}" in ${JSON.stringify(right)}`).toBe(
+          true,
+        );
       }
       // No dead key presses in either direction.
-      for (const seq of [[0, ...left], [text.length, ...right]]) expect(seq.every((o, i) => i === 0 || o !== seq[i - 1]), JSON.stringify(seq)).toBe(true);
+      for (const seq of [
+        [0, ...left],
+        [text.length, ...right],
+      ])
+        expect(
+          seq.every((o, i) => i === 0 || o !== seq[i - 1]),
+          JSON.stringify(seq),
+        ).toBe(true);
+    });
+
+    test("stops twice with opposing directional flags at each RTL↔LTR seam of سلامsaلام", async ({ page }) => {
+      await loadText(page, "سلامsaلام\n");
+      await caretToDocStart(page, engine, "سلامsaلام");
+
+      const snap = async () => ({
+        offset: (await caret(page)).offset,
+        flag: await bidiFlag(page, engine),
+        x: await boundaryCaretX(page, engine),
+      });
+
+      const steps = [await snap()];
+      for (let i = 0; i < 11; i++) {
+        await page.keyboard.press("ArrowLeft");
+        steps.push(await snap());
+      }
+
+      expect(steps.map((s) => [s.offset, s.flag])).toEqual([
+        [0, null],
+        [1, null],
+        [2, null],
+        [3, null],
+        [4, "right"],
+        [6, "left"],
+        [5, null],
+        [4, "right"],
+        [6, "left"],
+        [7, null],
+        [8, null],
+        [9, null],
+      ]);
+
+      // Seam 1 (a | م): stops 4 and 5 share the same visual X; Seam 2 (ل | s): stops 7 and 8 share a leftward visual X.
+      const seam1Right = steps[4]!.x!;
+      const seam1Left = steps[5]!.x!;
+      const seam2Right = steps[7]!.x!;
+      const seam2Left = steps[8]!.x!;
+      expect(seam1Right).not.toBeNull();
+      expect(Math.abs(seam1Right - seam1Left)).toBeLessThanOrEqual(2.5);
+      expect(Math.abs(seam2Right - seam2Left)).toBeLessThanOrEqual(2.5);
+      expect(seam2Right).toBeLessThan(seam1Right - 4);
+
+      // Walking back right reverses every offset and flag identically.
+      const reverse: Array<[number, string | null]> = [];
+      for (let i = 0; i < 11; i++) {
+        await page.keyboard.press("ArrowRight");
+        const s = await snap();
+        reverse.push([s.offset, s.flag]);
+      }
+      expect(reverse).toEqual(
+        steps
+          .slice(0, -1)
+          .reverse()
+          .map((s) => [s.offset, s.flag]),
+      );
+    });
+
+    test("typing at each of the four seam stops inserts into the side the flag points to", async ({ page }) => {
+      const cases: Array<{ presses: number; expectedFlag: "left" | "right"; insert: string; expectedText: string }> = [
+        { presses: 4, expectedFlag: "right", insert: "ه", expectedText: "سلامهsaلام" },
+        { presses: 5, expectedFlag: "left", insert: "x", expectedText: "سلامsaxلام" },
+        { presses: 7, expectedFlag: "right", insert: "x", expectedText: "سلامxsaلام" },
+        { presses: 8, expectedFlag: "left", insert: "ن", expectedText: "سلامsaنلام" },
+      ];
+      for (const c of cases) {
+        await loadText(page, "سلامsaلام\n");
+        await caretToDocStart(page, engine, "سلامsaلام");
+        for (let i = 0; i < c.presses; i++) await page.keyboard.press("ArrowLeft");
+        expect(await bidiFlag(page, engine)).toBe(c.expectedFlag);
+        await page.keyboard.insertText(c.insert);
+        const val = await expectValue(page, (v) => v.includes(c.expectedText));
+        expect(val.trim()).toBe(c.expectedText);
+      }
+    });
+
+    test("typing English inside Persian and Persian inside English shows the expected boundary flag", async ({
+      page,
+    }) => {
+      // 1. RTL سلام: move to سل|ام (2 ArrowLefts), type s then a -> flag="left" (◀)
+      await loadText(page, "سلام\n");
+      await caretToDocStart(page, engine, "سلام");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press("ArrowLeft");
+      expect(await bidiFlag(page, engine)).toBeNull();
+      await page.keyboard.type("s");
+      await expectValue(page, (v) => v.trim() === "سلsام");
+      expect(await bidiFlag(page, engine)).toBe("left");
+      await page.keyboard.type("a");
+      await expectValue(page, (v) => v.trim() === "سلsaام");
+      expect(await bidiFlag(page, engine)).toBe("left");
+      expect(await boundaryCaretX(page, engine)).not.toBeNull();
+
+      // 2. LTR salam: move to sal|am (3 ArrowRights), type س then ل -> flag="right" (▶)
+      await loadText(page, "salam\n");
+      await caretToDocStart(page, engine, "salam");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.press("ArrowRight");
+      expect(await bidiFlag(page, engine)).toBeNull();
+      await page.keyboard.insertText("س");
+      await expectValue(page, (v) => v.trim() === "salسam");
+      expect(await bidiFlag(page, engine)).toBe("right");
+      await page.keyboard.insertText("ل");
+      await expectValue(page, (v) => v.trim() === "salسلam");
+      expect(await bidiFlag(page, engine)).toBe("right");
+      expect(await boundaryCaretX(page, engine)).not.toBeNull();
     });
 
     test("typing parentheses in RTL keeps logical character order", async ({ page }) => {
@@ -176,7 +314,10 @@ test.describe("BiDi rendering — wysiwyg", () => {
   test("blocks get their direction from their own prose", async ({ page }) => {
     const dirs = await page.evaluate((sel) => {
       const root = document.querySelector(sel)!;
-      return [...root.querySelectorAll("p, h1, h2, li")].map((el) => [el.textContent?.trim().slice(0, 12), getComputedStyle(el).direction]);
+      return [...root.querySelectorAll("p, h1, h2, li")].map((el) => [
+        el.textContent?.trim().slice(0, 12),
+        getComputedStyle(el).direction,
+      ]);
     }, SEL.wysiwyg);
     const byStart = Object.fromEntries(dirs);
     expect(byStart["پاراگراف فار"]).toBe("rtl");
@@ -208,6 +349,57 @@ test.describe("BiDi rendering — wysiwyg", () => {
     await expect(page.locator(SEL.root)).toHaveAttribute("dir", "ltr");
     await expect(page.locator(SEL.root)).toHaveAttribute("data-dir", "ltr");
     await expect(page.locator(SEL.wysiwyg + " p").first()).toHaveCSS("direction", "rtl");
+  });
+
+  test("seam stops and multi-keystroke typing preserve inline code, links, and styled marks", async ({ page }) => {
+    const cases: Array<{ md: string; presses: number; flag: "left" | "right"; keys: string; expected: string }> = [
+      { md: "سلام `sa` لام", presses: 5, flag: "right", keys: "ه", expected: "سلام ه`sa` لام" },
+      { md: "سلام `sa` لام", presses: 6, flag: "left", keys: "xy", expected: "سلام `saxy` لام" },
+      { md: "سلام `sa` لام", presses: 8, flag: "right", keys: "xy", expected: "سلام `xysa` لام" },
+      {
+        md: "سلام [sa](https://x.com) لام",
+        presses: 6,
+        flag: "left",
+        keys: "xy",
+        expected: "سلام [saxy](https://x.com) لام",
+      },
+      {
+        md: "سلام [sa](https://x.com) لام",
+        presses: 8,
+        flag: "right",
+        keys: "xy",
+        expected: "سلام [xysa](https://x.com) لام",
+      },
+      { md: "سلام **sa** لام", presses: 6, flag: "left", keys: "xy", expected: "سلام **saxy** لام" },
+      { md: "سلام ~~sa~~ لام", presses: 8, flag: "right", keys: "xy", expected: "سلام ~~xysa~~ لام" },
+      {
+        md: "سلام [`sa`](https://x.com) لام",
+        presses: 6,
+        flag: "left",
+        keys: "xy",
+        expected: "سلام [`saxy`](https://x.com) لام",
+      },
+    ];
+    for (const c of cases) {
+      await loadText(page, `${c.md}\n`);
+      await caretToDocStart(page, "wysiwyg", "سلام");
+      for (let i = 0; i < c.presses; i++) await page.keyboard.press("ArrowLeft");
+      expect(await bidiFlag(page, "wysiwyg"), c.md).toBe(c.flag);
+      if (/^[a-z]+$/i.test(c.keys)) await page.keyboard.type(c.keys);
+      else await page.keyboard.insertText(c.keys);
+      const val = await expectValue(page, (v) => v.includes(c.expected));
+      expect(val.trim()).toBe(c.expected);
+    }
+
+    // Inline-code-only Persian block steps cleanly and shows the left flag when typing English inside.
+    await loadText(page, "`سلام`\n");
+    await caretToDocStart(page, "wysiwyg", "سلام");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.type("sa");
+    const val = await expectValue(page, (v) => v.trim() === "`سلsaام`");
+    expect(val.trim()).toBe("`سلsaام`");
+    expect(await bidiFlag(page, "wysiwyg")).toBe("left");
   });
 });
 
@@ -247,10 +439,11 @@ test("arrows cross inline JSX shortcuts in visual order in RTL source", async ({
   const step = box.width / keys.length;
   await page.mouse.click(box.x + step * 2, box.y + box.height / 2);
   const cursor = page.locator(".cm-cursor-primary").first();
-  const position = () => cursor.evaluate(async (el) => {
-    await new Promise(requestAnimationFrame);
-    return el.getBoundingClientRect().x;
-  });
+  const position = () =>
+    cursor.evaluate(async (el) => {
+      await new Promise(requestAnimationFrame);
+      return el.getBoundingClientRect().x;
+    });
   let x = await position();
   let offset = (await caret(page)).offset;
   expect(offset).toBe(prefix.length + 2);

@@ -16,16 +16,33 @@ const dirs = (d: ReturnType<typeof doc>, base: "rtl" | "ltr" = "rtl") =>
 describe("block direction", () => {
   it("uses the RTL share across text and formatting regardless of letter order", () => {
     const blocks = doc(
-      p("Hello سلام"), p("سلام Hello"), p("سلام دنیا Hello"), p("Hello world سلام"),
-      p("Hello ", txt("سلام", ["em"]), " دنیا"), p("سلام test"), p("test سلام"),
+      p("Hello سلام"),
+      p("سلام Hello"),
+      p("سلام دنیا Hello"),
+      p("Hello world سلام"),
+      p("Hello ", txt("سلام", ["em"]), " دنیا"),
+      p("سلام test"),
+      p("test سلام"),
     );
-    expect(dirs(blocks)).toEqual(["paragraph:rtl", "paragraph:rtl", "paragraph:rtl", "paragraph:ltr", "paragraph:rtl", "paragraph:rtl", "paragraph:rtl"]);
+    expect(dirs(blocks)).toEqual([
+      "paragraph:rtl",
+      "paragraph:rtl",
+      "paragraph:rtl",
+      "paragraph:ltr",
+      "paragraph:rtl",
+      "paragraph:rtl",
+      "paragraph:rtl",
+    ]);
   });
 
   it("gives a leading control run priority over prose and legacy attrs, stopping at inline atoms", () => {
     const marked = pd("rtl", txt("\u200E", ["em"]), "\u200F\u061Cسلام");
     expect(leadingBlockDirMark(marked)).toEqual({ dir: "ltr", len: 3 });
-    expect(dirs(doc(marked, p("\u200FEnglish"), p("\u061CHello")))).toEqual(["paragraph:ltr", "paragraph:rtl", "paragraph:rtl"]);
+    expect(dirs(doc(marked, p("\u200FEnglish"), p("\u061CHello")))).toEqual([
+      "paragraph:ltr",
+      "paragraph:rtl",
+      "paragraph:rtl",
+    ]);
     expect(leadingBlockDirMark(p(schema.nodes.hard_break!.create(), "\u200E"))).toBeNull();
   });
 
@@ -50,7 +67,10 @@ describe("block direction", () => {
     const label = [schema.text("example.org/", [link]), schema.text("كتاب", [link, schema.marks.em!.create()])];
     const math = schema.nodes.math_inline!.create({ tex: "x" });
     expect(dirs(doc(p("سلام ", ...label), p(...label), p(txt("سلام", ["code"])), p(math)))).toEqual([
-      "paragraph:rtl", "paragraph:ltr", "paragraph:ltr", "paragraph:ltr",
+      "paragraph:rtl",
+      "paragraph:ltr",
+      "paragraph:ltr",
+      "paragraph:ltr",
     ]);
   });
 
@@ -180,33 +200,131 @@ describe("bidi plugin", () => {
     expect(isUrlLinkText("example", "https://example.com")).toBe(false);
   });
 
-  it("steps logically across LTR islands in an RTL paragraph in both directions", () => {
-    const v = (tv = makeView(doc(p("آغاز ", txt("const x", ["code"]), " و React و ۱۴۰۳ و 2024")), {
+  it("steps visually across سلامsaلام with two stops and opposing flags at each RTL↔LTR seam", () => {
+    const v = (tv = makeView(doc(p("سلامsaلام")), { options: { dir: "rtl" }, cursor: 1 }));
+    const snap = () => {
+      const c = bidiKey.getState(v.view.state)?.caret;
+      return {
+        offset: v.view.state.selection.from - 1,
+        assoc: c?.assoc ?? null,
+        flag: v.view.dom.dataset.bidiFlag ?? null,
+      };
+    };
+    const forward = [snap()];
+    while (v.press("ArrowLeft")) forward.push(snap());
+    expect(forward).toEqual([
+      { offset: 0, assoc: 1, flag: null },
+      { offset: 1, assoc: -1, flag: null },
+      { offset: 2, assoc: -1, flag: null },
+      { offset: 3, assoc: -1, flag: null },
+      { offset: 4, assoc: -1, flag: "right" },
+      { offset: 6, assoc: -1, flag: "left" },
+      { offset: 5, assoc: -1, flag: null },
+      { offset: 4, assoc: 1, flag: "right" },
+      { offset: 6, assoc: 1, flag: "left" },
+      { offset: 7, assoc: -1, flag: null },
+      { offset: 8, assoc: -1, flag: null },
+      { offset: 9, assoc: -1, flag: null },
+    ]);
+
+    const backward = [snap()];
+    while (v.press("ArrowRight")) backward.push(snap());
+    expect(backward).toEqual([...forward].reverse());
+  });
+
+  it("sets left/right boundary flags when typing opposite-script characters inside prose", () => {
+    // English typed inside Persian: سل|ام -> سلs|ام -> سلsa|ام (flag = "left")
+    const rtl = (tv = makeView(doc(p("سلام")), { options: { dir: "rtl" }, cursor: 3 }));
+    rtl.type("s");
+    expect(rtl.view.dom.dataset.bidiFlag).toBe("left");
+    expect(bidiKey.getState(rtl.view.state)?.caret?.assoc).toBe(-1);
+    rtl.type("a");
+    expect(rtl.view.dom.dataset.bidiFlag).toBe("left");
+    expect(rtl.view.state.doc.firstChild!.textContent).toBe("سلsaام");
+    rtl.destroy();
+    tv = null;
+
+    // Persian typed inside English: sal|am -> salس|am -> salسل|am (flag = "right")
+    const ltr = (tv = makeView(doc(p("salam")), { options: { dir: "ltr" }, cursor: 4 }));
+    ltr.type("س");
+    expect(ltr.view.dom.dataset.bidiFlag).toBe("right");
+    expect(bidiKey.getState(ltr.view.state)?.caret?.assoc).toBe(-1);
+    ltr.type("ل");
+    expect(ltr.view.dom.dataset.bidiFlag).toBe("right");
+    expect(ltr.view.state.doc.firstChild!.textContent).toBe("salسلam");
+  });
+
+  it("steps visually across LTR islands (code, English, digits) in both directions without losing offsets", () => {
+    const v = (tv = makeView(doc(p("آغاز ", txt("const x", ["code"]), " و React و ۱۴۰۳ و 2024 پایان")), {
       options: { dir: "rtl" },
       cursor: 1,
     }));
     const endPos = 1 + v.view.state.doc.firstChild!.content.size;
     const forward: number[] = [v.view.state.selection.from];
     while (v.press("ArrowLeft")) forward.push(v.view.state.selection.from);
-    expect(forward).toEqual(Array.from({ length: endPos }, (_, i) => i + 1));
+    expect(forward.at(-1)).toBe(endPos);
+    const seenForward = new Set(forward);
+    for (let pos = 1; pos <= endPos; pos++) expect(seenForward.has(pos)).toBe(true);
+    // Inside `const x` (offsets 5..12 -> pos 6..13), stepping visually left goes backward logically: 12, 11, 10, 9, 8, 7.
+    const codeInterior = forward.filter((pos) => pos > 6 && pos < 13);
+    expect(codeInterior).toEqual([12, 11, 10, 9, 8, 7]);
 
     const backward: number[] = [v.view.state.selection.from];
     while (v.press("ArrowRight")) backward.push(v.view.state.selection.from);
-    expect(backward).toEqual(Array.from({ length: endPos }, (_, i) => endPos - i));
+    expect(backward).toEqual([...forward].reverse());
   });
 
-  it("steps logically across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
+  it("aligns storedMarks with the attached side of an inline code BiDi seam", () => {
+    const v = (tv = makeView(doc(p("سلام ", txt("ab", ["code"]), " دنیا")), { options: { dir: "rtl" }, cursor: 1 }));
+    // Walk to seam right of `ab`: stop A is (5, -1, flag="right", prose), stop B is (7, -1, flag="left", code).
+    for (let i = 0; i < 5; i++) expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.view.dom.dataset.bidiFlag).toBe("right");
+    expect(v.view.state.storedMarks?.some((m) => m.type.spec.code) ?? false).toBe(false);
+    // Next ArrowLeft switches to code side (flag="left") with code mark active.
+    expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.view.dom.dataset.bidiFlag).toBe("left");
+    expect(v.view.state.storedMarks?.some((m) => m.type.spec.code)).toBe(true);
+  });
+
+  it("keeps non-inclusive link marks active across consecutive keystrokes at the inside-link BiDi seam", () => {
+    const link = schema.marks.link!.create({ href: "https://example.com" });
+    const v = (tv = makeView(doc(p("سلام ", schema.text("sa", [link]), " لام")), {
+      options: { dir: "rtl" },
+      cursor: 1,
+    }));
+    // 6 ArrowLeft presses land on the inside-link stop (7, -1, flag="left") right after "sa".
+    for (let i = 0; i < 6; i++) expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.view.dom.dataset.bidiFlag).toBe("left");
+    v.type("x");
+    v.type("y");
+    const linkTexts: string[] = [];
+    v.view.state.doc.firstChild!.forEach((child) => {
+      if (child.isText && child.marks.some((m) => m.type.name === "link")) linkTexts.push(child.text!);
+    });
+    expect(linkTexts.join("")).toBe("saxy");
+  });
+
+  it("handles arrow stepping when an inline-code-only LTR block contains Persian text", () => {
+    const v = (tv = makeView(doc(p(txt("سلام", ["code"]))), { options: { dir: "ltr" }, cursor: 1 }));
+    expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.press("ArrowLeft")).toBe(true);
+    v.type("sa");
+    expect(v.view.state.doc.firstChild!.textContent).toBe("سلsaام");
+    expect(v.view.dom.dataset.bidiFlag).toBe("left");
+  });
+
+  it("steps visually across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
     const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
     while (v.press("ArrowRight")) visited.push(v.view.state.selection.from);
-    // A letter joined with ZWNJ is stepped as a single grapheme cluster (offset 4 -> 6, i.e. pos 5 -> 7).
+    // A letter joined with ZWNJ is stepped as a single grapheme cluster (offset 4 <-> 6, i.e. pos 5 <-> 7).
     expect(visited).toContain(5);
     expect(visited).not.toContain(6);
     expect(visited).toContain(7);
     expect(visited.at(-1)).toBe(1 + v.view.state.doc.firstChild!.content.size);
   });
 
-  it("defers to native arrows on pure paragraphs, modifiers, range selections, boundaries and inline atoms", () => {
+  it("steps across inline math atoms visually and defers on pure paragraphs, modifiers, range selections and boundaries", () => {
     const pure = (tv = makeView(doc(p("سلام دنیا")), { options: { dir: "rtl" }, cursor: 2 }));
     expect(pure.press("ArrowLeft")).toBe(false);
     pure.destroy();
@@ -219,9 +337,9 @@ describe("bidi plugin", () => {
     expect(mixed.press("ArrowRight")).toBe(false);
     // Shift+ArrowLeft is left to native selection extension.
     expect(mixed.press("ArrowLeft", { shift: true })).toBe(false);
-    // Right before math_inline atom (pos 6).
+    // Stepping across math_inline atom (pos 6) advances visually instead of stalling.
     mixed.view.dispatch(mixed.view.state.tr.setSelection(TextSelection.create(mixed.view.state.doc, 6)));
-    expect(mixed.press("ArrowLeft")).toBe(false);
+    expect(mixed.press("ArrowLeft")).toBe(true);
     // Non-empty selection is not intercepted.
     mixed.view.dispatch(mixed.view.state.tr.setSelection(TextSelection.create(mixed.view.state.doc, 1, 5)));
     expect(mixed.press("ArrowLeft")).toBe(false);
