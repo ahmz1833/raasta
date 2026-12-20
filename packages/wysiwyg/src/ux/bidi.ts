@@ -354,6 +354,7 @@ function resolveCaretAffinity(
   base: TextDirection,
   preferredAssoc: -1 | 0 | 1,
   preferredLevel?: number | null,
+  preferredDir?: TextDirection | null,
 ): CaretAffinity | null {
   const sel = state.selection;
   if (!(sel instanceof TextSelection) || !sel.$cursor) return null;
@@ -364,7 +365,7 @@ function resolveCaretAffinity(
   const segments = textblockSegments(parent, dir);
   const { seg } = segmentAtOffset(segments, $cursor.parentOffset);
   const rel = $cursor.parentOffset - seg.start;
-  const stop = caretStopAt(seg.stops, rel, preferredAssoc, preferredLevel);
+  const stop = caretStopAt(seg.stops, rel, preferredAssoc, preferredLevel, preferredDir);
   if (!stop) return null;
   return {
     pos: $cursor.pos,
@@ -379,7 +380,7 @@ function inferPreferredAssoc(
   tr: Transaction,
   prev: CaretAffinity | null,
   newState: EditorState,
-): { assoc: -1 | 0 | 1; level?: number } {
+): { assoc: -1 | 0 | 1; level?: number; dir?: TextDirection } {
   const meta = tr.getMeta(CARET_ASSOC_META) as CaretAssocMeta | undefined;
   if (meta) return { assoc: meta.assoc, level: meta.level };
 
@@ -388,7 +389,8 @@ function inferPreferredAssoc(
   const $c = sel.$cursor;
 
   if (tr.docChanged) {
-    // Inspect the last ReplaceStep to distinguish insertion/backspace (-1) from forward Delete (+1).
+    // Insertion attaches to the newly typed character (-1). Deletion prefers the run direction
+    // the caret was editing so deleting the first char of an embedded run never jumps across it.
     let lastReplace: ReplaceStep | null = null;
     for (let i = tr.steps.length - 1; i >= 0; i--) {
       const step = tr.steps[i];
@@ -399,6 +401,7 @@ function inferPreferredAssoc(
     }
     if (lastReplace) {
       if (lastReplace.slice.size > 0) return { assoc: -1 };
+      if (prev?.runDir) return { assoc: 0, dir: prev.runDir };
       const prevPos = prev?.pos;
       if (prevPos != null && lastReplace.from === prevPos) return { assoc: 1 };
       return { assoc: -1 };
@@ -669,16 +672,16 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
       init: (_config, state) => build(state, ctx.getOptions().dir),
       apply(tr, prev, _oldState, newState) {
         const base = ctx.getOptions().dir;
-        const { assoc, level } = inferPreferredAssoc(tr, prev.caret, newState);
+        const { assoc, level, dir: prefDir } = inferPreferredAssoc(tr, prev.caret, newState);
         if (base !== prev.base || tr.getMeta(uxRefreshKey)) {
           const rebuilt = base !== prev.base || tr.docChanged ? build(newState, base) : prev;
-          const caret = resolveCaretAffinity(newState, base, assoc, level);
+          const caret = resolveCaretAffinity(newState, base, assoc, level, prefDir);
           return { ...rebuilt, caret };
         }
         const nextDecos = tr.docChanged ? updateDecos(prev, tr) : prev;
         const caret =
           tr.docChanged || tr.selectionSet || tr.getMeta(CARET_ASSOC_META)
-            ? resolveCaretAffinity(newState, base, assoc, level)
+            ? resolveCaretAffinity(newState, base, assoc, level, prefDir)
             : prev.caret;
         if (nextDecos === prev && caret === prev.caret) return prev;
         return { decos: nextDecos.decos, entries: nextDecos.entries, base: prev.base, caret };
@@ -713,12 +716,25 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
       host?.appendChild(overlay);
 
       let blinkToggle = false;
-      let pendingClick: { x: number; y: number; time: number } | null = null;
+      let pendingTargetX: { x: number; time: number } | null = null;
       let rafId = 0;
 
       const hideOverlay = () => {
         if (!overlay.hidden) overlay.hidden = true;
         if (editorView.dom.dataset.bidiCaret) delete editorView.dom.dataset.bidiCaret;
+      };
+
+      const currentVisualX = (): number | null => {
+        if (!overlay.hidden) {
+          const r = overlay.getBoundingClientRect();
+          if (r.height > 0) return r.left;
+        }
+        const sel = doc.getSelection();
+        if (sel && sel.rangeCount && sel.isCollapsed) {
+          const r = sel.getRangeAt(0).getBoundingClientRect();
+          if (r.height > 0) return r.left;
+        }
+        return null;
       };
 
       const syncOverlay = (restartBlink: boolean) => {
@@ -756,24 +772,30 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
           hideOverlay();
           return;
         }
-        const hostRect = host.getBoundingClientRect();
-        overlay.style.left = `${rect.x - hostRect.left}px`;
-        overlay.style.top = `${rect.top - hostRect.top}px`;
+        overlay.hidden = false;
+        // Position relative to the actual offsetParent's padding-box origin, accounting for
+        // RTL left scrollbars (`clientLeft`), borders (`clientTop`), and scroll offsets.
+        const op = (overlay.offsetParent as HTMLElement | null) ?? host;
+        const opRect = op.getBoundingClientRect();
+        overlay.style.left = `${rect.x - opRect.left - op.clientLeft + op.scrollLeft}px`;
+        overlay.style.top = `${rect.top - opRect.top - op.clientTop + op.scrollTop}px`;
         overlay.style.height = `${rect.height}px`;
         overlay.dataset.flag = stop.boundaryFlag;
         if (restartBlink) {
           blinkToggle = !blinkToggle;
           overlay.dataset.blink = blinkToggle ? "a" : "b";
         }
-        overlay.hidden = false;
         editorView.dom.dataset.bidiCaret = "true";
       };
 
-      const disambiguateClick = () => {
-        if (!pendingClick) return;
-        const click = pendingClick;
-        pendingClick = null;
-        if (Date.now() - click.time > 300) return;
+      const disambiguateTargetX = (consume: boolean) => {
+        if (!pendingTargetX) return;
+        const target = pendingTargetX;
+        if (consume) pendingTargetX = null;
+        if (Date.now() - target.time > 400) {
+          pendingTargetX = null;
+          return;
+        }
         const state = editorView.state;
         const sel = state.selection;
         if (!(sel instanceof TextSelection) || !sel.$cursor) return;
@@ -791,7 +813,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         for (const cand of candidates) {
           const r = measureCaretStopRect(editorView, blockStart, seg, cand);
           if (!r) continue;
-          const dist = Math.abs(r.x - click.x);
+          const dist = Math.abs(r.x - target.x);
           if (dist < bestDist) {
             bestDist = dist;
             best = cand;
@@ -814,14 +836,35 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         });
       };
 
+      let clickRafId = 0;
       const onMouseDown = (e: MouseEvent) => {
-        if (e.button === 0) pendingClick = { x: e.clientX, y: e.clientY, time: Date.now() };
+        if (e.button === 0) pendingTargetX = { x: e.clientX, time: Date.now() };
+      };
+      const onMouseUp = (e: MouseEvent) => {
+        if (e.button !== 0) return;
+        pendingTargetX = { x: e.clientX, time: Date.now() };
+        if (!win) {
+          disambiguateTargetX(true);
+          return;
+        }
+        if (clickRafId) win.cancelAnimationFrame(clickRafId);
+        clickRafId = win.requestAnimationFrame(() => {
+          clickRafId = 0;
+          disambiguateTargetX(true);
+        });
+      };
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        const x = currentVisualX();
+        if (x != null) pendingTargetX = { x, time: Date.now() };
       };
       const onFocus = () => syncOverlay(true);
       const onBlur = () => hideOverlay();
       const onResize = () => scheduleSync();
 
       editorView.dom.addEventListener("mousedown", onMouseDown);
+      editorView.dom.addEventListener("mouseup", onMouseUp);
+      editorView.dom.addEventListener("keydown", onKeyDown, true);
       editorView.dom.addEventListener("focus", onFocus);
       editorView.dom.addEventListener("blur", onBlur);
       win?.addEventListener("resize", onResize);
@@ -830,8 +873,8 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
 
       return {
         update(view, prevState) {
-          if (pendingClick && !view.state.selection.eq(prevState.selection)) {
-            disambiguateClick();
+          if (pendingTargetX && !view.state.selection.eq(prevState.selection)) {
+            disambiguateTargetX(false);
           }
           const selChanged =
             !view.state.selection.eq(prevState.selection) ||
@@ -840,7 +883,10 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         },
         destroy() {
           if (rafId && win) win.cancelAnimationFrame(rafId);
+          if (clickRafId && win) win.cancelAnimationFrame(clickRafId);
           editorView.dom.removeEventListener("mousedown", onMouseDown);
+          editorView.dom.removeEventListener("mouseup", onMouseUp);
+          editorView.dom.removeEventListener("keydown", onKeyDown, true);
           editorView.dom.removeEventListener("focus", onFocus);
           editorView.dom.removeEventListener("blur", onBlur);
           win?.removeEventListener("resize", onResize);

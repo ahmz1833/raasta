@@ -401,6 +401,86 @@ test.describe("BiDi rendering — wysiwyg", () => {
     expect(val.trim()).toBe("`سلsaام`");
     expect(await bidiFlag(page, "wysiwyg")).toBe("left");
   });
+
+  test("directional caret stays aligned under RTL left scrollbar/scroll and stays put on backspace/click at code edges", async ({
+    page,
+  }) => {
+    const filler = Array.from({ length: 12 }, (_, i) => `پاراگراف شماره ${i + 1} برای ایجاد اسکرول عمودی.`).join(
+      "\n\n",
+    );
+    const target = "عبارت انگلیسی مثل `createEditor()`، و ادامه متن فارسی.";
+    await loadText(page, `${filler}\n\n${target}\n\n${filler}\n`);
+
+    // Force a 15px left border/scrollbar offset (`clientLeft = 15`) and non-zero vertical scroll on `.rst-wysiwyg`.
+    await page.evaluate(() => {
+      const host = document.querySelector(".rst-wysiwyg") as HTMLElement;
+      host.dir = "rtl";
+      host.style.height = "260px";
+      host.style.overflowY = "scroll";
+      host.style.borderLeft = "15px solid transparent";
+    });
+    const code = page.locator(`${SEL.wysiwyg} code`, { hasText: "createEditor()" }).first();
+    await code.scrollIntoViewIfNeeded();
+    const box = (await code.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+    const readOverlay = () =>
+      page.evaluate(() => {
+        const pm = document.querySelector(".rst-wysiwyg .ProseMirror") as HTMLElement;
+        const host = pm.parentElement!;
+        const ov = host.querySelector(".rst-bidi-caret") as HTMLElement;
+        const codeEl = pm.querySelector("code")!;
+        const cr = codeEl.getBoundingClientRect();
+        const or = ov.getBoundingClientRect();
+        return {
+          flag: pm.dataset.bidiFlag ?? null,
+          hidden: ov.hidden,
+          codeL: cr.left,
+          codeR: cr.right,
+          codeTop: cr.top,
+          ovX: ov.hidden ? null : or.left,
+          ovTop: ov.hidden ? null : or.top,
+          clientLeft: host.clientLeft,
+          scrollTop: host.scrollTop,
+        };
+      });
+
+    // Step right to the `)` seam and verify overlay aligns with codeR & codeTop despite clientLeft=15 + scrollTop>0.
+    for (let i = 0; i < 16; i++) {
+      const s = await readOverlay();
+      if (s.flag) break;
+      await page.keyboard.press("ArrowRight");
+    }
+    const rightSeam = await readOverlay();
+    expect(rightSeam.clientLeft).toBeGreaterThanOrEqual(15);
+    expect(rightSeam.scrollTop).toBeGreaterThan(0);
+    expect(rightSeam.ovX).not.toBeNull();
+    expect(Math.abs(rightSeam.ovX! - rightSeam.codeR)).toBeLessThan(12);
+    expect(Math.abs(rightSeam.ovTop! - rightSeam.codeTop)).toBeLessThan(10);
+
+    // Walk left across `createEditor()` to `|createEditor()` and verify typing + Backspace stays at the LEFT edge.
+    for (let i = 0; i < 14; i++) await page.keyboard.press("ArrowLeft");
+    const leftSeam = await readOverlay();
+    expect(leftSeam.flag).toBe("right");
+    expect(Math.abs(leftSeam.ovX! - leftSeam.codeL)).toBeLessThan(12);
+
+    await page.keyboard.type("x");
+    await page.keyboard.press("Backspace");
+    const afterBack = await readOverlay();
+    expect(afterBack.flag).toBe("right");
+    expect(Math.abs(afterBack.ovX! - afterBack.codeL)).toBeLessThan(12);
+
+    // Click right edge of `createEditor()` (spaced apart from earlier click) and verify it lands on the RIGHT edge.
+    const box2 = (await code.boundingBox())!;
+    await page.waitForTimeout(450);
+    await page.mouse.click(box2.x + box2.width - 2, box2.y + box2.height / 2);
+    await expect
+      .poll(async () => {
+        const s = await readOverlay();
+        return s.ovX != null && Math.abs(s.ovX - s.codeR) < 12;
+      })
+      .toBe(true);
+  });
 });
 
 test.describe("BiDi rendering — source", () => {

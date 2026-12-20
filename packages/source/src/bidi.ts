@@ -412,28 +412,60 @@ const selectCharLeft: Command = (view) => selectByVisualDelta(view, -1);
 const selectCharRight: Command = (view) => selectByVisualDelta(view, 1);
 
 /**
- * Attach the caret to the character just typed (or before a backward deletion) so
- * CodeMirror's `coordsAtPos(head, assoc || 1)` keeps the caret and boundary flag on
- * the run being edited instead of jumping to the opposite side of the inserted run.
+ * Attach the caret to the character just typed on input, and preserve the edited run's
+ * direction across `Backspace`/`Delete` so deleting the first character of an embedded
+ * run stays at that run's edge instead of jumping across it to the opposite-direction run.
  */
 const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
   if (!tr.docChanged || tr.isUserEvent("input.type.compose")) return tr;
-  const isInsertOrBack = tr.isUserEvent("input") || tr.isUserEvent("delete.backward");
+  const isInsert = tr.isUserEvent("input");
+  const isBackwardDelete = tr.isUserEvent("delete.backward");
   const isForwardDelete = tr.isUserEvent("delete.forward");
-  if (!isInsertOrBack && !isForwardDelete) return tr;
+  if (!isInsert && !isBackwardDelete && !isForwardDelete) return tr;
   const sel = tr.newSelection;
   let changed = false;
   const doc = tr.newDoc;
-  const ranges = sel.ranges.map((r) => {
+  const oldSel = tr.startState.selection;
+  const ranges = sel.ranges.map((r, i) => {
     if (!r.empty) return r;
     const line = doc.lineAt(r.head);
-    if (isInsertOrBack && r.head > line.from && r.assoc !== -1) {
-      changed = true;
-      return EditorSelection.cursor(r.head, -1);
+    if (isInsert) {
+      if (r.head > line.from && r.assoc !== -1) {
+        changed = true;
+        return EditorSelection.cursor(r.head, -1);
+      }
+      return r;
     }
-    if (isForwardDelete && r.head < line.to && r.assoc !== 1) {
+    // Deletion: keep the caret in the run direction it was editing when landing on a split seam.
+    const oldRange = oldSel.ranges[i];
+    let wantAssoc: -1 | 1 = isForwardDelete ? 1 : -1;
+    if (oldRange) {
+      const oldLine = tr.startState.doc.lineAt(oldRange.head);
+      const oldStop = caretStopAt(
+        stateLineVisualStops(tr.startState, oldLine),
+        oldRange.head - oldLine.from,
+        oldRange.assoc,
+        oldRange.bidiLevel,
+      );
+      if (oldStop) {
+        const oldInfo = lineInfoAt(tr.startState, syntaxTree(tr.startState), oldLine.number);
+        const newDir = oldInfo.kind === "code" ? "ltr" : (detectLineDirection(line.text) ?? oldInfo.dir);
+        const newIsolates =
+          oldInfo.kind !== "code" && hasRtl(line.text)
+            ? findLtrIslands(line.text).map((iso) => ({ from: iso.from, to: iso.to, dir: "ltr" as const }))
+            : undefined;
+        const newStops = buildVisualCaretStops(line.text, resolveBidiRuns(line.text, newDir, newIsolates), newDir);
+        const rel = r.head - line.from;
+        const matches = newStops.filter((s) => s.offset === rel);
+        const sameDir = matches.length > 1 ? matches.find((s) => s.dir === oldStop.dir) : undefined;
+        if (sameDir) wantAssoc = sameDir.assoc;
+      }
+    }
+    if (wantAssoc === -1 && r.head <= line.from) wantAssoc = 1;
+    if (wantAssoc === 1 && r.head >= line.to) wantAssoc = -1;
+    if (r.assoc !== wantAssoc) {
       changed = true;
-      return EditorSelection.cursor(r.head, 1);
+      return EditorSelection.cursor(r.head, wantAssoc);
     }
     return r;
   });
