@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [v0.5.1](https://github.com/ahmz1833/raasta/releases/tag/v0.5.1) — 2026-12-20
+
+### Fixes
+
+- align caret overlay under RTL scrollbars/scroll and prevent edge deletion/click jumps (#8) ([ab09150](https://github.com/ahmz1833/raasta/commit/ab09150fcc290d90bedcd23350170b76ddd7e177))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.5.0...v0.5.1)
+
 ## [v0.5.0](https://github.com/ahmz1833/raasta/releases/tag/v0.5.0) — 2026-12-20
 
 ### Features
