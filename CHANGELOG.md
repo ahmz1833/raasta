@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [v0.5.0](https://github.com/ahmz1833/raasta/releases/tag/v0.5.0) — 2026-12-20
+
+### Features
+
+- visual caret motion, two-step seam stops, and directional caret flags (#7) ([f113269](https://github.com/ahmz1833/raasta/commit/f113269d9cb1f22a319db9147dc348dc52f4361b))
+
+### Other changes
+
+- show bilingual editing and keyboard shortcuts in the README (#6) ([6dbc63b](https://github.com/ahmz1833/raasta/commit/6dbc63b00588a4e0a6b88bcd8a0056e4bf34f6b1))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.4.1...v0.5.0)
+
 ## [v0.4.1](https://github.com/ahmz1833/raasta/releases/tag/v0.4.1) — 2026-12-15
 
 - Install the editor, React bindings or standalone renderer from npm. Each package includes a usage guide. GitHub Releases and npm share the same verified archives.
