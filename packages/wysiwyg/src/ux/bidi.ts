@@ -1,5 +1,5 @@
 /**
- * Block direction plugin.
+ * Block direction & visual BiDi caret plugin.
  *
  * Effective direction of a directional node (textblocks, quotes, callouts,
  * lists, list items, tables, cells):
@@ -16,11 +16,29 @@
  * direction with rule (1)/(2) and falls back to the table direction (no
  * sibling inheritance between cells), which keeps LTR snippets in an RTL table
  * readable without reordering columns.
+ *
+ * Horizontal arrow keys inside mixed-BiDi textblocks step visually left/right
+ * across resolved UAX #9 runs with two stops and a directional flag overlay at
+ * every opposite-direction seam, matching Source mode.
  */
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
-import { Decoration, DecorationSet } from "prosemirror-view";
+import { ReplaceStep } from "prosemirror-transform";
+import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import type { Node as PMNode } from "prosemirror-model";
-import { countStrongDirections, detectMajorityDirection, leadingDirMarkSpan, type DirectionCounts, type TextDirection } from "@raasta/core";
+import {
+  buildVisualCaretStops,
+  caretStopAt,
+  countStrongDirections,
+  detectMajorityDirection,
+  leadingDirMarkSpan,
+  resolveBidiRuns,
+  stepVisualCaret,
+  type BidiIsolate,
+  type CaretBoundaryFlag,
+  type DirectionCounts,
+  type TextDirection,
+  type VisualCaretStop,
+} from "@raasta/core";
 import { urlLinkRanges } from "../url-text.js";
 import type { WysiwygPluginContext } from "./contract.js";
 import { changedRanges, intersects, uxRefreshKey } from "./util.js";
@@ -48,6 +66,8 @@ const NO_SIBLING_INHERIT = new Set(["table", "table_row"]);
 
 const LTR_INLINE_ISLANDS = new Set(["math_inline", "raw_inline", "component_inline"]);
 
+const CARET_ASSOC_META = "rst-bidi-caret-assoc";
+
 type DecoSpec = [from: number, to: number, dir: TextDirection];
 type InlineRange = [from: number, to: number];
 
@@ -57,12 +77,31 @@ interface Computed {
   inlines: InlineRange[];
 }
 
-const RTL_CHAR_RE = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-const LTR_OR_NUM_RE = /[A-Za-z\u00C0-\u02B8\u0370-\u052F0-9\u0660-\u0669\u06F0-\u06F9]/;
-const GRAPHEME_SEGMENTER =
-  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
-    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
-    : null;
+export interface CaretAffinity {
+  pos: number;
+  assoc: -1 | 1;
+  flag: CaretBoundaryFlag | null;
+  runDir: TextDirection;
+  level: number;
+}
+
+interface SegmentInfo {
+  /** Start offset inside `textblock.content` (0-based). */
+  start: number;
+  /** End offset inside `textblock.content` (0-based). */
+  end: number;
+  /** Segment text with `\uFFFC` placeholders for 1-size inline atoms. */
+  text: string;
+  /** True when the segment has more than one visual BiDi run. */
+  mixed: boolean;
+  /** Visual stops ordered left-to-right. */
+  stops: VisualCaretStop[];
+}
+
+interface CaretAssocMeta {
+  assoc: -1 | 1;
+  level?: number;
+}
 
 const strongCache = new WeakMap<PMNode, TextDirection | null>();
 const computeCache = new WeakMap<PMNode, Partial<Record<TextDirection, Computed>>>();
@@ -104,7 +143,11 @@ function collectProse(node: PMNode, counts: DirectionCounts): boolean {
   node.forEach((child, offset) => {
     if (urls[urlIndex]?.[1] === offset) urlIndex++;
     const url = urls[urlIndex];
-    if ((url && offset >= url[0]) || LTR_INLINE_ISLANDS.has(child.type.name) || child.marks.some((m) => m.type.spec.code)) {
+    if (
+      (url && offset >= url[0]) ||
+      LTR_INLINE_ISLANDS.has(child.type.name) ||
+      child.marks.some((m) => m.type.spec.code)
+    ) {
       hasIsland = true;
     } else if (child.isText) {
       countStrongDirections(child.text!, 0, child.nodeSize, counts);
@@ -200,11 +243,180 @@ interface BidiState {
   /** Incoming direction each top-level node was computed with. */
   entries: Map<PMNode, TextDirection>;
   base: TextDirection;
+  caret: CaretAffinity | null;
 }
 
 export const bidiKey = new PluginKey<BidiState>("rst-bidi");
 
-function build(doc: PMNode, base: TextDirection): BidiState {
+/**
+ * Split a textblock on `hard_break` nodes and resolve UAX #9 visual runs + stops
+ * for the segment containing `parentOffset`.
+ */
+function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[] {
+  const urls = urlLinkRanges(textblock.content);
+  const rawSegments: Array<{ start: number; end: number; text: string; isolates: BidiIsolate[] }> = [];
+
+  let segStart = 0;
+  let segText = "";
+  let segIsolates: BidiIsolate[] = [];
+
+  const flush = (end: number) => {
+    for (const [uf, ut] of urls) {
+      if (ut <= segStart || uf >= end) continue;
+      segIsolates.push({
+        from: Math.max(uf, segStart) - segStart,
+        to: Math.min(ut, end) - segStart,
+        dir: "ltr",
+      });
+    }
+    rawSegments.push({ start: segStart, end, text: segText, isolates: segIsolates });
+  };
+
+  let offset = 0;
+  let linkStart = -1;
+  let linkHref = "";
+  const closeLink = (end: number) => {
+    if (linkStart >= 0 && end > linkStart) {
+      const coveredByUrl = urls.some(([uf, ut]) => uf <= linkStart && ut >= end);
+      if (!coveredByUrl) {
+        segIsolates.push({ from: linkStart - segStart, to: end - segStart, dir });
+      }
+    }
+    linkStart = -1;
+    linkHref = "";
+  };
+
+  textblock.forEach((child, childOffset) => {
+    offset = childOffset;
+    if (child.type.name === "hard_break") {
+      closeLink(childOffset);
+      flush(childOffset);
+      segStart = childOffset + child.nodeSize;
+      segText = "";
+      segIsolates = [];
+      return;
+    }
+
+    const linkMark = child.marks.find((m) => m.type.name === "link");
+    const href = linkMark ? String(linkMark.attrs.href ?? "") : "";
+    if (linkMark) {
+      if (linkStart < 0 || href !== linkHref) {
+        closeLink(childOffset);
+        linkStart = childOffset;
+        linkHref = href;
+      }
+    } else if (linkStart >= 0) {
+      closeLink(childOffset);
+    }
+
+    const relFrom = childOffset - segStart;
+    if (child.isText) {
+      segText += child.text!;
+      if (child.marks.some((m) => m.type.spec.code)) {
+        segIsolates.push({ from: relFrom, to: relFrom + child.nodeSize, dir: "ltr" });
+      }
+    } else {
+      // Inline atoms (math_inline, raw_inline, component_inline, image) occupy nodeSize=1 and isolate as LTR.
+      segText += "\uFFFC".repeat(child.nodeSize);
+      segIsolates.push({ from: relFrom, to: relFrom + child.nodeSize, dir: "ltr" });
+    }
+  });
+  const totalSize = textblock.content.size;
+  closeLink(totalSize);
+  flush(totalSize);
+  void offset;
+
+  return rawSegments.map((seg) => {
+    const runs = resolveBidiRuns(seg.text, dir, seg.isolates);
+    const stops = buildVisualCaretStops(seg.text, runs, dir);
+    const hasSeam = stops.some((s) => s.boundaryFlag !== null);
+    return {
+      start: seg.start,
+      end: seg.end,
+      text: seg.text,
+      mixed: runs.length > 1 || hasSeam,
+      stops,
+    };
+  });
+}
+
+function segmentAtOffset(segments: SegmentInfo[], parentOffset: number): { seg: SegmentInfo; index: number } {
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i]!;
+    if (parentOffset >= s.start && parentOffset <= s.end) return { seg: s, index: i };
+  }
+  return { seg: segments[segments.length - 1]!, index: segments.length - 1 };
+}
+
+function resolveCaretAffinity(
+  state: EditorState,
+  base: TextDirection,
+  preferredAssoc: -1 | 0 | 1,
+  preferredLevel?: number | null,
+): CaretAffinity | null {
+  const sel = state.selection;
+  if (!(sel instanceof TextSelection) || !sel.$cursor) return null;
+  const $cursor = sel.$cursor;
+  const parent = $cursor.parent;
+  if (!parent.isTextblock || parent.type.spec.code) return null;
+  const dir = directionAt(state, $cursor.pos, base);
+  const segments = textblockSegments(parent, dir);
+  const { seg } = segmentAtOffset(segments, $cursor.parentOffset);
+  const rel = $cursor.parentOffset - seg.start;
+  const stop = caretStopAt(seg.stops, rel, preferredAssoc, preferredLevel);
+  if (!stop) return null;
+  return {
+    pos: $cursor.pos,
+    assoc: stop.assoc,
+    flag: stop.boundaryFlag,
+    runDir: stop.dir,
+    level: stop.level,
+  };
+}
+
+function inferPreferredAssoc(
+  tr: Transaction,
+  prev: CaretAffinity | null,
+  newState: EditorState,
+): { assoc: -1 | 0 | 1; level?: number } {
+  const meta = tr.getMeta(CARET_ASSOC_META) as CaretAssocMeta | undefined;
+  if (meta) return { assoc: meta.assoc, level: meta.level };
+
+  const sel = newState.selection;
+  if (!(sel instanceof TextSelection) || !sel.$cursor) return { assoc: 0 };
+  const $c = sel.$cursor;
+
+  if (tr.docChanged) {
+    // Inspect the last ReplaceStep to distinguish insertion/backspace (-1) from forward Delete (+1).
+    let lastReplace: ReplaceStep | null = null;
+    for (let i = tr.steps.length - 1; i >= 0; i--) {
+      const step = tr.steps[i];
+      if (step instanceof ReplaceStep) {
+        lastReplace = step;
+        break;
+      }
+    }
+    if (lastReplace) {
+      if (lastReplace.slice.size > 0) return { assoc: -1 };
+      const prevPos = prev?.pos;
+      if (prevPos != null && lastReplace.from === prevPos) return { assoc: 1 };
+      return { assoc: -1 };
+    }
+    return { assoc: -1 };
+  }
+
+  if (tr.selectionSet) {
+    if ($c.parentOffset === 0) return { assoc: 1 };
+    if ($c.parentOffset === $c.parent.content.size) return { assoc: -1 };
+    if (prev && prev.pos === $c.pos) return { assoc: prev.assoc, level: prev.level };
+    return { assoc: -1 };
+  }
+
+  return prev && prev.pos === $c.pos ? { assoc: prev.assoc, level: prev.level } : { assoc: 0 };
+}
+
+function build(state: EditorState, base: TextDirection): BidiState {
+  const doc = state.doc;
   const decos: Decoration[] = [];
   const entries = new Map<PMNode, TextDirection>();
   let ctxDir = base;
@@ -215,10 +427,11 @@ function build(doc: PMNode, base: TextDirection): BidiState {
     decos.push(...makeDecos(r, offset));
     ctxDir = r.dir;
   });
-  return { decos: DecorationSet.create(doc, decos), entries, base };
+  const caret = resolveCaretAffinity(state, base, 0);
+  return { decos: DecorationSet.create(doc, decos), entries, base, caret };
 }
 
-function update(prev: BidiState, tr: Transaction): BidiState {
+function updateDecos(prev: BidiState, tr: Transaction): { decos: DecorationSet; entries: Map<PMNode, TextDirection> } {
   const doc = tr.doc;
   const ranges = changedRanges(tr);
   let decos = prev.decos.map(tr.mapping, doc);
@@ -239,56 +452,15 @@ function update(prev: BidiState, tr: Transaction): BidiState {
   });
   if (remove.length) decos = decos.remove(remove);
   if (add.length) decos = decos.add(doc, add);
-  return { decos, entries, base: prev.base };
-}
-
-function hasOppositeDirection(textblock: PMNode, dir: TextDirection): boolean {
-  if (dir === "rtl") {
-    if (LTR_OR_NUM_RE.test(textblock.textContent)) return true;
-    let hasLtrInline = false;
-    textblock.forEach((child) => {
-      if (hasLtrInline) return;
-      if (child.isText && child.marks.some((m) => m.type.spec.code || m.type.name === "link")) hasLtrInline = true;
-    });
-    return hasLtrInline;
-  }
-  return RTL_CHAR_RE.test(textblock.textContent);
-}
-
-function nextGraphemeLength(text: string): number {
-  if (!text) return 0;
-  if (GRAPHEME_SEGMENTER) {
-    for (const seg of GRAPHEME_SEGMENTER.segment(text.slice(0, 64))) return seg.segment.length;
-  }
-  const cp = text.codePointAt(0);
-  return cp != null && cp > 0xffff ? 2 : 1;
-}
-
-function prevGraphemeLength(text: string): number {
-  if (!text) return 0;
-  if (GRAPHEME_SEGMENTER) {
-    let start = Math.max(0, text.length - 64);
-    if (start > 0 && text.charCodeAt(start) >= 0xdc00 && text.charCodeAt(start) <= 0xdfff) start++;
-    let lastLen = 1;
-    for (const seg of GRAPHEME_SEGMENTER.segment(text.slice(start))) lastLen = seg.segment.length;
-    return lastLen;
-  }
-  const last = text.charCodeAt(text.length - 1);
-  if (text.length >= 2 && last >= 0xdc00 && last <= 0xdfff) {
-    const prev = text.charCodeAt(text.length - 2);
-    if (prev >= 0xd800 && prev <= 0xdbff) return 2;
-  }
-  return 1;
+  return { decos, entries };
 }
 
 /**
- * Logical horizontal caret step inside mixed-BiDi textblocks.
- * Firefox's visual caret motion skips one logical offset at every
- * opposite-direction run boundary (inline code, Latin words, digits), so
- * stepping logically by grapheme cluster keeps every offset reachable without
- * regressing Chromium.
+ * Visual horizontal caret stepping inside mixed-BiDi textblocks, pausing on both
+ * sides of every opposite-direction seam and updating stored marks when crossing
+ * between different inline mark runs (e.g. prose ↔ inline `code`).
  */
-export function moveLogicalHorizontal(
+export function moveVisualHorizontal(
   state: EditorState,
   key: "ArrowLeft" | "ArrowRight",
   base: TextDirection,
@@ -298,30 +470,362 @@ export function moveLogicalHorizontal(
   const $cursor = sel.$cursor;
   const parent = $cursor.parent;
   if (!parent.isTextblock || parent.type.spec.code) return null;
+
   const dir = directionAt(state, $cursor.pos, base);
-  if (!hasOppositeDirection(parent, dir)) return null;
-  const delta: -1 | 1 = (key === "ArrowLeft") === (dir === "rtl") ? 1 : -1;
-  if (delta < 0 && $cursor.parentOffset === 0) return null;
-  if (delta > 0 && $cursor.parentOffset >= parent.content.size) return null;
-  const adjacent = delta > 0 ? $cursor.nodeAfter : $cursor.nodeBefore;
-  if (!adjacent || !adjacent.isText || !adjacent.text) return null;
-  const step = delta > 0 ? nextGraphemeLength(adjacent.text) : prevGraphemeLength(adjacent.text);
-  if (!step) return null;
-  return state.tr.setSelection(TextSelection.create(state.doc, $cursor.pos + delta * step)).scrollIntoView();
+  const segments = textblockSegments(parent, dir);
+  const { seg, index } = segmentAtOffset(segments, $cursor.parentOffset);
+  const hasAnyMixed = segments.some((s) => s.mixed);
+  if (!hasAnyMixed) return null;
+
+  const blockStart = $cursor.start();
+  const rel = $cursor.parentOffset - seg.start;
+  const prevCaret = bidiKey.getState(state)?.caret;
+  const curAssoc: -1 | 0 | 1 = prevCaret && prevCaret.pos === $cursor.pos ? prevCaret.assoc : rel === 0 ? 1 : -1;
+  const curLevel = prevCaret && prevCaret.pos === $cursor.pos ? prevCaret.level : null;
+  const visualDelta: -1 | 1 = key === "ArrowLeft" ? -1 : 1;
+
+  const next = stepVisualCaret(seg.stops, rel, curAssoc, visualDelta, curLevel);
+  if (next) {
+    const nextPos = blockStart + seg.start + next.offset;
+    const tr = state.tr
+      .setSelection(TextSelection.create(state.doc, nextPos))
+      .setMeta(CARET_ASSOC_META, { assoc: next.assoc, level: next.level } satisfies CaretAssocMeta)
+      .scrollIntoView();
+    if (next.boundaryFlag !== null) {
+      const $next = state.doc.resolve(nextPos);
+      const before = $next.nodeBefore;
+      const after = $next.nodeAfter;
+      const attached = next.assoc === -1 ? before : after;
+      const other = next.assoc === -1 ? after : before;
+      if (attached && attached.isText && (!other || !other.isText || !sameMarks(attached.marks, other.marks))) {
+        tr.setStoredMarks(attached.marks);
+      }
+    }
+    return tr;
+  }
+
+  // At a segment edge inside a multi-line hard_break textblock: step cleanly across the hard_break.
+  if (segments.length > 1) {
+    const lineDelta = (visualDelta === 1) === (dir === "ltr") ? 1 : -1;
+    const targetSeg = segments[index + lineDelta];
+    if (targetSeg) {
+      const enterFromStart = lineDelta === 1;
+      const entry =
+        enterFromStart === (dir === "ltr") ? targetSeg.stops[0]! : targetSeg.stops[targetSeg.stops.length - 1]!;
+      const nextPos = blockStart + targetSeg.start + entry.offset;
+      return state.tr
+        .setSelection(TextSelection.create(state.doc, nextPos))
+        .setMeta(CARET_ASSOC_META, { assoc: entry.assoc, level: entry.level } satisfies CaretAssocMeta)
+        .scrollIntoView();
+    }
+  }
+
+  return null;
+}
+
+/** Backwards-compatible alias kept for callers/tests referencing the previous name. */
+export const moveLogicalHorizontal = moveVisualHorizontal;
+
+function sameMarks(
+  a: readonly import("prosemirror-model").Mark[],
+  b: readonly import("prosemirror-model").Mark[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!a[i]!.eq(b[i]!)) return false;
+  }
+  return true;
+}
+
+/** Locate the DOM text node and UTF-16 offset starting at ProseMirror position `pmPos`. */
+function findTextPoint(view: EditorView, pmPos: number, blockDom: Node): { node: Text; offset: number } | null {
+  let domPos: { node: Node; offset: number };
+  try {
+    domPos = view.domAtPos(pmPos, 1);
+  } catch {
+    return null;
+  }
+  let { node, offset } = domPos;
+  if (node.nodeType === Node.TEXT_NODE) {
+    const t = node as Text;
+    if (offset < t.data.length) return { node: t, offset };
+  } else if (offset < node.childNodes.length) {
+    let cur: Node | null = node.childNodes[offset] ?? null;
+    while (cur && cur.nodeType !== Node.TEXT_NODE) cur = cur.firstChild;
+    if (cur && cur.nodeType === Node.TEXT_NODE && (cur as Text).data.length > 0) {
+      return { node: cur as Text, offset: 0 };
+    }
+  }
+  // Fallback: walk to the next non-empty text node inside the same block.
+  const doc = view.dom.ownerDocument;
+  const walker = doc.createTreeWalker(blockDom, NodeFilter.SHOW_TEXT);
+  let foundCurrent = node === blockDom;
+  let cur: Node | null;
+  while ((cur = walker.nextNode())) {
+    if (!foundCurrent) {
+      if (cur === node || (node.nodeType === Node.ELEMENT_NODE && node.contains(cur))) foundCurrent = true;
+      else continue;
+    }
+    if (cur === node && offset >= (cur as Text).data.length) continue;
+    if ((cur as Text).data.length > 0) return { node: cur as Text, offset: 0 };
+  }
+  return null;
+}
+
+function graphemeRangeForStop(stops: VisualCaretStop[], stop: VisualCaretStop): [number, number] | null {
+  // Find the adjacent stop in the same run to bound the exact grapheme cluster (handles ZWNJ/surrogates).
+  const idx = stops.indexOf(stop);
+  if (idx < 0) return null;
+  const neighbor =
+    stop.assoc === -1
+      ? stop.dir === "ltr"
+        ? stops[idx - 1]
+        : stops[idx + 1]
+      : stop.dir === "ltr"
+        ? stops[idx + 1]
+        : stops[idx - 1];
+  if (neighbor && neighbor.runIndex === stop.runIndex && neighbor.offset !== stop.offset) {
+    return [Math.min(stop.offset, neighbor.offset), Math.max(stop.offset, neighbor.offset)];
+  }
+  return stop.assoc === -1 ? [Math.max(0, stop.offset - 1), stop.offset] : [stop.offset, stop.offset + 1];
+}
+
+interface CaretRect {
+  x: number;
+  top: number;
+  height: number;
+}
+
+/** Measure exact viewport coordinates of a visual caret stop via the attached character's glyph rect. */
+function measureCaretStopRect(
+  view: EditorView,
+  blockStart: number,
+  seg: SegmentInfo,
+  stop: VisualCaretStop,
+): CaretRect | null {
+  if (typeof Range === "undefined" || typeof Range.prototype.getClientRects !== "function") return null;
+  const span = graphemeRangeForStop(seg.stops, stop);
+  if (!span || span[0] >= span[1]) return null;
+  const pmFrom = blockStart + seg.start + span[0];
+  const pmTo = blockStart + seg.start + span[1];
+
+  let rect: DOMRect | null = null;
+  const $from = view.state.doc.resolve(pmFrom);
+  if ($from.nodeAfter && !$from.nodeAfter.isText) {
+    const atomDom = view.nodeDOM(pmFrom);
+    if (atomDom instanceof Element) {
+      const r = atomDom.getBoundingClientRect();
+      if (r.width > 0 || r.height > 0) rect = r;
+    }
+  } else {
+    const blockDom = view.nodeDOM(blockStart - 1) ?? view.dom;
+    const pt = findTextPoint(view, pmFrom, blockDom);
+    if (pt) {
+      const range = view.dom.ownerDocument.createRange();
+      const endOff = Math.min(pt.node.data.length, pt.offset + (pmTo - pmFrom));
+      range.setStart(pt.node, pt.offset);
+      range.setEnd(pt.node, endOff);
+      const rects = range.getClientRects();
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i]!;
+        if (r.height > 0) {
+          rect = r;
+          break;
+        }
+      }
+      if (!rect) {
+        const r = range.getBoundingClientRect();
+        if (r.height > 0) rect = r;
+      }
+    }
+  }
+
+  if (!rect) {
+    try {
+      const coords = view.coordsAtPos(blockStart + seg.start + stop.offset, stop.assoc);
+      if (coords.bottom > coords.top) {
+        return { x: coords.left, top: coords.top, height: Math.max(coords.bottom - coords.top, 14) };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  const x =
+    stop.assoc === -1 ? (stop.dir === "ltr" ? rect.right : rect.left) : stop.dir === "ltr" ? rect.left : rect.right;
+  return { x, top: rect.top, height: Math.max(rect.height, 14) };
 }
 
 export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
   return new Plugin<BidiState>({
     key: bidiKey,
     state: {
-      init: (_config, state) => build(state.doc, ctx.getOptions().dir),
-      apply(tr, prev) {
+      init: (_config, state) => build(state, ctx.getOptions().dir),
+      apply(tr, prev, _oldState, newState) {
         const base = ctx.getOptions().dir;
+        const { assoc, level } = inferPreferredAssoc(tr, prev.caret, newState);
         if (base !== prev.base || tr.getMeta(uxRefreshKey)) {
-          return base !== prev.base || tr.docChanged ? build(tr.doc, base) : prev;
+          const rebuilt = base !== prev.base || tr.docChanged ? build(newState, base) : prev;
+          const caret = resolveCaretAffinity(newState, base, assoc, level);
+          return { ...rebuilt, caret };
         }
-        return tr.docChanged ? update(prev, tr) : prev;
+        const nextDecos = tr.docChanged ? updateDecos(prev, tr) : prev;
+        const caret =
+          tr.docChanged || tr.selectionSet || tr.getMeta(CARET_ASSOC_META)
+            ? resolveCaretAffinity(newState, base, assoc, level)
+            : prev.caret;
+        if (nextDecos === prev && caret === prev.caret) return prev;
+        return { decos: nextDecos.decos, entries: nextDecos.entries, base: prev.base, caret };
       },
+    },
+    view(editorView) {
+      const doc = editorView.dom.ownerDocument;
+      const win = doc.defaultView;
+      const host = editorView.dom.parentElement;
+      const overlay = doc.createElement("div");
+      overlay.className = "rst-bidi-caret";
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.hidden = true;
+      host?.appendChild(overlay);
+
+      let blinkToggle = false;
+      let pendingClick: { x: number; y: number; time: number } | null = null;
+      let rafId = 0;
+
+      const hideOverlay = () => {
+        if (!overlay.hidden) overlay.hidden = true;
+        if (editorView.dom.dataset.bidiCaret) delete editorView.dom.dataset.bidiCaret;
+      };
+
+      const syncOverlay = (restartBlink: boolean) => {
+        const state = editorView.state;
+        const bidiState = bidiKey.getState(state);
+        const caret = bidiState?.caret ?? null;
+        const readOnly = !editorView.editable;
+        const flag = !readOnly ? (caret?.flag ?? null) : null;
+
+        if (flag) editorView.dom.dataset.bidiFlag = flag;
+        else delete editorView.dom.dataset.bidiFlag;
+
+        if (!flag || !caret || !host || !editorView.hasFocus() || editorView.composing) {
+          hideOverlay();
+          return;
+        }
+
+        const sel = state.selection;
+        if (!(sel instanceof TextSelection) || !sel.$cursor) {
+          hideOverlay();
+          return;
+        }
+        const $c = sel.$cursor;
+        const dir = directionAt(state, $c.pos, ctx.getOptions().dir);
+        const segments = textblockSegments($c.parent, dir);
+        const { seg } = segmentAtOffset(segments, $c.parentOffset);
+        const stop = caretStopAt(seg.stops, $c.parentOffset - seg.start, caret.assoc, caret.level);
+        if (!stop || !stop.boundaryFlag) {
+          hideOverlay();
+          return;
+        }
+
+        const rect = measureCaretStopRect(editorView, $c.start(), seg, stop);
+        if (!rect) {
+          hideOverlay();
+          return;
+        }
+        const hostRect = host.getBoundingClientRect();
+        overlay.style.left = `${rect.x - hostRect.left}px`;
+        overlay.style.top = `${rect.top - hostRect.top}px`;
+        overlay.style.height = `${rect.height}px`;
+        overlay.dataset.flag = stop.boundaryFlag;
+        if (restartBlink) {
+          blinkToggle = !blinkToggle;
+          overlay.dataset.blink = blinkToggle ? "a" : "b";
+        }
+        overlay.hidden = false;
+        editorView.dom.dataset.bidiCaret = "true";
+      };
+
+      const disambiguateClick = () => {
+        if (!pendingClick) return;
+        const click = pendingClick;
+        pendingClick = null;
+        if (Date.now() - click.time > 300) return;
+        const state = editorView.state;
+        const sel = state.selection;
+        if (!(sel instanceof TextSelection) || !sel.$cursor) return;
+        const $c = sel.$cursor;
+        if (!$c.parent.isTextblock || $c.parent.type.spec.code) return;
+        const dir = directionAt(state, $c.pos, ctx.getOptions().dir);
+        const segments = textblockSegments($c.parent, dir);
+        const { seg } = segmentAtOffset(segments, $c.parentOffset);
+        const rel = $c.parentOffset - seg.start;
+        const candidates = seg.stops.filter((s) => s.offset === rel);
+        if (candidates.length < 2) return;
+        const blockStart = $c.start();
+        let best: VisualCaretStop | null = null;
+        let bestDist = Infinity;
+        for (const cand of candidates) {
+          const r = measureCaretStopRect(editorView, blockStart, seg, cand);
+          if (!r) continue;
+          const dist = Math.abs(r.x - click.x);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = cand;
+          }
+        }
+        const cur = bidiKey.getState(state)?.caret;
+        if (best && (!cur || cur.assoc !== best.assoc)) {
+          editorView.dispatch(
+            state.tr.setMeta(CARET_ASSOC_META, { assoc: best.assoc, level: best.level } satisfies CaretAssocMeta),
+          );
+        }
+      };
+
+      const scheduleSync = () => {
+        if (!win) return;
+        if (rafId) win.cancelAnimationFrame(rafId);
+        rafId = win.requestAnimationFrame(() => {
+          rafId = 0;
+          syncOverlay(false);
+        });
+      };
+
+      const onMouseDown = (e: MouseEvent) => {
+        if (e.button === 0) pendingClick = { x: e.clientX, y: e.clientY, time: Date.now() };
+      };
+      const onFocus = () => syncOverlay(true);
+      const onBlur = () => hideOverlay();
+      const onResize = () => scheduleSync();
+
+      editorView.dom.addEventListener("mousedown", onMouseDown);
+      editorView.dom.addEventListener("focus", onFocus);
+      editorView.dom.addEventListener("blur", onBlur);
+      win?.addEventListener("resize", onResize);
+
+      syncOverlay(false);
+
+      return {
+        update(view, prevState) {
+          if (pendingClick && !view.state.selection.eq(prevState.selection)) {
+            disambiguateClick();
+          }
+          const selChanged =
+            !view.state.selection.eq(prevState.selection) ||
+            bidiKey.getState(view.state)?.caret !== bidiKey.getState(prevState)?.caret;
+          syncOverlay(selChanged);
+        },
+        destroy() {
+          if (rafId && win) win.cancelAnimationFrame(rafId);
+          editorView.dom.removeEventListener("mousedown", onMouseDown);
+          editorView.dom.removeEventListener("focus", onFocus);
+          editorView.dom.removeEventListener("blur", onBlur);
+          win?.removeEventListener("resize", onResize);
+          overlay.remove();
+          delete editorView.dom.dataset.bidiCaret;
+          delete editorView.dom.dataset.bidiFlag;
+        },
+      };
     },
     props: {
       decorations: (state) => bidiKey.getState(state)?.decos ?? null,
@@ -330,7 +834,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || view.composing) {
           return false;
         }
-        const tr = moveLogicalHorizontal(view.state, event.key, ctx.getOptions().dir);
+        const tr = moveVisualHorizontal(view.state, event.key, ctx.getOptions().dir);
         if (!tr) return false;
         view.dispatch(tr);
         return true;
@@ -374,8 +878,17 @@ export function computeDirections(
   base: TextDirection,
 ): Array<{ pos: number; type: string; dir: TextDirection }> {
   const out: Array<{ pos: number; type: string; dir: TextDirection }> = [];
-  const state = build(doc, base);
-  for (const d of state.decos.find()) {
+  const entries = new Map<PMNode, TextDirection>();
+  const decos: Decoration[] = [];
+  let ctxDir = base;
+  doc.forEach((child, offset) => {
+    if (!participates(child)) return;
+    const r = compute(child, ctxDir);
+    entries.set(child, ctxDir);
+    decos.push(...makeDecos(r, offset));
+    ctxDir = r.dir;
+  });
+  for (const d of DecorationSet.create(doc, decos).find()) {
     const dir = (d.spec as { rstDir?: TextDirection }).rstDir;
     if (!dir) continue;
     const node = doc.nodeAt(d.from);

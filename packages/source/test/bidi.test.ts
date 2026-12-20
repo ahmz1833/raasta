@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { computeLineInfos, lineIsolates } from "../src/bidi.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { baseDirection, bidiExtension, computeLineInfos, lineIsolates, moveCharVisually } from "../src/bidi.js";
 import { fullTree, mkState } from "./helpers.js";
 
 function dirs(doc: string, base: "rtl" | "ltr" = "rtl", features = {}) {
@@ -110,7 +112,11 @@ describe("isolated ranges", () => {
     expect(isolates("متن `a (b)` و $x+1$ پایان")).toEqual(["`a (b)`", "$x+1$"]);
     expect(isolates("پیوند [سایت](https://x.com/a) اینجا")).toEqual(["(https://x.com/a)"]);
     expect(isolates("ببینید https://example.com/path را")).toEqual(["https://example.com/path"]);
-    expect(isolates('سلام <Badge tone="red">نو</Badge> و {props.x}')).toEqual(['<Badge tone="red">', "</Badge>", "{props.x}"]);
+    expect(isolates('سلام <Badge tone="red">نو</Badge> و {props.x}')).toEqual([
+      '<Badge tone="red">',
+      "</Badge>",
+      "{props.x}",
+    ]);
   });
   it("keeps LTR elements and shortcut operators together without crossing RTL content", () => {
     const keys = "<Kbd>Shift</Kbd> + <Kbd>Space</Kbd>";
@@ -120,5 +126,91 @@ describe("isolated ranges", () => {
   });
   it("merges overlapping islands into one isolate", () => {
     expect(isolates("کد ``a `b` c`` تمام")).toEqual(["``a `b` c``"]);
+  });
+});
+
+describe("visual two-step BiDi caret & boundary flag", () => {
+  let activeView: EditorView | null = null;
+  afterEach(() => {
+    activeView?.destroy();
+    activeView = null;
+  });
+
+  function mount(doc: string, dir: "rtl" | "ltr", anchor = 0) {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc,
+        selection: EditorSelection.create([EditorSelection.cursor(anchor, anchor === 0 ? 1 : -1)]),
+        extensions: [baseDirection.of(dir), bidiExtension()],
+      }),
+    });
+    activeView = view;
+    return view;
+  }
+
+  it("stops twice with opposing flags at both RTL↔LTR seams in سلامsaلام", () => {
+    const view = mount("سلامsaلام", "rtl", 0);
+    const trace: Array<{ head: number; assoc: number; flag: string | null }> = [];
+    const record = () => {
+      const m = view.state.selection.main;
+      trace.push({ head: m.head, assoc: m.assoc, flag: view.dom.dataset.bidiFlag ?? null });
+    };
+    record();
+    for (let i = 0; i < 20; i++) {
+      const next = moveCharVisually(view, view.state.selection.main, true);
+      if (next.eq(view.state.selection.main, true)) break;
+      view.dispatch({ selection: EditorSelection.create([next]) });
+      record();
+    }
+    expect(trace).toEqual([
+      { head: 0, assoc: 1, flag: null },
+      { head: 1, assoc: -1, flag: null },
+      { head: 2, assoc: -1, flag: null },
+      { head: 3, assoc: -1, flag: null },
+      { head: 4, assoc: -1, flag: "right" },
+      { head: 6, assoc: -1, flag: "left" },
+      { head: 5, assoc: -1, flag: null },
+      { head: 4, assoc: 1, flag: "right" },
+      { head: 6, assoc: 1, flag: "left" },
+      { head: 7, assoc: -1, flag: null },
+      { head: 8, assoc: -1, flag: null },
+      { head: 9, assoc: -1, flag: null },
+    ]);
+
+    // Walking backward (ArrowRight) reverses the exact sequence.
+    const back: typeof trace = [];
+    for (let i = 0; i < 20; i++) {
+      const next = moveCharVisually(view, view.state.selection.main, false);
+      if (next.eq(view.state.selection.main, true)) break;
+      view.dispatch({ selection: EditorSelection.create([next]) });
+      const m = view.state.selection.main;
+      back.push({ head: m.head, assoc: m.assoc, flag: view.dom.dataset.bidiFlag ?? null });
+    }
+    expect(back).toEqual([...trace].reverse().slice(1));
+  });
+
+  it("attaches assoc=-1 and sets the expected flag when typing opposite-script characters", () => {
+    // English inside Persian: سل|ام -> سلs|ام -> سلsa|ام => flag="left"
+    const rtl = mount("سلام", "rtl", 2);
+    rtl.dispatch({ changes: { from: 2, insert: "s" }, selection: EditorSelection.cursor(3), userEvent: "input.type" });
+    expect(rtl.state.selection.main.assoc).toBe(-1);
+    expect(rtl.dom.dataset.bidiFlag).toBe("left");
+    rtl.dispatch({ changes: { from: 3, insert: "a" }, selection: EditorSelection.cursor(4), userEvent: "input.type" });
+    expect(rtl.state.selection.main.assoc).toBe(-1);
+    expect(rtl.dom.dataset.bidiFlag).toBe("left");
+    rtl.destroy();
+    activeView = null;
+
+    // Persian inside English: sal|am -> salس|am -> salسل|am => flag="right"
+    const ltr = mount("salam", "ltr", 3);
+    ltr.dispatch({ changes: { from: 3, insert: "س" }, selection: EditorSelection.cursor(4), userEvent: "input.type" });
+    expect(ltr.state.selection.main.assoc).toBe(-1);
+    expect(ltr.dom.dataset.bidiFlag).toBe("right");
+    ltr.dispatch({ changes: { from: 4, insert: "ل" }, selection: EditorSelection.cursor(5), userEvent: "input.type" });
+    expect(ltr.state.selection.main.assoc).toBe(-1);
+    expect(ltr.dom.dataset.bidiFlag).toBe("right");
   });
 });

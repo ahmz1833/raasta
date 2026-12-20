@@ -40,6 +40,23 @@ export const sourceTheme = EditorView.theme({
     borderRightColor: "var(--rst-fg, #111827)",
     borderInlineStartColor: "var(--rst-fg, #111827)",
   },
+  "&[data-bidi-flag] .cm-cursor-primary::after": {
+    content: '""',
+    position: "absolute",
+    top: "0",
+    width: "6px",
+    height: "6px",
+    backgroundColor: "var(--rst-fg, #111827)",
+    pointerEvents: "none",
+  },
+  '&[data-bidi-flag="right"] .cm-cursor-primary::after': {
+    left: "-0.5px",
+    clipPath: "polygon(0 0, 100% 45%, 0 100%)",
+  },
+  '&[data-bidi-flag="left"] .cm-cursor-primary::after': {
+    left: "-6.5px",
+    clipPath: "polygon(100% 0, 0 45%, 100% 100%)",
+  },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
   },
@@ -134,7 +151,15 @@ export const sourceHighlight = HighlightStyle.define([
   { tag: [t.keyword, t.operatorKeyword, t.modifier], color: `var(--rst-keyword-fg, ${syntaxColor("keyword")})` },
   { tag: [t.number, t.bool, t.null, t.atom], color: `var(--rst-number-fg, ${syntaxColor("number")})` },
   { tag: [t.comment, t.lineComment, t.blockComment], color: syntaxColor("comment"), fontStyle: "italic" },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.definition(t.variableName), t.standard(t.variableName)], color: `var(--rst-fn-fg, ${syntaxColor("function")})` },
+  {
+    tag: [
+      t.function(t.variableName),
+      t.function(t.propertyName),
+      t.definition(t.variableName),
+      t.standard(t.variableName),
+    ],
+    color: `var(--rst-fn-fg, ${syntaxColor("function")})`,
+  },
   { tag: t.typeName, color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
   { tag: t.inserted, color: syntaxColor("type") },
   { tag: [t.deleted, t.invalid], color: "var(--rst-danger, #dc2626)" },

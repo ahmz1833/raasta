@@ -1,16 +1,18 @@
 export type * from "./types.js";
 export type { Callout, CalloutData } from "./mdast-ext.js";
 export { languageDirection, resolveOptions, resolvePreset, pipelineOptionsFrom } from "./config.js";
-export {
-  PRESETS,
-  DEFAULT_FEATURES,
-  DEFAULT_CHROME,
-  DEFAULT_LAYOUT,
-  TOOLBAR_FULL,
-  TOOLBAR_COMPACT,
-} from "./presets.js";
+export { PRESETS, DEFAULT_FEATURES, DEFAULT_CHROME, DEFAULT_LAYOUT, TOOLBAR_FULL, TOOLBAR_COMPACT } from "./presets.js";
 export { createComponentRegistry } from "./registry.js";
-export { getMessages, createTranslator, localize, DEFAULT_LOCALE, LOCALE_DIR, en, fa, type MessageKey } from "./i18n/index.js";
+export {
+  getMessages,
+  createTranslator,
+  localize,
+  DEFAULT_LOCALE,
+  LOCALE_DIR,
+  en,
+  fa,
+  type MessageKey,
+} from "./i18n/index.js";
 export { COMMAND_KEYS, HEADING_KEY_PREFIX, MODE_KEYS } from "./keymap.js";
 export {
   strongDirection,
@@ -36,6 +38,17 @@ export {
   type LineDirectionMarkResult,
   type TextRange,
 } from "./bidi.js";
+export {
+  resolveBidiRuns,
+  buildVisualCaretStops,
+  findVisualCaretStopIndex,
+  stepVisualCaret,
+  caretStopAt,
+  type BidiRun,
+  type BidiIsolate,
+  type CaretBoundaryFlag,
+  type VisualCaretStop,
+} from "./bidi-caret.js";
 export {
   ZWNJ,
   ZWJ,

@@ -203,6 +203,54 @@ export const uxCss = /* css */ `
   .ProseMirror a[href] { unicode-bidi: isolate; }
   .ProseMirror [dir] > li { text-align: start; }
 
+  /* Directional BiDi boundary caret overlay in WYSIWYG mode. */
+  .ProseMirror[data-bidi-caret="true"] {
+    caret-color: transparent;
+  }
+  .rst-bidi-caret {
+    position: absolute;
+    z-index: 25;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--rst-accent, #2563eb);
+    pointer-events: none;
+    animation: rst-bidi-caret-blink-a 1.1s steps(2, start) infinite;
+  }
+  .rst-bidi-caret[data-blink="b"] {
+    animation-name: rst-bidi-caret-blink-b;
+  }
+  .rst-bidi-caret[hidden] {
+    display: none;
+  }
+  .rst-bidi-caret::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 6px;
+    height: 6px;
+    background: var(--rst-accent, #2563eb);
+    pointer-events: none;
+  }
+  .rst-bidi-caret[data-flag="right"]::after {
+    left: 1px;
+    clip-path: polygon(0 0, 100% 45%, 0 100%);
+  }
+  .rst-bidi-caret[data-flag="left"]::after {
+    left: -5px;
+    clip-path: polygon(100% 0, 0 45%, 100% 100%);
+  }
+  @keyframes rst-bidi-caret-blink-a {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+  }
+  @keyframes rst-bidi-caret-blink-b {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rst-bidi-caret { animation: none; }
+  }
+
   /* Invisible characters: zero-width marker that never changes caret geometry. */
   .rst-invisible { position: relative; }
   .rst-invisible::after {
