@@ -286,6 +286,33 @@ describe("bidi plugin", () => {
     expect(v.view.state.storedMarks?.some((m) => m.type.spec.code)).toBe(true);
   });
 
+  it("keeps non-inclusive link marks active across consecutive keystrokes at the inside-link BiDi seam", () => {
+    const link = schema.marks.link!.create({ href: "https://example.com" });
+    const v = (tv = makeView(doc(p("سلام ", schema.text("sa", [link]), " لام")), {
+      options: { dir: "rtl" },
+      cursor: 1,
+    }));
+    // 6 ArrowLeft presses land on the inside-link stop (7, -1, flag="left") right after "sa".
+    for (let i = 0; i < 6; i++) expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.view.dom.dataset.bidiFlag).toBe("left");
+    v.type("x");
+    v.type("y");
+    const linkTexts: string[] = [];
+    v.view.state.doc.firstChild!.forEach((child) => {
+      if (child.isText && child.marks.some((m) => m.type.name === "link")) linkTexts.push(child.text!);
+    });
+    expect(linkTexts.join("")).toBe("saxy");
+  });
+
+  it("handles arrow stepping when an inline-code-only LTR block contains Persian text", () => {
+    const v = (tv = makeView(doc(p(txt("سلام", ["code"]))), { options: { dir: "ltr" }, cursor: 1 }));
+    expect(v.press("ArrowLeft")).toBe(true);
+    expect(v.press("ArrowLeft")).toBe(true);
+    v.type("sa");
+    expect(v.view.state.doc.firstChild!.textContent).toBe("سلsaام");
+    expect(v.view.dom.dataset.bidiFlag).toBe("left");
+  });
+
   it("steps visually across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
     const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];

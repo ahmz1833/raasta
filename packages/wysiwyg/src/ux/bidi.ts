@@ -330,11 +330,12 @@ function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[]
     const runs = resolveBidiRuns(seg.text, dir, seg.isolates);
     const stops = buildVisualCaretStops(seg.text, runs, dir);
     const hasSeam = stops.some((s) => s.boundaryFlag !== null);
+    const hasOppositeRun = runs.some((r) => r.dir !== dir);
     return {
       start: seg.start,
       end: seg.end,
       text: seg.text,
-      mixed: runs.length > 1 || hasSeam,
+      mixed: runs.length > 1 || hasSeam || hasOppositeRun,
       stops,
     };
   });
@@ -537,6 +538,15 @@ function sameMarks(
   return true;
 }
 
+function firstNonEmptyText(root: Node): Text | null {
+  if (root.nodeType === Node.TEXT_NODE) return (root as Text).data.length > 0 ? (root as Text) : null;
+  for (let child = root.firstChild; child; child = child.nextSibling) {
+    const hit = firstNonEmptyText(child);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** Locate the DOM text node and UTF-16 offset starting at ProseMirror position `pmPos`. */
 function findTextPoint(view: EditorView, pmPos: number, blockDom: Node): { node: Text; offset: number } | null {
   let domPos: { node: Node; offset: number };
@@ -545,29 +555,24 @@ function findTextPoint(view: EditorView, pmPos: number, blockDom: Node): { node:
   } catch {
     return null;
   }
-  let { node, offset } = domPos;
+  const { node, offset } = domPos;
   if (node.nodeType === Node.TEXT_NODE) {
     const t = node as Text;
     if (offset < t.data.length) return { node: t, offset };
-  } else if (offset < node.childNodes.length) {
-    let cur: Node | null = node.childNodes[offset] ?? null;
-    while (cur && cur.nodeType !== Node.TEXT_NODE) cur = cur.firstChild;
-    if (cur && cur.nodeType === Node.TEXT_NODE && (cur as Text).data.length > 0) {
-      return { node: cur as Text, offset: 0 };
+  } else {
+    for (let i = offset; i < node.childNodes.length; i++) {
+      const hit = firstNonEmptyText(node.childNodes[i]!);
+      if (hit) return { node: hit, offset: 0 };
     }
   }
-  // Fallback: walk to the next non-empty text node inside the same block.
-  const doc = view.dom.ownerDocument;
-  const walker = doc.createTreeWalker(blockDom, NodeFilter.SHOW_TEXT);
-  let foundCurrent = node === blockDom;
-  let cur: Node | null;
-  while ((cur = walker.nextNode())) {
-    if (!foundCurrent) {
-      if (cur === node || (node.nodeType === Node.ELEMENT_NODE && node.contains(cur))) foundCurrent = true;
-      else continue;
+  // Walk forward in document order from `node` inside `blockDom` (never backward to earlier siblings).
+  let cur: Node | null = node;
+  while (cur && cur !== blockDom) {
+    for (let sib = cur.nextSibling; sib; sib = sib.nextSibling) {
+      const hit = firstNonEmptyText(sib);
+      if (hit) return { node: hit, offset: 0 };
     }
-    if (cur === node && offset >= (cur as Text).data.length) continue;
-    if ((cur as Text).data.length > 0) return { node: cur as Text, offset: 0 };
+    cur = cur.parentNode;
   }
   return null;
 }
@@ -678,6 +683,24 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         if (nextDecos === prev && caret === prev.caret) return prev;
         return { decos: nextDecos.decos, entries: nextDecos.entries, base: prev.base, caret };
       },
+    },
+    appendTransaction(transactions, oldState, newState) {
+      // Keep non-inclusive marks (e.g. `link`) active across consecutive keystrokes when the
+      // user explicitly stepped onto the inside-link stop of a BiDi seam and is typing into it.
+      if (!transactions.some((tr) => tr.docChanged)) return null;
+      const prevCaret = bidiKey.getState(oldState)?.caret;
+      const nextCaret = bidiKey.getState(newState)?.caret;
+      if (!prevCaret?.flag || !nextCaret?.flag || nextCaret.assoc !== -1) return null;
+      const sel = newState.selection;
+      if (!(sel instanceof TextSelection) || !sel.$cursor) return null;
+      const $c = sel.$cursor;
+      const before = $c.nodeBefore;
+      if (!before || !before.isText || !before.marks.some((m) => m.type.spec.inclusive === false)) return null;
+      const after = $c.nodeAfter;
+      if (after && after.isText && sameMarks(before.marks, after.marks)) return null;
+      const active = newState.storedMarks;
+      if (active && sameMarks(active, before.marks)) return null;
+      return newState.tr.setStoredMarks(before.marks);
     },
     view(editorView) {
       const doc = editorView.dom.ownerDocument;

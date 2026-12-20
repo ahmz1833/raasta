@@ -350,6 +350,57 @@ test.describe("BiDi rendering — wysiwyg", () => {
     await expect(page.locator(SEL.root)).toHaveAttribute("data-dir", "ltr");
     await expect(page.locator(SEL.wysiwyg + " p").first()).toHaveCSS("direction", "rtl");
   });
+
+  test("seam stops and multi-keystroke typing preserve inline code, links, and styled marks", async ({ page }) => {
+    const cases: Array<{ md: string; presses: number; flag: "left" | "right"; keys: string; expected: string }> = [
+      { md: "سلام `sa` لام", presses: 5, flag: "right", keys: "ه", expected: "سلام ه`sa` لام" },
+      { md: "سلام `sa` لام", presses: 6, flag: "left", keys: "xy", expected: "سلام `saxy` لام" },
+      { md: "سلام `sa` لام", presses: 8, flag: "right", keys: "xy", expected: "سلام `xysa` لام" },
+      {
+        md: "سلام [sa](https://x.com) لام",
+        presses: 6,
+        flag: "left",
+        keys: "xy",
+        expected: "سلام [saxy](https://x.com) لام",
+      },
+      {
+        md: "سلام [sa](https://x.com) لام",
+        presses: 8,
+        flag: "right",
+        keys: "xy",
+        expected: "سلام [xysa](https://x.com) لام",
+      },
+      { md: "سلام **sa** لام", presses: 6, flag: "left", keys: "xy", expected: "سلام **saxy** لام" },
+      { md: "سلام ~~sa~~ لام", presses: 8, flag: "right", keys: "xy", expected: "سلام ~~xysa~~ لام" },
+      {
+        md: "سلام [`sa`](https://x.com) لام",
+        presses: 6,
+        flag: "left",
+        keys: "xy",
+        expected: "سلام [`saxy`](https://x.com) لام",
+      },
+    ];
+    for (const c of cases) {
+      await loadText(page, `${c.md}\n`);
+      await caretToDocStart(page, "wysiwyg", "سلام");
+      for (let i = 0; i < c.presses; i++) await page.keyboard.press("ArrowLeft");
+      expect(await bidiFlag(page, "wysiwyg"), c.md).toBe(c.flag);
+      if (/^[a-z]+$/i.test(c.keys)) await page.keyboard.type(c.keys);
+      else await page.keyboard.insertText(c.keys);
+      const val = await expectValue(page, (v) => v.includes(c.expected));
+      expect(val.trim()).toBe(c.expected);
+    }
+
+    // Inline-code-only Persian block steps cleanly and shows the left flag when typing English inside.
+    await loadText(page, "`سلام`\n");
+    await caretToDocStart(page, "wysiwyg", "سلام");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.type("sa");
+    const val = await expectValue(page, (v) => v.trim() === "`سلsaام`");
+    expect(val.trim()).toBe("`سلsaام`");
+    expect(await bidiFlag(page, "wysiwyg")).toBe("left");
+  });
 });
 
 test.describe("BiDi rendering — source", () => {
