@@ -64,6 +64,7 @@ export const en = {
   "persian.tabs": "Bidirectional text problems",
   "persian.tab.parens": "Punctuation flips",
   "persian.tab.cursor": "Code & URLs",
+  "persian.tab.caret": "Mixed-text caret",
   "persian.tab.newline": "Mixed lines",
   "persian.tab.zwnj": "Half-space",
   "persian.tab.paste": "Arabic ي / ك",
@@ -74,6 +75,9 @@ export const en = {
   "persian.cursor.title": "The caret moves where you expect",
   "persian.cursor.body":
     "Next to a URL or a code span, a plain field sends the caret leaping across the run and leaves the trailing dot stranded. Raasta isolates URLs and code. Try the arrow keys across the link in both.",
+  "persian.caret.title": "See where the next letter will go",
+  "persian.caret.body":
+    "Where Persian meets English, one spot on screen can be two places in the text. Raasta stops at both. A small arrow on the caret shows which side you will type on and which way the text will grow. Try the arrow keys, Home and End.",
   "persian.newline.title": "One English line no longer flips everything",
   "persian.newline.body":
     "With ⟦dir=auto⟧ on the whole field, the first strong letter decides the direction of every line. Raasta resolves each block on its own.",
