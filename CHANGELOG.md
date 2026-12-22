@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In mixed right-to-left and left-to-right text, the caret's arrow now points the way typed text grows on both sides of an embedded word. It was reversed after the word.
+- **Home**, **End**, arrow keys and Shift selection now work when a line starts or ends with text in the other direction. The caret can sit at the paragraph's own edge, outside that text. Text typed there next to bold, code or a link is unformatted.
+- Holding an arrow key no longer moves the caret back and forth between lines of different directions, or sticks on empty lines in source mode. A new key press still goes back.
+- **Ctrl+Left/Right** (Option on macOS) follow the same rules between lines, and **Cmd+Left/Right** on macOS go to the visual sides of the line. Clicking the margin beyond opposite-direction text goes to the paragraph's edge.
+- `@raasta/core` exports `paragraphEdgeStop` and the `ParagraphEdge` type. Each `VisualCaretStop` has a new `edge` field.
+
 ## [v0.5.1](https://github.com/ahmz1833/raasta/releases/tag/v0.5.1) — 2026-12-20
 
 ### Fixes
