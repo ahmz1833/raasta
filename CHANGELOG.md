@@ -2,8 +2,22 @@
 
 ## Unreleased
 
+## [v0.6.1](https://github.com/ahmz1833/raasta/releases/tag/v0.6.1) — 2026-12-22
+
 - Mermaid is updated from 12 to 13, which gives diagrams a new default look in light and dark themes.
 - In visual editing, the caret's direction arrow shows again right after text is entered through an input method (IME). It stayed hidden until the caret moved.
+
+<details>
+<summary>Commit history</summary>
+
+### Other changes
+
+- update mermaid to 13 and the development dependencies (#15) ([064c60c](https://github.com/ahmz1833/raasta/commit/064c60c210a86f6fdf1a805c29926fe13a227cc3))
+- show the mixed-text caret in the README and on the site (#14) ([c316cce](https://github.com/ahmz1833/raasta/commit/c316cce278072211b9e05c223801197565e593c2))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.6.0...v0.6.1)
+
+</details>
 
 ## [v0.6.0](https://github.com/ahmz1833/raasta/releases/tag/v0.6.0) — 2026-12-22
 
