@@ -14,11 +14,16 @@ export interface BidiIsolate extends TextRange {
 }
 
 /**
- * Direction the caret's top boundary flag points toward at an opposite-direction seam:
- * - `"left"` (`◀`): attached to the run on the visual left of the seam.
- * - `"right"` (`▶`): attached to the run on the visual right of the seam.
+ * Side of the caret bar on which typed text appears at an opposite-direction seam:
+ * - `"left"`: attached to the run on the visual left of the seam.
+ * - `"right"`: attached to the run on the visual right of the seam.
+ *
+ * The side says nothing about growth: that is the attached run's `dir`, so the
+ * same side points either way depending on which run it belongs to.
  */
 export type CaretBoundaryFlag = "left" | "right";
+
+export type ParagraphEdge = "start" | "end";
 
 export interface VisualCaretStop {
   /** UTF-16 offset within the line (`0..text.length`). */
@@ -31,8 +36,14 @@ export interface VisualCaretStop {
   dir: TextDirection;
   /** Non-null only on visual seams between runs whose adjacent edges have distinct logical offsets. */
   boundaryFlag: CaretBoundaryFlag | null;
-  /** Index of the owning run in left-to-right visual order. */
+  /** Index of the owning run in left-to-right visual order (`-1` for a paragraph edge). */
   runIndex: number;
+  /**
+   * Set on the stop outside an outermost run that does not end at the paragraph's own
+   * logical edge (e.g. an English word opening a Persian line). It belongs to the
+   * paragraph instead of that run: `"start"` is `(0, -1)`, `"end"` is `(length, +1)`.
+   */
+  edge: ParagraphEdge | null;
 }
 
 const enum BidiType {
@@ -528,20 +539,24 @@ function coalesceContinuousRuns(runs: ReadonlyArray<BidiRun>): BidiRun[] {
  *
  * At every seam between adjacent visual runs whose meeting edges have distinct
  * logical offsets (always true for RTL ↔ LTR seams), two distinct stops are emitted:
- * - left-attached stop (`boundaryFlag: "left"`, `◀`) attached to the left run;
- * - right-attached stop (`boundaryFlag: "right"`, `▶`) attached to the right run.
+ * - left-attached stop (`boundaryFlag: "left"`) attached to the left run;
+ * - right-attached stop (`boundaryFlag: "right"`) attached to the right run.
+ *
+ * The paragraph's own edges take part as empty runs in `baseDir`: when the outermost run
+ * does not end at logical `0`/`length`, a stop with `edge` set is added outside it. The
+ * outermost stops are therefore always the logical start and end of the line.
  *
  * Every stop in the returned array has a unique `(offset, assoc)` pair.
  */
 export function buildVisualCaretStops(
   text: string,
   visualLtrRuns: ReadonlyArray<BidiRun>,
-  fallbackDir: TextDirection = "ltr",
+  baseDir: TextDirection = "ltr",
 ): VisualCaretStop[] {
   const runs = coalesceContinuousRuns(visualLtrRuns);
   if (!runs.length) {
-    const level = fallbackDir === "rtl" ? 1 : 0;
-    return [{ offset: 0, assoc: 1, level, dir: fallbackDir, boundaryFlag: null, runIndex: 0 }];
+    const level = baseDir === "rtl" ? 1 : 0;
+    return [{ offset: 0, assoc: 1, level, dir: baseDir, boundaryFlag: null, runIndex: 0, edge: null }];
   }
 
   const stops: VisualCaretStop[] = [];
@@ -558,6 +573,7 @@ export function buildVisualCaretStops(
         dir: "ltr",
         boundaryFlag: null,
         runIndex,
+        edge: null,
       });
       for (let i = 1; i < bounds.length; i++) {
         runStops.push({
@@ -567,6 +583,7 @@ export function buildVisualCaretStops(
           dir: "ltr",
           boundaryFlag: null,
           runIndex,
+          edge: null,
         });
       }
     } else {
@@ -579,6 +596,7 @@ export function buildVisualCaretStops(
           dir: "rtl",
           boundaryFlag: null,
           runIndex,
+          edge: null,
         });
       }
       runStops.push({
@@ -588,6 +606,7 @@ export function buildVisualCaretStops(
         dir: "rtl",
         boundaryFlag: null,
         runIndex,
+        edge: null,
       });
     }
 
@@ -604,7 +623,39 @@ export function buildVisualCaretStops(
     }
     for (const s of runStops) stops.push(s);
   }
+
+  const level = baseDir === "rtl" ? 1 : 0;
+  const edgeStop = (edge: ParagraphEdge, side: CaretBoundaryFlag): VisualCaretStop => ({
+    offset: edge === "start" ? 0 : text.length,
+    assoc: edge === "start" ? -1 : 1,
+    level,
+    dir: baseDir,
+    boundaryFlag: side,
+    runIndex: -1,
+    edge,
+  });
+  const leftEdge = edgeStop(baseDir === "ltr" ? "start" : "end", "left");
+  const rightEdge = edgeStop(baseDir === "ltr" ? "end" : "start", "right");
+  const leftmost = stops[0]!;
+  const rightmost = stops[stops.length - 1]!;
+  if (leftmost.offset !== leftEdge.offset) {
+    leftmost.boundaryFlag = "right";
+    stops.unshift(leftEdge);
+  }
+  if (rightmost.offset !== rightEdge.offset) {
+    rightmost.boundaryFlag = "left";
+    stops.push(rightEdge);
+  }
   return stops;
+}
+
+/** Stop at the logical start/end of the line, which is always one of its two visual edges. */
+export function paragraphEdgeStop(
+  stops: ReadonlyArray<VisualCaretStop>,
+  baseDir: TextDirection,
+  edge: ParagraphEdge,
+): VisualCaretStop {
+  return (edge === "start") === (baseDir === "ltr") ? stops[0]! : stops[stops.length - 1]!;
 }
 
 /**
@@ -638,6 +689,9 @@ export function findVisualCaretStopIndex(
       const byLevel = matches.find((i) => stops[i]!.level === preferredLevel);
       if (byLevel !== undefined) return byLevel;
     }
+    // Programmatic selections of a line's start/end mean the paragraph edge, not the run beside it.
+    const edge = matches.find((i) => stops[i]!.edge !== null);
+    if (edge !== undefined) return edge;
     // Unspecified assoc at a split boundary: attach backward (to preceding char) when possible.
     const back = matches.find((i) => stops[i]!.assoc === -1);
     return back ?? matches[0]!;

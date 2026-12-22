@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildVisualCaretStops,
   caretStopAt,
+  paragraphEdgeStop,
   findVisualCaretStopIndex,
   resolveBidiRuns,
   stepVisualCaret,
@@ -163,6 +164,67 @@ describe("buildVisualCaretStops", () => {
     const ltrStops = buildVisualCaretStops("hello world", resolveBidiRuns("hello world", "ltr"), "ltr");
     expect(ltrStops.every((s) => s.boundaryFlag === null)).toBe(true);
     expect(ltrStops).toHaveLength(12);
+  });
+
+  describe("paragraph edges", () => {
+    const stopsOf = (text: string, dir: "rtl" | "ltr") => buildVisualCaretStops(text, resolveBidiRuns(text, dir), dir);
+    const key = (s: { offset: number; assoc: number; dir: string; boundaryFlag: string | null }) =>
+      `${s.offset}${s.assoc < 0 ? "-" : "+"}${s.dir}${s.boundaryFlag ? `:${s.boundaryFlag}` : ""}`;
+
+    it("adds a paragraph stop outside an opposite-direction run at the start or end", () => {
+      // Visual order, left to right.
+      expect(stopsOf("abسل", "rtl").map(key)).toEqual([
+        "4-rtl",
+        "3-rtl",
+        "2+rtl:left",
+        "0+ltr:right",
+        "1-ltr",
+        "2-ltr:left",
+        "0-rtl:right",
+      ]);
+      expect(stopsOf("سلab", "rtl").map(key)).toEqual([
+        "4+rtl:left",
+        "2+ltr:right",
+        "3-ltr",
+        "4-ltr:left",
+        "2-rtl:right",
+        "1-rtl",
+        "0+rtl",
+      ]);
+      expect(stopsOf("abسل", "ltr").map(key)).toEqual([
+        "0+ltr",
+        "1-ltr",
+        "2-ltr:left",
+        "4-rtl:right",
+        "3-rtl",
+        "2+rtl:left",
+        "4+ltr:right",
+      ]);
+    });
+
+    it("keeps (offset, assoc) unique, never repeats an offset and ends at the logical edges", () => {
+      const texts = ["ab", "سل", "abسل", "سلab", "saسلsaسل", "سل12", "12 سل", "a س", "سل ab "];
+      for (const text of texts)
+        for (const dir of ["rtl", "ltr"] as const) {
+          const stops = stopsOf(text, dir);
+          expect(new Set(stops.map((s) => `${s.offset}:${s.assoc}`)).size, `${text} ${dir}`).toBe(stops.length);
+          for (let i = 1; i < stops.length; i++) expect(stops[i]!.offset).not.toBe(stops[i - 1]!.offset);
+          expect(paragraphEdgeStop(stops, dir, "start").offset, `${text} ${dir}`).toBe(0);
+          expect(paragraphEdgeStop(stops, dir, "end").offset, `${text} ${dir}`).toBe(text.length);
+        }
+    });
+
+    it("handles an isolate whose own reordering puts a base-direction run at the edge", () => {
+      const text = "متن سلام x";
+      const stops = buildVisualCaretStops(text, resolveBidiRuns(text, "rtl", [{ from: 4, to: 10 }]), "rtl");
+      expect(paragraphEdgeStop(stops, "rtl", "end")).toMatchObject({ offset: text.length, assoc: 1, edge: "end" });
+    });
+
+    it("resolves an unspecified affinity at a line edge to the paragraph", () => {
+      const stops = stopsOf("abسل", "rtl");
+      expect(caretStopAt(stops, 0, 0)).toMatchObject({ edge: "start", dir: "rtl" });
+      expect(caretStopAt(stops, 0, 1)).toMatchObject({ edge: null, dir: "ltr" });
+    });
   });
 
   it("handles empty lines cleanly", () => {

@@ -44,9 +44,11 @@ export {
   findVisualCaretStopIndex,
   stepVisualCaret,
   caretStopAt,
+  paragraphEdgeStop,
   type BidiRun,
   type BidiIsolate,
   type CaretBoundaryFlag,
+  type ParagraphEdge,
   type VisualCaretStop,
 } from "./bidi-caret.js";
 export {

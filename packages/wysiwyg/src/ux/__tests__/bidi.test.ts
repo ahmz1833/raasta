@@ -10,6 +10,12 @@ afterEach(() => {
   tv = null;
 });
 
+/** Press an arrow and report whether the caret moved; the key is consumed even at the document edge. */
+const moves = (v: TestView, key: string): boolean => {
+  const before = v.view.state.selection;
+  return v.press(key) && !v.view.state.selection.eq(before);
+};
+
 const dirs = (d: ReturnType<typeof doc>, base: "rtl" | "ltr" = "rtl") =>
   computeDirections(d, base).map((x) => `${x.type}:${x.dir}`);
 
@@ -211,7 +217,7 @@ describe("bidi plugin", () => {
       };
     };
     const forward = [snap()];
-    while (v.press("ArrowLeft")) forward.push(snap());
+    while (moves(v, "ArrowLeft")) forward.push(snap());
     expect(forward).toEqual([
       { offset: 0, assoc: 1, flag: null },
       { offset: 1, assoc: -1, flag: null },
@@ -228,7 +234,7 @@ describe("bidi plugin", () => {
     ]);
 
     const backward = [snap()];
-    while (v.press("ArrowRight")) backward.push(snap());
+    while (moves(v, "ArrowRight")) backward.push(snap());
     expect(backward).toEqual([...forward].reverse());
   });
 
@@ -261,7 +267,7 @@ describe("bidi plugin", () => {
     }));
     const endPos = 1 + v.view.state.doc.firstChild!.content.size;
     const forward: number[] = [v.view.state.selection.from];
-    while (v.press("ArrowLeft")) forward.push(v.view.state.selection.from);
+    while (moves(v, "ArrowLeft")) forward.push(v.view.state.selection.from);
     expect(forward.at(-1)).toBe(endPos);
     const seenForward = new Set(forward);
     for (let pos = 1; pos <= endPos; pos++) expect(seenForward.has(pos)).toBe(true);
@@ -270,7 +276,7 @@ describe("bidi plugin", () => {
     expect(codeInterior).toEqual([12, 11, 10, 9, 8, 7]);
 
     const backward: number[] = [v.view.state.selection.from];
-    while (v.press("ArrowRight")) backward.push(v.view.state.selection.from);
+    while (moves(v, "ArrowRight")) backward.push(v.view.state.selection.from);
     expect(backward).toEqual([...forward].reverse());
   });
 
@@ -306,8 +312,8 @@ describe("bidi plugin", () => {
 
   it("handles arrow stepping when an inline-code-only LTR block contains Persian text", () => {
     const v = (tv = makeView(doc(p(txt("سلام", ["code"]))), { options: { dir: "ltr" }, cursor: 1 }));
-    expect(v.press("ArrowLeft")).toBe(true);
-    expect(v.press("ArrowLeft")).toBe(true);
+    // LTR block: paragraph edge, then the visual left end of the Persian text, then inwards.
+    for (let i = 0; i < 3; i++) expect(v.press("ArrowRight")).toBe(true);
     v.type("sa");
     expect(v.view.state.doc.firstChild!.textContent).toBe("سلsaام");
     expect(v.view.dom.dataset.bidiFlag).toBe("left");
@@ -324,7 +330,7 @@ describe("bidi plugin", () => {
   it("steps visually across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
     const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
-    while (v.press("ArrowRight")) visited.push(v.view.state.selection.from);
+    while (moves(v, "ArrowRight")) visited.push(v.view.state.selection.from);
     // A letter joined with ZWNJ is stepped as a single grapheme cluster (offset 4 <-> 6, i.e. pos 5 <-> 7).
     expect(visited).toContain(5);
     expect(visited).not.toContain(6);
@@ -341,15 +347,58 @@ describe("bidi plugin", () => {
       options: { dir: "rtl" },
       cursor: 1,
     }));
-    // Start boundary going backward.
-    expect(mixed.press("ArrowRight")).toBe(false);
-    // Shift+ArrowLeft is left to native selection extension.
-    expect(mixed.press("ArrowLeft", { shift: true })).toBe(false);
+    // Consumed at the document start: native motion would step back into the line.
+    expect(moves(mixed, "ArrowRight")).toBe(false);
+    expect(mixed.press("ArrowRight")).toBe(true);
+    // Shift extends through the same visual stops.
+    expect(mixed.press("ArrowLeft", { shift: true })).toBe(true);
+    expect(mixed.view.state.selection).toMatchObject({ anchor: 1, head: 2 });
     // Stepping across math_inline atom (pos 6) advances visually instead of stalling.
     mixed.view.dispatch(mixed.view.state.tr.setSelection(TextSelection.create(mixed.view.state.doc, 6)));
     expect(mixed.press("ArrowLeft")).toBe(true);
-    // Non-empty selection is not intercepted.
+    // Collapsing a range stays native.
     mixed.view.dispatch(mixed.view.state.tr.setSelection(TextSelection.create(mixed.view.state.doc, 1, 5)));
     expect(mixed.press("ArrowLeft")).toBe(false);
+  });
+
+  const caretOf = (v: TestView) => {
+    const { pos, assoc, flag, runDir } = bidiKey.getState(v.view.state)!.caret!;
+    return { pos, assoc, flag, runDir };
+  };
+
+  it("Home/End select the paragraph edge outside an opposite-direction run", () => {
+    const v = (tv = makeView(doc(p("ab سلام دنیا cd")), { options: { dir: "rtl" }, cursor: 5 }));
+    expect(v.press("Home")).toBe(true);
+    expect(caretOf(v)).toEqual({ pos: 1, assoc: -1, flag: "right", runDir: "rtl" });
+    expect(v.press("End")).toBe(true);
+    expect(caretOf(v)).toEqual({ pos: 16, assoc: 1, flag: "left", runDir: "rtl" });
+    expect(v.press("Home", { shift: true })).toBe(true);
+    expect(v.view.state.selection).toMatchObject({ anchor: 16, head: 1 });
+  });
+
+  it("types unformatted text at a paragraph edge next to a formatted run", () => {
+    const v = (tv = makeView(doc(p("سلام دنیا ", txt("cd", ["strong"]))), { options: { dir: "rtl" }, cursor: 1 }));
+    v.press("End");
+    v.type("x");
+    v.press("ArrowRight");
+    const last = v.view.state.doc.firstChild!.lastChild!;
+    expect(last.text).toBe("x");
+    expect(last.marks).toHaveLength(0);
+  });
+
+  it("lets a held arrow cross forward into an opposite-direction block but never back", () => {
+    const v = (tv = makeView(doc(p("English text"), p("متن فارسی"), p("English end")), {
+      options: { dir: "ltr" },
+      cursor: 13,
+    }));
+    const first = v.view.state.doc.firstChild!.nodeSize;
+    expect(v.press("ArrowRight", { repeat: true })).toBe(true);
+    expect(v.view.state.selection.head).toBe(first + 1);
+    expect(v.press("ArrowRight", { repeat: true })).toBe(true);
+    expect(v.press("ArrowRight", { repeat: true, shift: true })).toBe(true);
+    expect(v.view.state.selection).toMatchObject({ anchor: first + 1, head: first + 1 });
+    // A deliberate new press still goes back.
+    expect(v.press("ArrowRight")).toBe(true);
+    expect(v.view.state.selection.head).toBe(13);
   });
 });

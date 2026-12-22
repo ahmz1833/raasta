@@ -95,7 +95,7 @@ export interface TestView {
   view: EditorView;
   h: Harness;
   type(text: string): void;
-  press(key: string, mods?: { shift?: boolean; ctrl?: boolean; alt?: boolean; keyCode?: number }): boolean;
+  press(key: string, mods?: { shift?: boolean; ctrl?: boolean; alt?: boolean; repeat?: boolean; keyCode?: number }): boolean;
   text(): string;
   destroy(): void;
 }
@@ -132,6 +132,7 @@ export function makeView(
         shiftKey: !!mods.shift,
         ctrlKey: !!mods.ctrl,
         altKey: !!mods.alt,
+        repeat: !!mods.repeat,
         bubbles: true,
         cancelable: true,
       });

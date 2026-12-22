@@ -231,15 +231,11 @@ export const uxCss = /* css */ `
     background: var(--rst-accent, #2563eb);
     pointer-events: none;
   }
-  /* Arrow sits on the insertion side and points into the vertical caret bar (growth direction). */
-  .rst-bidi-caret[data-flag="right"]::after {
-    left: 0;
-    clip-path: polygon(0 50%, 100% 0, 100% 100%);
-  }
-  .rst-bidi-caret[data-flag="left"]::after {
-    left: -4px;
-    clip-path: polygon(100% 50%, 0 0, 0 100%);
-  }
+  /* The side says where typed text appears; the head shows which way it grows (the run's direction). */
+  .rst-bidi-caret[data-flag="right"]::after { left: 0; }
+  .rst-bidi-caret[data-flag="left"]::after { left: -4px; }
+  .rst-bidi-caret[data-dir="ltr"]::after { clip-path: polygon(100% 50%, 0 0, 0 100%); }
+  .rst-bidi-caret[data-dir="rtl"]::after { clip-path: polygon(0 50%, 100% 0, 100% 100%); }
   @keyframes rst-bidi-caret-blink-a {
     0%, 50% { opacity: 1; }
     50.01%, 100% { opacity: 0; }
