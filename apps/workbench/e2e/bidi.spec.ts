@@ -394,8 +394,7 @@ test.describe("BiDi rendering — wysiwyg", () => {
     // Inline-code-only Persian block steps cleanly and shows the left flag when typing English inside.
     await loadText(page, "`سلام`\n");
     await caretToDocStart(page, "wysiwyg", "سلام");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowLeft");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.type("sa");
     const val = await expectValue(page, (v) => v.trim() === "`سلsaام`");
     expect(val.trim()).toBe("`سلsaام`");
@@ -540,3 +539,234 @@ test("arrows cross inline JSX shortcuts in visual order in RTL source", async ({
   }
   await expectValue(page, (value) => value === text);
 });
+
+/** Selection as `[block index, offset]` pairs plus the caret's rendered X and flag attributes. */
+async function state(page: Page, engine: Engine) {
+  return page.evaluate(async (engine) => {
+    // Source draws its caret in a measure phase; WYSIWYG updates its overlay synchronously.
+    if (engine === "source") await new Promise((r) => requestAnimationFrame(r));
+    const root = document.querySelector<HTMLElement>(
+      engine === "wysiwyg" ? ".rst-wysiwyg .ProseMirror" : ".rst-source .cm-editor",
+    )!;
+    const blocks = [...root.querySelectorAll(".cm-line, p")];
+    const locate = (node: Node, offset: number): [number, number] => {
+      const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement!;
+      const block = el.closest(".cm-line, p")!;
+      const r = document.createRange();
+      r.setStart(block, 0);
+      r.setEnd(node, offset);
+      return [blocks.indexOf(block), r.toString().length];
+    };
+    const sel = getSelection()!;
+    const head = locate(sel.focusNode!, sel.focusOffset);
+    const content = document.createRange();
+    content.selectNodeContents(blocks[head[0]]!);
+    const box = content.getBoundingClientRect();
+    const el = [
+      ...document.querySelectorAll<HTMLElement>(
+        engine === "wysiwyg" ? ".rst-wysiwyg .rst-bidi-caret" : ".cm-cursor-primary",
+      ),
+    ].find((c) => c.getBoundingClientRect().height > 0);
+    const flag = root.dataset.bidiFlag;
+    return {
+      anchor: locate(sel.anchorNode!, sel.anchorOffset),
+      head,
+      selected: sel.toString(),
+      flag: flag ? `${flag}:${root.dataset.bidiDir}` : null,
+      x: el ? el.getBoundingClientRect().left : null,
+      left: box.left,
+      right: box.right,
+      arrow: el ? getComputedStyle(el, "::after").clipPath : null,
+    };
+  }, engine);
+}
+
+/** Hold `key` down: the browser marks every event after the first as auto-repeat. */
+async function hold(page: Page, engine: Engine, key: string, times: number, modifier?: string) {
+  const seen: string[] = [];
+  if (modifier) await page.keyboard.down(modifier);
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.down(key);
+    const s = await state(page, engine);
+    seen.push(`${s.head[0]}:${s.head[1]}${s.flag ?? ""}`);
+  }
+  await page.keyboard.up(key);
+  if (modifier) await page.keyboard.up(modifier);
+  return seen;
+}
+
+/** Drop the trailing repeats of the resting position; anything visited twice before that is a loop. */
+function settle(seen: string[]): string[] {
+  let end = seen.length;
+  while (end > 1 && seen[end - 1] === seen[end - 2]) end--;
+  return seen.slice(0, end);
+}
+
+for (const engine of ENGINES) {
+  test.describe(`BiDi paragraph edges — ${engine}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await openWorkbench(page, { mode: engine });
+    });
+
+    for (const [name, text, dir] of [
+      ["RTL starting with LTR", "React یک کتابخانه", "rtl"],
+      ["RTL ending with LTR", "سلام دنیا abc", "rtl"],
+      ["LTR starting with RTL", "سلام hello big world", "ltr"],
+      ["LTR ending with RTL", "hello big world سلام", "ltr"],
+    ] as const) {
+      test(`Home, End and arrows — ${name}`, async ({ page }) => {
+        await loadText(page, `${text}\n`);
+        await caretToDocStart(page, engine, text);
+        for (const [key, offset] of [
+          ["End", text.length],
+          ["End", text.length],
+          ["Home", 0],
+          ["Home", 0],
+        ] as const) {
+          await page.keyboard.press(key);
+          const s = await state(page, engine);
+          expect(s.head[1], key).toBe(offset);
+          const { x } = s;
+          const side = (key === "Home") === (dir === "ltr") ? s.left : s.right;
+          if (x !== null) expect(Math.abs(x - side), `${key} x`).toBeLessThanOrEqual(2.5);
+          if (s.flag) expect(s.flag).toBe(`${(key === "Home") === (dir === "ltr") ? "left" : "right"}:${dir}`);
+        }
+
+        const [ahead, back] = dir === "rtl" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+        const start = await state(page, engine);
+        const out = await hold(page, engine, ahead, text.length + 4);
+        const line = out.filter((s) => s.startsWith("0:"));
+        // One seam and one paragraph edge add exactly two stops to the text's offsets.
+        expect(new Set(line).size, out.join(" ")).toBe(text.length + 2);
+        expect(out[text.length + 1], out.join(" ")).toMatch(new RegExp(`^0:${text.length}(?!\\d)`));
+
+        await page.keyboard.press("End");
+        const home = await hold(page, engine, back, text.length + 8);
+        expect(new Set(settle(home)).size, home.join(" ")).toBe(settle(home).length);
+        expect(home.at(-1)).toBe(`0:0${start.flag ?? ""}`);
+      });
+    }
+
+    for (const [startKey, key] of [
+      ["ControlOrMeta+Home", "ArrowLeft"],
+      ["ControlOrMeta+Home", "ArrowRight"],
+      ["ControlOrMeta+End", "ArrowLeft"],
+      ["ControlOrMeta+End", "ArrowRight"],
+    ] as const)
+      test(`a held ${key} from ${startKey} never loops through mixed directions`, async ({ page }) => {
+        const blocks = [
+          "متن فارسی",
+          "React و متن",
+          "متن abc",
+          "English one",
+          "English سلام",
+          "سلام دنیا",
+          "خوب ok",
+          "end",
+        ];
+        await loadText(page, `${blocks.join("\n\n")}\n`);
+        for (const modifier of [undefined, "Shift"]) {
+          await page.evaluate(() => window.__raasta.editor.focus());
+          await page.keyboard.press(startKey);
+          const seen = settle(await hold(page, engine, key, 75, modifier));
+          const counts = new Map<string, number>();
+          for (const s of seen) counts.set(s, (counts.get(s) ?? 0) + 1);
+          // Ranges carry no flag, so an offset may appear at both of its seams but no more.
+          expect(Math.max(...counts.values()), `${modifier ?? ""}+${key}: ${seen.join(" ")}`).toBeLessThanOrEqual(
+            modifier === "Shift" ? 2 : 1,
+          );
+        }
+      });
+
+    test("selects s|aسلsaس|ل in both directions and replaces exactly that text", async ({ page }) => {
+      const text = "saسلsaسل";
+      const selected = "aسلsaس";
+      const visit = async (from: number, keys: string[]) => {
+        await caretToDocStart(page, engine, text);
+        await page.keyboard.press(from === 1 ? "Home" : "End");
+        const dir = await page
+          .locator(engine === "wysiwyg" ? `${SEL.wysiwyg} p` : SEL.sourceLine)
+          .first()
+          .evaluate((el) => getComputedStyle(el).direction);
+        const [ahead, back] = dir === "rtl" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+        for (let i = 0; i < 12 && (await state(page, engine)).head[1] !== from; i++)
+          await page.keyboard.press(from === 1 ? ahead : back);
+        const heads: number[] = [];
+        for (const k of keys) {
+          await page.keyboard.press(`Shift+${k === "ahead" ? ahead : back}`);
+          heads.push((await state(page, engine)).head[1]);
+        }
+        return { dir, heads };
+      };
+
+      await loadText(page, `${text}\n`);
+      const fwd = await visit(1, Array(9).fill("ahead"));
+      const reached = fwd.heads.lastIndexOf(7);
+      expect(reached, `${fwd.dir}: ${fwd.heads}`).toBeGreaterThanOrEqual(0);
+      const steps = reached + 1;
+
+      await visit(1, Array(steps).fill("ahead"));
+      expect(await state(page, engine)).toMatchObject({ anchor: [0, 1], head: [0, 7], selected });
+      // The head retraces the same stops, so growing and shrinking are symmetric.
+      const retrace = await visit(1, [...Array(steps).fill("ahead"), ...Array(steps - 1).fill("back")]);
+      expect(retrace.heads.slice(steps)).toEqual(retrace.heads.slice(0, steps - 1).reverse());
+
+      const rev = await visit(7, Array(9).fill("back"));
+      const revSteps = rev.heads.lastIndexOf(1) + 1;
+      expect(revSteps, `${rev.heads}`).toBeGreaterThan(0);
+      await visit(7, Array(revSteps).fill("back"));
+      expect(await state(page, engine)).toMatchObject({ anchor: [0, 7], head: [0, 1], selected });
+
+      await page.keyboard.insertText("X");
+      expect((await expectValue(page, (v) => v.includes("X"))).trim()).toBe("sXل");
+    });
+
+    test("every stop of saسلsaسل inserts at its own offset and moves the arrow the right way", async ({ page }) => {
+      const text = "saسلsaسل";
+      await loadText(page, `${text}\n`);
+      await caretToDocStart(page, engine, text);
+      await page.keyboard.press("Home");
+      const dir = await page
+        .locator(engine === "wysiwyg" ? `${SEL.wysiwyg} p` : SEL.sourceLine)
+        .first()
+        .evaluate((el) => getComputedStyle(el).direction);
+      const ahead = dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+      const stops = [await state(page, engine)];
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press(ahead);
+        stops.push(await state(page, engine));
+      }
+      const label = stops.map((s) => `${s.head[1]}${s.flag ?? ""}`).join(" ");
+      // Four runs: 9 offsets, 3 doubled by seams, 1 by the paragraph edge.
+      expect(new Set(stops.map((s) => `${s.head[1]}${s.flag}`)).size, label).toBe(13);
+      for (const s of stops) {
+        if (!s.flag) continue;
+        // First polygon vertex is the arrow head: right side for LTR growth, left side for RTL.
+        expect(s.arrow, s.flag).toMatch(s.flag.endsWith("ltr") ? /^polygon\(100% 50%/ : /^polygon\(0(px|%)? 50%/);
+      }
+      for (let i = 0; i < stops.length; i++) {
+        await loadText(page, `${text}\n`);
+        await caretToDocStart(page, engine, text);
+        await page.keyboard.press("Home");
+        for (let k = 0; k < i; k++) await page.keyboard.press(ahead);
+        await page.keyboard.insertText("ن");
+        const at = stops[i]!.head[1];
+        const want = `${text.slice(0, at)}ن${text.slice(at)}`;
+        expect((await expectValue(page, (v) => v.includes("ن"))).trim(), `stop ${i} of ${label}`).toBe(want);
+      }
+    });
+
+    test("Home/End stay on the caret's row when the embedded run wraps", async ({ page }) => {
+      const text = `${"English words that wrap ".repeat(8)}${"متن فارسی برای سطر بعد ".repeat(20)}the end`;
+      await page.setViewportSize({ width: 700, height: 600 });
+      await loadText(page, `${text}\n`);
+      await caretToDocStart(page, engine, "English");
+      await page.keyboard.press("End");
+      const rowEnd = (await state(page, engine)).head[1];
+      expect(rowEnd).toBeGreaterThan(20);
+      expect(rowEnd).toBeLessThan(180);
+      await page.keyboard.press("Home");
+      expect((await state(page, engine)).head[1]).toBe(0);
+    });
+  });
+}

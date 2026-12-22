@@ -26,10 +26,11 @@ import {
   detectLineDirection,
   findLtrIslands,
   hasRtl,
+  paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
   type BidiRun,
-  type CaretBoundaryFlag,
+  type ParagraphEdge,
   type TextDirection,
   type TextRange,
   type VisualCaretStop,
@@ -293,7 +294,7 @@ function stateLineVisualStops(state: EditorState, line: Line): VisualCaretStop[]
   return buildVisualCaretStops(line.text, resolveBidiRuns(line.text, info.dir, isolates), info.dir);
 }
 
-function boundaryFlagForState(state: EditorState): CaretBoundaryFlag | null {
+function boundaryStopForState(state: EditorState): VisualCaretStop | null {
   if (state.readOnly) return null;
   const main = state.selection.main;
   if (!main.empty) return null;
@@ -301,14 +302,13 @@ function boundaryFlagForState(state: EditorState): CaretBoundaryFlag | null {
   if (!line.length) return null;
   const stops = stateLineVisualStops(state, line);
   const stop = caretStopAt(stops, main.head - line.from, main.assoc, main.bidiLevel);
-  return stop?.boundaryFlag ?? null;
+  return stop?.boundaryFlag ? stop : null;
 }
 
 const bidiPlugin = ViewPlugin.fromClass(
   class {
     decorations: BidiDecorations;
     private dom: HTMLElement;
-    private lastFlag: CaretBoundaryFlag | null = null;
     constructor(view: EditorView) {
       this.dom = view.dom;
       this.decorations = buildDecorations(view);
@@ -325,19 +325,52 @@ const bidiPlugin = ViewPlugin.fromClass(
         this.syncFlag(u.state);
       }
     }
+    /** The arrow's side and its growth direction are independent, so both are exposed. */
     private syncFlag(state: EditorState) {
-      const flag = boundaryFlagForState(state);
-      if (flag === this.lastFlag) return;
-      this.lastFlag = flag;
-      if (flag) this.dom.dataset.bidiFlag = flag;
-      else delete this.dom.dataset.bidiFlag;
+      const stop = boundaryStopForState(state);
+      const { dataset } = this.dom;
+      if (stop) {
+        dataset.bidiFlag = stop.boundaryFlag!;
+        dataset.bidiDir = stop.dir;
+      } else {
+        delete dataset.bidiFlag;
+        delete dataset.bidiDir;
+      }
     }
     destroy() {
-      this.lastFlag = null;
       delete this.dom.dataset.bidiFlag;
+      delete this.dom.dataset.bidiDir;
     }
   },
 );
+
+/**
+ * Reading direction horizontal motion follows on `line`. An empty line has no direction of
+ * its own; borrowing the neighbouring text's keeps a held arrow key moving the same way
+ * instead of bouncing off every blank line between Persian paragraphs.
+ */
+function motionDirection(view: EditorView, line: Line): TextDirection {
+  const { doc } = view.state;
+  let source = line;
+  while (!source.length && source.number > 1) source = doc.line(source.number - 1);
+  while (!source.length && source.number < doc.lines) source = doc.line(source.number + 1);
+  return view.textDirectionAt((source.length ? source : line).from) === Direction.RTL ? "rtl" : "ltr";
+}
+
+/** Caret at the logical start/end of `line`, attached to the paragraph rather than an embedded run. */
+function lineEdgeCursor(view: EditorView, line: Line, edge: ParagraphEdge): SelectionRange {
+  const dir = view.textDirectionAt(line.from) === Direction.RTL ? "rtl" : "ltr";
+  const stop = paragraphEdgeStop(lineVisualStops(view, line), dir, edge);
+  return EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
+}
+
+/** Cross to the next/previous line, or `null` at the document edge. */
+function crossLine(view: EditorView, line: Line, forward: boolean): SelectionRange | null {
+  const { doc } = view.state;
+  const n = line.number + (forward ? 1 : -1);
+  if (n < 1 || n > doc.lines) return null;
+  return lineEdgeCursor(view, doc.line(n), forward ? "start" : "end");
+}
 
 /**
  * Step one visual stop left (`visualDelta = -1`) or right (`visualDelta = +1`),
@@ -345,23 +378,92 @@ const bidiPlugin = ViewPlugin.fromClass(
  * adjacent run. Steps onto the neighbouring line at visual line edges.
  */
 function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta: -1 | 1): SelectionRange {
-  const { doc } = view.state;
-  const line = doc.lineAt(range.head);
-  const lineDir = view.textDirectionAt(line.from);
+  const line = view.state.doc.lineAt(range.head);
   const stops = lineVisualStops(view, line);
   const next = stepVisualCaret(stops, range.head - line.from, range.assoc, visualDelta, range.bidiLevel);
   if (next) return EditorSelection.cursor(line.from + next.offset, next.assoc, next.level);
+  return crossLine(view, line, (visualDelta === 1) === (motionDirection(view, line) === "ltr")) ?? range;
+}
 
-  const lineDelta = (visualDelta === 1) === (lineDir === Direction.LTR) ? 1 : -1;
-  const targetLineNum = line.number + lineDelta;
-  if (targetLineNum < 1 || targetLineNum > doc.lines) return range;
-  const targetLine = doc.line(targetLineNum);
-  const targetDir = view.textDirectionAt(targetLine.from);
-  const targetStops = lineVisualStops(view, targetLine);
-  const enterFromStart = lineDelta === 1;
-  const entry =
-    enterFromStart === (targetDir === Direction.LTR) ? targetStops[0]! : targetStops[targetStops.length - 1]!;
-  return EditorSelection.cursor(targetLine.from + entry.offset, entry.assoc, entry.level);
+/**
+ * Between lines of opposite direction the same arrow key means "forward" on one and "back" on
+ * the other, so a held key would alternate between them forever. Auto-repeat therefore never
+ * goes back across such a boundary; a fresh key press still does.
+ */
+function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
+  if (!event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return false;
+  const { main } = view.state.selection;
+  const line = view.state.doc.lineAt(main.head);
+  if (line.number === 1 || main.head !== line.from) return false;
+  const dir = motionDirection(view, line);
+  if ((event.key === "ArrowRight") === (dir === "ltr")) return false;
+  if (motionDirection(view, view.state.doc.line(line.number - 1)) === dir) return false;
+  return stepVisualCaret(lineVisualStops(view, line), 0, main.assoc, dir === "ltr" ? -1 : 1, main.bidiLevel) === null;
+}
+
+/** Rows break in logical order, so a wrapped row's start/end is found by offset, whatever its visual order. */
+function visualRowEdge(
+  view: EditorView,
+  line: Line,
+  head: number,
+  row: { top: number; bottom: number },
+  forward: boolean,
+): number {
+  const side = forward ? -1 : 1;
+  const mid = (row.top + row.bottom) / 2;
+  let inside = head;
+  let outside = forward ? line.to + 1 : line.from - 1;
+  while (Math.abs(outside - inside) > 1) {
+    const probe = (inside + outside) >> 1;
+    const rect = view.coordsAtPos(probe, side);
+    if (rect && rect.top < mid && rect.bottom > mid) inside = probe;
+    else outside = probe;
+  }
+  return inside;
+}
+
+/**
+ * Home/End. On the first/last visual row this is the paragraph edge; hit-testing the row's
+ * far side (CodeMirror's default) would land inside an embedded run that touches it.
+ */
+function lineBoundary(view: EditorView, range: SelectionRange, forward: boolean): SelectionRange {
+  const line = view.state.doc.lineAt(range.head);
+  const edge = lineEdgeCursor(view, line, forward ? "end" : "start");
+  // At a line edge the inner side is on the right row even when an embedded run there wraps.
+  const inner = (pos: number) => view.coordsAtPos(pos, pos === line.from ? 1 : pos === line.to ? -1 : range.assoc || 1);
+  const here = inner(range.head);
+  const there = inner(edge.head);
+  if (here && there && (here.bottom <= there.top || there.bottom <= here.top)) {
+    const pos = visualRowEdge(view, line, range.head, here, forward);
+    if (pos !== range.head) return EditorSelection.cursor(pos, forward ? -1 : 1);
+  }
+  if (!forward) {
+    const indent = /^\s*/.exec(line.text)![0].length;
+    if (indent && indent < line.length && range.head !== line.from + indent) {
+      return EditorSelection.cursor(line.from + indent, 1);
+    }
+  }
+  // The outer side of a run that wraps is drawn on another row; stay beside the text on this one.
+  const outer = view.coordsAtPos(edge.head, edge.assoc || 1);
+  const wrapped = outer && there && (outer.bottom <= there.top || there.bottom <= outer.top);
+  return wrapped ? EditorSelection.cursor(edge.head, forward ? -1 : 1) : edge;
+}
+
+function lineBoundaryCommand(toEnd: boolean, extend: boolean): Command {
+  return (view) => {
+    const ranges = view.state.selection.ranges.map((r) => {
+      const head = lineBoundary(view, r, toEnd);
+      return extend
+        ? EditorSelection.range(r.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
+        : head;
+    });
+    const selection = EditorSelection.create(ranges, view.state.selection.mainIndex);
+    if (!selection.eq(view.state.selection, true)) {
+      view.dispatch({ selection, scrollIntoView: true, userEvent: "select" });
+    }
+    return true;
+  };
 }
 
 /**
@@ -381,12 +483,15 @@ function cursorByVisualDelta(view: EditorView, visualDelta: -1 | 1): boolean {
       if (r.empty) return stepVisualInSource(view, r, visualDelta);
       const lineDir = view.textDirectionAt(r.head);
       const toEnd = (visualDelta === 1) === (lineDir === Direction.LTR);
+      const line = view.state.doc.lineAt(toEnd ? r.to : r.from);
+      if (toEnd ? r.to === line.to : r.from === line.from) return lineEdgeCursor(view, line, toEnd ? "end" : "start");
       return EditorSelection.cursor(toEnd ? r.to : r.from, toEnd ? -1 : 1);
     }),
     view.state.selection.mainIndex,
   );
-  if (sel.eq(view.state.selection, true)) return false;
-  view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
+  // Consumed even when nothing moves: the default command would walk back into the line.
+  if (!sel.eq(view.state.selection, true))
+    view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
   return true;
 }
 
@@ -401,8 +506,9 @@ function selectByVisualDelta(view: EditorView, visualDelta: -1 | 1): boolean {
     }),
     view.state.selection.mainIndex,
   );
-  if (sel.eq(view.state.selection, true)) return false;
-  view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
+  // Consumed even when nothing moves: the default command would walk back into the line.
+  if (!sel.eq(view.state.selection, true))
+    view.dispatch(view.state.update({ selection: sel, scrollIntoView: true, userEvent: "select" }));
   return true;
 }
 
@@ -458,7 +564,11 @@ const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
         const rel = r.head - line.from;
         const matches = newStops.filter((s) => s.offset === rel);
         const sameDir = matches.length > 1 ? matches.find((s) => s.dir === oldStop.dir) : undefined;
-        if (sameDir) wantAssoc = sameDir.assoc;
+        if (sameDir) {
+          if (r.assoc === sameDir.assoc) return r;
+          changed = true;
+          return EditorSelection.cursor(r.head, sameDir.assoc);
+        }
       }
     }
     if (wantAssoc === -1 && r.head <= line.from) wantAssoc = 1;
@@ -475,7 +585,7 @@ const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
 /**
  * Per-line `dir` (so CodeMirror's bidi-aware cursor motion uses the right
  * paragraph direction), isolated LTR runs registered with `bidiIsolatedRanges`,
- * two-step visual boundary navigation, and directional caret flag tracking.
+ * two-step visual boundary navigation, paragraph-edge Home/End, and directional caret flag tracking.
  */
 export function bidiExtension(): Extension {
   const isolates = (v: EditorView) => v.plugin(bidiPlugin)?.decorations.isolates ?? Decoration.none;
@@ -487,8 +597,11 @@ export function bidiExtension(): Extension {
     // Outer decorations wrap syntax highlighting, so each isolate stays one DOM element.
     EditorView.outerDecorations.of(isolates),
     EditorView.bidiIsolatedRanges.of(isolates),
+    Prec.highest(EditorView.domEventHandlers({ keydown: (event, view) => blocksRepeat(view, event) })),
     Prec.high(
       keymap.of([
+        { key: "Home", run: lineBoundaryCommand(false, false), shift: lineBoundaryCommand(false, true) },
+        { key: "End", run: lineBoundaryCommand(true, false), shift: lineBoundaryCommand(true, true) },
         { key: "ArrowLeft", run: cursorCharLeft, shift: selectCharLeft, preventDefault: true },
         { key: "ArrowRight", run: cursorCharRight, shift: selectCharRight, preventDefault: true },
       ]),

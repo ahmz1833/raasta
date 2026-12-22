@@ -222,4 +222,45 @@ describe("visual two-step BiDi caret & boundary flag", () => {
     expect(view.state.selection.main.assoc).toBe(1);
     expect(view.dom.dataset.bidiFlag).toBe("right");
   });
+
+  const press = (view: EditorView, key: string, init: KeyboardEventInit = {}) =>
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  const main = (view: EditorView) => {
+    const { anchor, head, assoc } = view.state.selection.main;
+    return { anchor, head, assoc };
+  };
+
+  it("exposes the arrow's side and growth direction independently", () => {
+    const view = mount("سلامsaلام", "rtl", 0);
+    const seen: string[] = [];
+    for (let i = 0; i < 11; i++) {
+      press(view, "ArrowLeft");
+      const { bidiFlag, bidiDir } = view.dom.dataset;
+      if (bidiFlag) seen.push(`${bidiFlag}:${bidiDir}`);
+    }
+    expect(seen).toEqual(["right:rtl", "left:ltr", "right:ltr", "left:rtl"]);
+  });
+
+  it("deletes at a paragraph edge without falling into the embedded run", () => {
+    const view = mount("سلام دنیا cd", "rtl", 0);
+    view.dispatch({ selection: EditorSelection.cursor(12, 1) });
+    view.dispatch({
+      changes: { from: 11, to: 12 },
+      selection: EditorSelection.cursor(11),
+      userEvent: "delete.backward",
+    });
+    expect(main(view)).toMatchObject({ head: 11, assoc: 1 });
+    expect(view.dom.dataset.bidiDir).toBe("rtl");
+  });
+
+  it("holds direction across empty lines and stops a held key at a direction change", () => {
+    const view = mount("متن\n\nفارسی\n\nEnglish", "ltr", 0);
+    const heads: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      press(view, "ArrowLeft", { repeat: i > 0 });
+      heads.push(main(view).head);
+    }
+    expect([...new Set(heads)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(heads.at(-1)).toBe(12);
+  });
 });

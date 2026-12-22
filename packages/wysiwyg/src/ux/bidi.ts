@@ -19,23 +19,26 @@
  *
  * Horizontal arrow keys inside mixed-BiDi textblocks step visually left/right
  * across resolved UAX #9 runs with two stops and a directional flag overlay at
- * every opposite-direction seam, matching Source mode.
+ * every opposite-direction seam, matching Source mode. The paragraph's own edges are
+ * stops too, so Home/End and block-to-block motion never land inside an embedded run.
  */
-import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import type { Node as PMNode } from "prosemirror-model";
+import type { Node as PMNode, ResolvedPos } from "prosemirror-model";
 import {
   buildVisualCaretStops,
   caretStopAt,
   countStrongDirections,
   detectMajorityDirection,
   leadingDirMarkSpan,
+  paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
   type BidiIsolate,
   type CaretBoundaryFlag,
   type DirectionCounts,
+  type ParagraphEdge,
   type TextDirection,
   type VisualCaretStop,
 } from "@raasta/core";
@@ -357,20 +360,21 @@ function resolveCaretAffinity(
   preferredDir?: TextDirection | null,
 ): CaretAffinity | null {
   const sel = state.selection;
-  if (!(sel instanceof TextSelection) || !sel.$cursor) return null;
-  const $cursor = sel.$cursor;
-  const parent = $cursor.parent;
+  if (!(sel instanceof TextSelection)) return null;
+  // A range keeps its head's affinity too, so extending it resumes from the right stop.
+  const { $head } = sel;
+  const parent = $head.parent;
   if (!parent.isTextblock || parent.type.spec.code) return null;
-  const dir = directionAt(state, $cursor.pos, base);
+  const dir = directionAt(state, $head.pos, base);
   const segments = textblockSegments(parent, dir);
-  const { seg } = segmentAtOffset(segments, $cursor.parentOffset);
-  const rel = $cursor.parentOffset - seg.start;
+  const { seg } = segmentAtOffset(segments, $head.parentOffset);
+  const rel = $head.parentOffset - seg.start;
   const stop = caretStopAt(seg.stops, rel, preferredAssoc, preferredLevel, preferredDir);
   if (!stop) return null;
   return {
-    pos: $cursor.pos,
+    pos: $head.pos,
     assoc: stop.assoc,
-    flag: stop.boundaryFlag,
+    flag: sel.empty ? stop.boundaryFlag : null,
     runDir: stop.dir,
     level: stop.level,
   };
@@ -385,8 +389,8 @@ function inferPreferredAssoc(
   if (meta) return { assoc: meta.assoc, level: meta.level };
 
   const sel = newState.selection;
-  if (!(sel instanceof TextSelection) || !sel.$cursor) return { assoc: 0 };
-  const $c = sel.$cursor;
+  if (!(sel instanceof TextSelection)) return { assoc: 0 };
+  const $c = sel.$head;
 
   if (tr.docChanged) {
     // Insertion attaches to the newly typed character (-1). Deletion prefers the run direction
@@ -410,9 +414,8 @@ function inferPreferredAssoc(
   }
 
   if (tr.selectionSet) {
-    if ($c.parentOffset === 0) return { assoc: 1 };
-    if ($c.parentOffset === $c.parent.content.size) return { assoc: -1 };
     if (prev && prev.pos === $c.pos) return { assoc: prev.assoc, level: prev.level };
+    if ($c.parentOffset === 0 || $c.parentOffset === $c.parent.content.size) return { assoc: 0 };
     return { assoc: -1 };
   }
 
@@ -459,76 +462,184 @@ function updateDecos(prev: BidiState, tr: Transaction): { decos: DecorationSet; 
   return { decos, entries };
 }
 
+interface CaretContext {
+  dir: TextDirection;
+  blockStart: number;
+  segments: SegmentInfo[];
+  seg: SegmentInfo;
+  index: number;
+  /** Stop the caret (or selection head) currently occupies. */
+  stop: VisualCaretStop;
+  mixed: boolean;
+}
+
+function caretContext(state: EditorState, base: TextDirection): CaretContext | null {
+  const sel = state.selection;
+  if (!(sel instanceof TextSelection)) return null;
+  const { $head } = sel;
+  if (!$head.parent.isTextblock || $head.parent.type.spec.code) return null;
+  const dir = directionAt(state, $head.pos, base);
+  const segments = textblockSegments($head.parent, dir);
+  const { seg, index } = segmentAtOffset(segments, $head.parentOffset);
+  const prev = bidiKey.getState(state)?.caret;
+  const known = prev && prev.pos === $head.pos ? prev : null;
+  const stop = caretStopAt(seg.stops, $head.parentOffset - seg.start, known?.assoc ?? 0, known?.level);
+  if (!stop) return null;
+  return {
+    dir,
+    blockStart: $head.start(),
+    segments,
+    seg,
+    index,
+    stop,
+    mixed: segments.some((s) => s.mixed),
+  };
+}
+
+/** Typing continues the run a seam stop is attached to; a paragraph edge is attached to none. */
+function setMarksForStop(tr: Transaction, $pos: ResolvedPos, stop: VisualCaretStop): Transaction {
+  if (stop.boundaryFlag === null) return tr;
+  const before = $pos.nodeBefore;
+  const after = $pos.nodeAfter;
+  if (stop.edge) {
+    const inner = stop.edge === "start" ? after : before;
+    return inner?.isText && inner.marks.length ? tr.setStoredMarks([]) : tr;
+  }
+  const attached = stop.assoc === -1 ? before : after;
+  const other = stop.assoc === -1 ? after : before;
+  if (attached?.isText && (!other?.isText || !sameMarks(attached.marks, other.marks))) {
+    return tr.setStoredMarks(attached.marks);
+  }
+  return tr;
+}
+
+function moveToStop(state: EditorState, segStart: number, stop: VisualCaretStop, extend: boolean): Transaction {
+  const pos = segStart + stop.offset;
+  const tr = state.tr
+    .setSelection(TextSelection.create(state.doc, extend ? state.selection.anchor : pos, pos))
+    .setMeta(CARET_ASSOC_META, { assoc: stop.assoc, level: stop.level } satisfies CaretAssocMeta)
+    .scrollIntoView();
+  return extend ? tr : setMarksForStop(tr, state.doc.resolve(pos), stop);
+}
+
+/** Stop at the logical start/end of a segment, on the paragraph's side of any embedded run. */
+function moveToSegmentEdge(
+  state: EditorState,
+  ctx: Pick<CaretContext, "blockStart" | "dir">,
+  seg: SegmentInfo,
+  edge: ParagraphEdge,
+  extend: boolean,
+): Transaction {
+  return moveToStop(state, ctx.blockStart + seg.start, paragraphEdgeStop(seg.stops, ctx.dir, edge), extend);
+}
+
+/**
+ * Leave the textblock forward/backward in reading order. Native motion is visual, so from the
+ * logical edge of a mixed paragraph it would re-enter the embedded run instead of leaving.
+ */
+function crossTextblock(
+  state: EditorState,
+  base: TextDirection,
+  dir: TextDirection,
+  forward: boolean,
+  { extend, repeat }: { extend: boolean; repeat: boolean },
+): Transaction | "blocked" | null {
+  const { $head } = state.selection;
+  const found = Selection.findFrom(
+    state.doc.resolve(forward ? $head.after() : $head.before()),
+    forward ? 1 : -1,
+    extend,
+  );
+  if (!found) return null;
+  if (!(found instanceof TextSelection)) return state.tr.setSelection(found).scrollIntoView();
+  const target = found.$head;
+  const targetDir = directionAt(state, target.pos, base);
+  // The same key means "forward" in one direction and "back" in the other, so a held key would
+  // alternate between the two blocks forever. Only a fresh press goes back across the change.
+  if (!forward && repeat && targetDir !== dir) return "blocked";
+  if (target.parent.type.spec.code) {
+    if (extend) return null;
+    return state.tr.setSelection(found).scrollIntoView();
+  }
+  const segments = textblockSegments(target.parent, targetDir);
+  const seg = forward ? segments[0]! : segments[segments.length - 1]!;
+  return moveToSegmentEdge(
+    state,
+    { blockStart: target.start(), dir: targetDir },
+    seg,
+    forward ? "start" : "end",
+    extend,
+  );
+}
+
+export interface HorizontalMotionOptions {
+  /** Move only the selection head (Shift). */
+  extend?: boolean;
+  /** The key event is an auto-repeat of a held key. */
+  repeat?: boolean;
+}
+
 /**
  * Visual horizontal caret stepping inside mixed-BiDi textblocks, pausing on both
  * sides of every opposite-direction seam and updating stored marks when crossing
  * between different inline mark runs (e.g. prose ↔ inline `code`).
+ *
+ * `null` leaves the key to the browser; `"blocked"` means it must do nothing.
  */
 export function moveVisualHorizontal(
   state: EditorState,
   key: "ArrowLeft" | "ArrowRight",
   base: TextDirection,
-): Transaction | null {
-  const sel = state.selection;
-  if (!(sel instanceof TextSelection) || !sel.$cursor) return null;
-  const $cursor = sel.$cursor;
-  const parent = $cursor.parent;
-  if (!parent.isTextblock || parent.type.spec.code) return null;
-
-  const dir = directionAt(state, $cursor.pos, base);
-  const segments = textblockSegments(parent, dir);
-  const { seg, index } = segmentAtOffset(segments, $cursor.parentOffset);
-  const hasAnyMixed = segments.some((s) => s.mixed);
-  if (!hasAnyMixed) return null;
-
-  const blockStart = $cursor.start();
-  const rel = $cursor.parentOffset - seg.start;
-  const prevCaret = bidiKey.getState(state)?.caret;
-  const curAssoc: -1 | 0 | 1 = prevCaret && prevCaret.pos === $cursor.pos ? prevCaret.assoc : rel === 0 ? 1 : -1;
-  const curLevel = prevCaret && prevCaret.pos === $cursor.pos ? prevCaret.level : null;
+  { extend = false, repeat = false }: HorizontalMotionOptions = {},
+): Transaction | "blocked" | null {
+  const ctx = state.selection.empty || extend ? caretContext(state, base) : null;
+  if (!ctx) return null;
+  const { dir, blockStart, segments, seg, index, stop } = ctx;
+  // Firefox extends selections logically, so Shift cannot be left to it even in pure RTL text.
+  const handled = ctx.mixed || extend;
   const visualDelta: -1 | 1 = key === "ArrowLeft" ? -1 : 1;
+  const forward = (visualDelta === 1) === (dir === "ltr");
 
-  const next = stepVisualCaret(seg.stops, rel, curAssoc, visualDelta, curLevel);
-  if (next) {
-    const nextPos = blockStart + seg.start + next.offset;
-    const tr = state.tr
-      .setSelection(TextSelection.create(state.doc, nextPos))
-      .setMeta(CARET_ASSOC_META, { assoc: next.assoc, level: next.level } satisfies CaretAssocMeta)
-      .scrollIntoView();
-    if (next.boundaryFlag !== null) {
-      const $next = state.doc.resolve(nextPos);
-      const before = $next.nodeBefore;
-      const after = $next.nodeAfter;
-      const attached = next.assoc === -1 ? before : after;
-      const other = next.assoc === -1 ? after : before;
-      if (attached && attached.isText && (!other || !other.isText || !sameMarks(attached.marks, other.marks))) {
-        tr.setStoredMarks(attached.marks);
-      }
-    }
-    return tr;
+  if (handled) {
+    const next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
+    if (next) return moveToStop(state, blockStart + seg.start, next, extend);
+    const targetSeg = segments[index + (forward ? 1 : -1)];
+    if (targetSeg) return moveToSegmentEdge(state, ctx, targetSeg, forward ? "start" : "end", extend);
+  } else {
+    const { parentOffset, parent } = state.selection.$head;
+    if (parentOffset !== (forward ? parent.content.size : 0)) return null;
   }
-
-  // At a segment edge inside a multi-line hard_break textblock: step cleanly across the hard_break.
-  if (segments.length > 1) {
-    const lineDelta = (visualDelta === 1) === (dir === "ltr") ? 1 : -1;
-    const targetSeg = segments[index + lineDelta];
-    if (targetSeg) {
-      const enterFromStart = lineDelta === 1;
-      const entry =
-        enterFromStart === (dir === "ltr") ? targetSeg.stops[0]! : targetSeg.stops[targetSeg.stops.length - 1]!;
-      const nextPos = blockStart + targetSeg.start + entry.offset;
-      return state.tr
-        .setSelection(TextSelection.create(state.doc, nextPos))
-        .setMeta(CARET_ASSOC_META, { assoc: entry.assoc, level: entry.level } satisfies CaretAssocMeta)
-        .scrollIntoView();
-    }
-  }
-
-  return null;
+  return crossTextblock(state, base, dir, forward, { extend, repeat }) ?? (handled ? "blocked" : null);
 }
 
 /** Backwards-compatible alias kept for callers/tests referencing the previous name. */
 export const moveLogicalHorizontal = moveVisualHorizontal;
+
+/**
+ * Home/End in a mixed segment. Returns `null` when the caret's visual row is not the segment's
+ * first/last one, where the browser's row-based behaviour is the expected one.
+ */
+function moveToLineEdge(
+  view: EditorView,
+  base: TextDirection,
+  edge: ParagraphEdge,
+  extend: boolean,
+): Transaction | null {
+  const ctx = caretContext(view.state, base);
+  if (!ctx || !ctx.seg.mixed) return null;
+  const { seg, blockStart, dir } = ctx;
+  // Rows are compared beside the text, where a run that wraps is still on the right one.
+  const inner = (stop: VisualCaretStop) =>
+    stop.edge ? caretStopAt(seg.stops, stop.offset, stop.edge === "start" ? 1 : -1)! : stop;
+  const rectOf = (stop: VisualCaretStop) => measureCaretStopRect(view, blockStart, seg, stop);
+  const target = paragraphEdgeStop(seg.stops, dir, edge);
+  const here = rectOf(inner(ctx.stop));
+  const there = rectOf(inner(target));
+  if (here && there && !sameRow(here, there)) return null;
+  const outer = rectOf(target);
+  const wrapped = outer && there && !sameRow(outer, there);
+  return moveToStop(view.state, blockStart + seg.start, wrapped ? inner(target) : target, extend);
+}
 
 function sameMarks(
   a: readonly import("prosemirror-model").Mark[],
@@ -604,6 +715,12 @@ interface CaretRect {
   height: number;
 }
 
+/** Glyph boxes of different fonts on one row differ in height, so compare midpoints. */
+function sameRow(a: CaretRect, b: CaretRect): boolean {
+  const mid = a.top + a.height / 2;
+  return mid > b.top && mid < b.top + b.height;
+}
+
 /** Measure exact viewport coordinates of a visual caret stop via the attached character's glyph rect. */
 function measureCaretStopRect(
   view: EditorView,
@@ -612,6 +729,11 @@ function measureCaretStopRect(
   stop: VisualCaretStop,
 ): CaretRect | null {
   if (typeof Range === "undefined" || typeof Range.prototype.getClientRects !== "function") return null;
+  // A paragraph edge touches the outermost glyph of the embedded run beside it.
+  if (stop.edge) {
+    const beside = seg.stops.at(stop.boundaryFlag === "left" ? 1 : -2)!;
+    return measureCaretStopRect(view, blockStart, seg, beside);
+  }
   const span = graphemeRangeForStop(seg.stops, stop);
   if (!span || span[0] >= span[1]) return null;
   const pmFrom = blockStart + seg.start + span[0];
@@ -746,6 +868,8 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
 
         if (flag) editorView.dom.dataset.bidiFlag = flag;
         else delete editorView.dom.dataset.bidiFlag;
+        if (flag && caret) editorView.dom.dataset.bidiDir = caret.runDir;
+        else delete editorView.dom.dataset.bidiDir;
 
         if (!flag || !caret || !host || !editorView.hasFocus() || editorView.composing) {
           hideOverlay();
@@ -781,6 +905,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         overlay.style.top = `${rect.top - opRect.top - op.clientTop + op.scrollTop}px`;
         overlay.style.height = `${rect.height}px`;
         overlay.dataset.flag = stop.boundaryFlag;
+        overlay.dataset.dir = stop.dir;
         if (restartBlink) {
           blinkToggle = !blinkToggle;
           overlay.dataset.blink = blinkToggle ? "a" : "b";
@@ -854,6 +979,8 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         });
       };
       const onKeyDown = (e: KeyboardEvent) => {
+        // Any other key ends the vertical move; its target must not capture a horizontal step.
+        pendingTargetX = null;
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
         const x = currentVisualX();
         if (x != null) pendingTargetX = { x, time: Date.now() };
@@ -893,19 +1020,23 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
           overlay.remove();
           delete editorView.dom.dataset.bidiCaret;
           delete editorView.dom.dataset.bidiFlag;
+          delete editorView.dom.dataset.bidiDir;
         },
       };
     },
     props: {
       decorations: (state) => bidiKey.getState(state)?.decos ?? null,
       handleKeyDown(view, event) {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return false;
-        if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.isComposing || view.composing) {
-          return false;
-        }
-        const tr = moveVisualHorizontal(view.state, event.key, ctx.getOptions().dir);
+        if (event.isComposing || view.composing) return false;
+        const base = ctx.getOptions().dir;
+        const { key, shiftKey: extend, repeat } = event;
+        if (event.ctrlKey || event.altKey || event.metaKey) return false;
+        let tr: Transaction | "blocked" | null = null;
+        if (key === "Home" || key === "End") tr = moveToLineEdge(view, base, key === "Home" ? "start" : "end", extend);
+        else if (key === "ArrowLeft" || key === "ArrowRight")
+          tr = moveVisualHorizontal(view.state, key, base, { extend, repeat });
         if (!tr) return false;
-        view.dispatch(tr);
+        if (tr !== "blocked") view.dispatch(tr);
         return true;
       },
     },

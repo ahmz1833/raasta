@@ -49,15 +49,11 @@ export const sourceTheme = EditorView.theme({
     backgroundColor: "var(--rst-fg, #111827)",
     pointerEvents: "none",
   },
-  // Arrow sits on the insertion side and points into the vertical caret bar (growth direction).
-  '&[data-bidi-flag="right"] .cm-cursor-primary::after': {
-    left: "-1px",
-    clipPath: "polygon(0 50%, 100% 0, 100% 100%)",
-  },
-  '&[data-bidi-flag="left"] .cm-cursor-primary::after': {
-    left: "-5px",
-    clipPath: "polygon(100% 50%, 0 0, 0 100%)",
-  },
+  // The side says where typed text appears; the head shows which way it grows (the run's direction).
+  '&[data-bidi-flag="right"] .cm-cursor-primary::after': { left: "-1px" },
+  '&[data-bidi-flag="left"] .cm-cursor-primary::after': { left: "-5px" },
+  '&[data-bidi-dir="ltr"] .cm-cursor-primary::after': { clipPath: "polygon(100% 50%, 0 0, 0 100%)" },
+  '&[data-bidi-dir="rtl"] .cm-cursor-primary::after': { clipPath: "polygon(0 50%, 100% 0, 100% 100%)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
   },
