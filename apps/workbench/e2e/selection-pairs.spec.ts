@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SEL, focusEnd, getValue, loadText, openWorkbench } from "./utils";
+import { SEL, focusEnd, getValue, loadText, openWorkbench, pressChar } from "./utils";
 
 const word = "می‌روم";
 
@@ -20,7 +20,7 @@ for (const mode of ["wysiwyg", "source"] as const) {
       await loadText(page, word);
       await focusEnd(page, mode);
       await page.keyboard.press("ControlOrMeta+a");
-      await page.keyboard.type(open);
+      await pressChar(page, open);
       if (mode === "wysiwyg") {
         const paragraph = page.locator(`${SEL.wysiwyg} p`);
         if (open === "`") await expect(paragraph.locator("code")).toHaveText(word);

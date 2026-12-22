@@ -63,6 +63,18 @@ export async function openWorkbench(page: Page, opts: OpenOptions = {}): Promise
   await expect(page.locator(SEL.root)).toBeVisible();
 }
 
+/**
+ * Type one character as a key press. Playwright sends characters outside the US layout as an
+ * IME composition in Firefox, which smart pairs ignore; a real keyboard layout sends plain input.
+ */
+export async function pressChar(page: Page, char: string): Promise<void> {
+  if (char.charCodeAt(0) < 128) return page.keyboard.type(char);
+  await page.evaluate((key) => {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    if (document.activeElement!.dispatchEvent(event)) document.execCommand("insertText", false, key);
+  }, char);
+}
+
 export async function getValue(page: Page): Promise<string> {
   return page.evaluate(() => window.__raasta.editor.getValue());
 }
