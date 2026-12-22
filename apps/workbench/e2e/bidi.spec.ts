@@ -574,6 +574,8 @@ async function state(page: Page, engine: Engine) {
       selected: sel.toString(),
       flag: flag ? `${flag}:${root.dataset.bidiDir}` : null,
       x: el ? el.getBoundingClientRect().left : null,
+      y: el ? el.getBoundingClientRect().top : null,
+      top: box.top,
       left: box.left,
       right: box.right,
       arrow: el ? getComputedStyle(el, "::after").clipPath : null,
@@ -767,6 +769,74 @@ for (const engine of ENGINES) {
       expect(rowEnd).toBeLessThan(180);
       await page.keyboard.press("Home");
       expect((await state(page, engine)).head[1]).toBe(0);
+    });
+
+    for (const modifier of ["Control", "Control+Shift"])
+      test(`held ${modifier}+arrows cross mixed-direction lines without looping`, async ({ page }) => {
+        const blocks = [
+          "متن فارسی",
+          "React و متن",
+          "متن abc",
+          "English one",
+          "English سلام",
+          "سلام دنیا",
+          "خوب ok",
+          "end",
+        ];
+        await loadText(page, `${blocks.join("\n\n")}\n`);
+        for (const startKey of ["ControlOrMeta+Home", "ControlOrMeta+End"])
+          for (const key of ["ArrowLeft", "ArrowRight"]) {
+            await page.evaluate(() => window.__raasta.editor.focus());
+            await page.keyboard.press(startKey);
+            const parts = modifier.split("+");
+            for (const m of parts) await page.keyboard.down(m);
+            const seen = settle((await hold(page, engine, key, 30)).map((s) => s.replace(/[a-z].*/, "")));
+            for (const m of parts) await page.keyboard.up(m);
+            expect(new Set(seen).size, `${startKey} ${key}: ${seen.join(" ")}`).toBe(seen.length);
+          }
+      });
+
+    test("clicking the margin beyond an embedded run goes to the paragraph edge", async ({ page }) => {
+      for (const [text, side] of [
+        ["سلام دنیا abc", "left"],
+        ["hello big world سلام", "right"],
+      ] as const) {
+        await loadText(page, `${text}\n`);
+        const block = await caretToDocStart(page, engine, text);
+        const s = await state(page, engine);
+        const box = (await block.boundingBox())!;
+        await page.mouse.click(side === "left" ? s.left - 60 : s.right + 60, box.y + box.height / 2);
+        await expect
+          .poll(async () => {
+            const c = await state(page, engine);
+            return `${c.head[1]} ${c.flag}`;
+          })
+          .toBe(`${text.length} ${side}:${side === "left" ? "rtl" : "ltr"}`);
+      }
+    });
+
+    test("the paragraph-edge caret stays on its own row when the embedded run wraps", async ({ page }) => {
+      const text = `${"English words that wrap ".repeat(8)}${"متن فارسی برای سطر بعد ".repeat(20)}`.trim();
+      await page.setViewportSize({ width: 700, height: 600 });
+      await loadText(page, `${text}\n`);
+      await caretToDocStart(page, engine, "English");
+      await page.keyboard.press("Home");
+      const s = await state(page, engine);
+      expect(s).toMatchObject({ head: [0, 0], flag: "right:rtl" });
+      expect(Math.abs(s.y! - s.top)).toBeLessThan(10);
+      expect(Math.abs(s.x! - s.right)).toBeLessThanOrEqual(14);
+    });
+
+    test("Cmd+arrows on macOS go to the visual sides of the line", async ({ page }) => {
+      await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
+      await openWorkbench(page, { mode: engine });
+      const text = "React و متن abc";
+      await loadText(page, `${text}\n`);
+      await page.evaluate(() => window.__raasta.editor.focus());
+      await page.keyboard.press("Meta+ArrowLeft");
+      expect(await state(page, engine)).toMatchObject({ head: [0, text.length], flag: "left:rtl" });
+      await page.keyboard.press("Meta+Shift+ArrowRight");
+      expect(await state(page, engine)).toMatchObject({ anchor: [0, text.length], head: [0, 0] });
     });
   });
 }

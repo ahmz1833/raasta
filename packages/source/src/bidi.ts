@@ -13,10 +13,13 @@ import {
   Decoration,
   Direction,
   EditorView,
+  RectangleMarker,
   ViewPlugin,
   keymap,
+  layer,
   type Command,
   type DecorationSet,
+  type Rect,
   type ViewUpdate,
 } from "@codemirror/view";
 import type { SyntaxNode, Tree } from "@lezer/common";
@@ -329,6 +332,8 @@ const bidiPlugin = ViewPlugin.fromClass(
     private syncFlag(state: EditorState) {
       const stop = boundaryStopForState(state);
       const { dataset } = this.dom;
+      if (mainEdge(state)) dataset.bidiEdge = "";
+      else delete dataset.bidiEdge;
       if (stop) {
         dataset.bidiFlag = stop.boundaryFlag!;
         dataset.bidiDir = stop.dir;
@@ -338,6 +343,7 @@ const bidiPlugin = ViewPlugin.fromClass(
       }
     }
     destroy() {
+      delete this.dom.dataset.bidiEdge;
       delete this.dom.dataset.bidiFlag;
       delete this.dom.dataset.bidiDir;
     }
@@ -364,10 +370,12 @@ function lineEdgeCursor(view: EditorView, line: Line, edge: ParagraphEdge): Sele
   return EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
 }
 
-/** Cross to the next/previous line, or `null` at the document edge. */
-function crossLine(view: EditorView, line: Line, forward: boolean): SelectionRange | null {
+/** Cross to the next/previous line (optionally past empty ones), or `null` at the document edge. */
+function crossLine(view: EditorView, line: Line, forward: boolean, skipEmpty = false): SelectionRange | null {
   const { doc } = view.state;
-  const n = line.number + (forward ? 1 : -1);
+  const step = forward ? 1 : -1;
+  let n = line.number + step;
+  while (skipEmpty && n > 1 && n < doc.lines && !doc.line(n).length) n += step;
   if (n < 1 || n > doc.lines) return null;
   return lineEdgeCursor(view, doc.line(n), forward ? "start" : "end");
 }
@@ -386,12 +394,34 @@ function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta
 }
 
 /**
+ * Word motion is CodeMirror's inside a line. Leaving the line from its logical edge follows the
+ * same rules as the plain arrows, so it always lands on the next line's paragraph edge.
+ */
+function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
+  return (view) => {
+    const { main, ranges } = view.state.selection;
+    if (ranges.length > 1 || (!main.empty && !extend)) return false;
+    const line = view.state.doc.lineAt(main.head);
+    const forward = (visualDelta === 1) === (motionDirection(view, line) === "ltr");
+    if (main.head !== (forward ? line.to : line.from)) return false;
+    const head = crossLine(view, line, forward, true);
+    if (head) {
+      const selection = extend
+        ? EditorSelection.range(main.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
+        : head;
+      view.dispatch({ selection, scrollIntoView: true, userEvent: "select" });
+    }
+    return true;
+  };
+}
+
+/**
  * Between lines of opposite direction the same arrow key means "forward" on one and "back" on
  * the other, so a held key would alternate between them forever. Auto-repeat therefore never
  * goes back across such a boundary; a fresh key press still does.
  */
 function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
-  if (!event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
+  if (!event.repeat || event.metaKey) return false;
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return false;
   const { main } = view.state.selection;
   const line = view.state.doc.lineAt(main.head);
@@ -399,6 +429,8 @@ function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
   const dir = motionDirection(view, line);
   if ((event.key === "ArrowRight") === (dir === "ltr")) return false;
   if (motionDirection(view, view.state.doc.line(line.number - 1)) === dir) return false;
+  // Word motion leaves the line from either stop at its start.
+  if (event.ctrlKey || event.altKey) return true;
   return stepVisualCaret(lineVisualStops(view, line), 0, main.assoc, dir === "ltr" ? -1 : 1, main.bidiLevel) === null;
 }
 
@@ -424,6 +456,71 @@ function visualRowEdge(
 }
 
 /**
+ * Position of a paragraph-edge stop. CodeMirror measures it at the far end of the embedded run,
+ * which is on another row when that run wraps; the edge belongs to the line's first/last row.
+ */
+function edgeStopCoords(view: EditorView, line: Line, edge: ParagraphEdge): Rect | null {
+  const start = edge === "start";
+  const pos = start ? line.from : line.to;
+  const inner = view.coordsAtPos(pos, start ? 1 : -1);
+  const outer = view.coordsAtPos(pos, start ? -1 : 1);
+  if (!inner || !outer || (outer.top < inner.bottom && outer.bottom > inner.top)) return outer;
+  return view.coordsAtPos(visualRowEdge(view, line, pos, inner, start), start ? -1 : 1);
+}
+
+function mainEdge(state: EditorState): { line: Line; edge: ParagraphEdge } | null {
+  const { head, assoc, bidiLevel } = state.selection.main;
+  const line = state.doc.lineAt(head);
+  if (!line.length || (head !== line.from && head !== line.to)) return null;
+  const edge = caretStopAt(stateLineVisualStops(state, line), head - line.from, assoc, bidiLevel)?.edge;
+  return edge ? { line, edge } : null;
+}
+
+/** Draws the caret at paragraph edges; the theme hides CodeMirror's own while `data-bidi-edge` is set. */
+const edgeCaretLayer = layer({
+  above: true,
+  class: "rst-edge-caret",
+  mount: (dom) => dom.classList.add("cm-cursorLayer"),
+  update(update, dom) {
+    if (update.selectionSet)
+      dom.style.animationName = dom.style.animationName === "cm-blink" ? "cm-blink2" : "cm-blink";
+    return update.docChanged || update.selectionSet || syntaxTree(update.startState) !== syntaxTree(update.state);
+  },
+  markers(view) {
+    const at = mainEdge(view.state);
+    const rect = at && edgeStopCoords(view, at.line, at.edge);
+    if (!rect) return [];
+    const { scrollDOM, scaleX, scaleY } = view;
+    const box = scrollDOM.getBoundingClientRect();
+    const originX = view.textDirection === Direction.LTR ? box.left : box.right - scrollDOM.clientWidth * scaleX;
+    return [
+      new RectangleMarker(
+        "cm-cursor cm-cursor-primary",
+        rect.left - originX + scrollDOM.scrollLeft * scaleX,
+        rect.top - box.top + scrollDOM.scrollTop * scaleY,
+        null,
+        rect.bottom - rect.top,
+      ),
+    ];
+  },
+});
+
+/** A click in the margin beyond an embedded run means the paragraph's edge, not a spot in that run. */
+function clickPastEdge(view: EditorView, event: MouseEvent): void {
+  const { ranges, main } = view.state.selection;
+  if (event.button !== 0 || event.shiftKey || ranges.length > 1 || !main.empty) return;
+  const line = view.state.doc.lineAt(main.head);
+  for (const stop of lineVisualStops(view, line)) {
+    const rect = stop.edge && edgeStopCoords(view, line, stop.edge);
+    if (!rect || event.clientY < rect.top || event.clientY > rect.bottom) continue;
+    if (stop.boundaryFlag === "left" ? event.clientX >= rect.left : event.clientX <= rect.left) continue;
+    const selection = EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
+    view.dispatch({ selection, userEvent: "select.pointer" });
+    return;
+  }
+}
+
+/**
  * Home/End. On the first/last visual row this is the paragraph edge; hit-testing the row's
  * far side (CodeMirror's default) would land inside an embedded run that touches it.
  */
@@ -444,16 +541,15 @@ function lineBoundary(view: EditorView, range: SelectionRange, forward: boolean)
       return EditorSelection.cursor(line.from + indent, 1);
     }
   }
-  // The outer side of a run that wraps is drawn on another row; stay beside the text on this one.
-  const outer = view.coordsAtPos(edge.head, edge.assoc || 1);
-  const wrapped = outer && there && (outer.bottom <= there.top || there.bottom <= outer.top);
-  return wrapped ? EditorSelection.cursor(edge.head, forward ? -1 : 1) : edge;
+  return edge;
 }
 
-function lineBoundaryCommand(toEnd: boolean, extend: boolean): Command {
+/** `target`: a logical edge (Home/End) or a visual side (Cmd+arrows on macOS, which has no Home/End keys). */
+function lineBoundaryCommand(target: ParagraphEdge | "left" | "right", extend: boolean): Command {
   return (view) => {
     const ranges = view.state.selection.ranges.map((r) => {
-      const head = lineBoundary(view, r, toEnd);
+      const ltr = view.textDirectionAt(r.head) === Direction.LTR;
+      const head = lineBoundary(view, r, target === "end" || target === (ltr ? "right" : "left"));
       return extend
         ? EditorSelection.range(r.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
         : head;
@@ -597,11 +693,37 @@ export function bidiExtension(): Extension {
     // Outer decorations wrap syntax highlighting, so each isolate stays one DOM element.
     EditorView.outerDecorations.of(isolates),
     EditorView.bidiIsolatedRanges.of(isolates),
-    Prec.highest(EditorView.domEventHandlers({ keydown: (event, view) => blocksRepeat(view, event) })),
+    edgeCaretLayer,
+    Prec.highest(
+      EditorView.domEventHandlers({
+        keydown: (event, view) => blocksRepeat(view, event),
+        // Deferred so CodeMirror commits its own mouse selection first.
+        mouseup: (event, view) => {
+          view.dom.ownerDocument.defaultView?.requestAnimationFrame(() => {
+            if (view.dom.isConnected) clickPastEdge(view, event);
+          });
+          return false;
+        },
+      }),
+    ),
     Prec.high(
       keymap.of([
-        { key: "Home", run: lineBoundaryCommand(false, false), shift: lineBoundaryCommand(false, true) },
-        { key: "End", run: lineBoundaryCommand(true, false), shift: lineBoundaryCommand(true, true) },
+        { key: "Home", run: lineBoundaryCommand("start", false), shift: lineBoundaryCommand("start", true) },
+        { key: "End", run: lineBoundaryCommand("end", false), shift: lineBoundaryCommand("end", true) },
+        { mac: "Cmd-ArrowLeft", run: lineBoundaryCommand("left", false), shift: lineBoundaryCommand("left", true) },
+        { mac: "Cmd-ArrowRight", run: lineBoundaryCommand("right", false), shift: lineBoundaryCommand("right", true) },
+        {
+          key: "Ctrl-ArrowLeft",
+          mac: "Alt-ArrowLeft",
+          run: wordAcrossLines(-1, false),
+          shift: wordAcrossLines(-1, true),
+        },
+        {
+          key: "Ctrl-ArrowRight",
+          mac: "Alt-ArrowRight",
+          run: wordAcrossLines(1, false),
+          shift: wordAcrossLines(1, true),
+        },
         { key: "ArrowLeft", run: cursorCharLeft, shift: selectCharLeft, preventDefault: true },
         { key: "ArrowRight", run: cursorCharRight, shift: selectCharRight, preventDefault: true },
       ]),

@@ -40,6 +40,7 @@ export const sourceTheme = EditorView.theme({
     borderRightColor: "var(--rst-fg, #111827)",
     borderInlineStartColor: "var(--rst-fg, #111827)",
   },
+  "&[data-bidi-edge] .cm-cursorLayer:not(.rst-edge-caret) .cm-cursor-primary": { display: "none !important" },
   "&[data-bidi-flag] .cm-cursor-primary::after": {
     content: '""',
     position: "absolute",
