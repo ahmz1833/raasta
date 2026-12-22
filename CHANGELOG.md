@@ -2,11 +2,33 @@
 
 ## Unreleased
 
+## [v0.6.0](https://github.com/ahmz1833/raasta/releases/tag/v0.6.0) — 2026-12-22
+
 - In mixed right-to-left and left-to-right text, the caret's arrow now points the way typed text grows on both sides of an embedded word. It was reversed after the word.
 - **Home**, **End**, arrow keys and Shift selection now work when a line starts or ends with text in the other direction. The caret can sit at the paragraph's own edge, outside that text. Text typed there next to bold, code or a link is unformatted.
 - Holding an arrow key no longer moves the caret back and forth between lines of different directions, or sticks on empty lines in source mode. A new key press still goes back.
 - **Ctrl+Left/Right** (Option on macOS) follow the same rules between lines, and **Cmd+Left/Right** on macOS go to the visual sides of the line. Clicking the margin beyond opposite-direction text goes to the paragraph's edge.
 - `@raasta/core` exports `paragraphEdgeStop` and the `ParagraphEdge` type. Each `VisualCaretStop` has a new `edge` field.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- extend paragraph-edge navigation to words, clicks and macOS (#13) ([d449c2b](https://github.com/ahmz1833/raasta/commit/d449c2ba352a2a3fddab600b2905f075c40db9ef))
+
+### Fixes
+
+- correct seam arrows and stop caret loops at paragraph edges (#12) ([ac64fcf](https://github.com/ahmz1833/raasta/commit/ac64fcf5f330d3dffc10075b5552ee4e88ff654a))
+
+### Other changes
+
+- describe the bidi caret changes for the next release ([6322375](https://github.com/ahmz1833/raasta/commit/63223754d6571db438b51a07ddd6a0ea062fcebf))
+- bump the production-dependencies group with 4 updates (#9) ([fba3a3e](https://github.com/ahmz1833/raasta/commit/fba3a3e451a091700e39fdcffcc44b235db5d51b))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.5.1...v0.6.0)
+
+</details>
 
 ## [v0.5.1](https://github.com/ahmz1833/raasta/releases/tag/v0.5.1) — 2026-12-20
 
