@@ -48,6 +48,9 @@ test.describe("Raasta public site", () => {
     // Scroll to Persian section & switch tabs
     await page.locator("#persian").scrollIntoViewIfNeeded();
     await expect(page.locator("#bug-editor")).toHaveAttribute("data-state", "ready");
+    await page.locator("#bug-tab-caret").click();
+    await expect(page.locator("#bug-title")).toContainText("next letter");
+    await expect(page.locator("#bug-editor")).toContainText("React");
     await page.locator("#bug-tab-zwnj").click();
     await expect(page.locator("#bug-title")).toContainText("Half-space");
 

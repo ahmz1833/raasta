@@ -66,7 +66,6 @@ Raasta starts with an English, left-to-right interface. Line numbers begin on th
 
 - A line or visual block uses RTL when **more than 30%** of its prose letters are RTL. Exactly 30% stays LTR. Link labels count. Markdown markers, digits, punctuation, code, math and URL destinations do not.
 - **Ctrl+Shift+D** (Cmd+Shift+D on macOS) cycles through the opposite direction, the natural direction forced explicitly, then Auto. The icon follows the caret. A forced direction writes one LRM or RLM after the Markdown prefix. Auto removes that mark.
-- In mixed text, **Left/Right** move visually and stop twice where the direction changes. The caret's arrow sits on the side where typed text appears and points the way it grows. **Home/End** (Cmd+Left/Right on macOS) and a click in the margin go to the paragraph's own edge, outside any opposite-direction words there. Holding an arrow, with or without **Ctrl** (Option on macOS), never moves back and forth between paragraphs of different directions. Press it again to go back.
 - **Shift+Space** inserts a zero-width non-joiner. `features.showInvisibles` reveals invisible characters. Persian paste normalization defaults to on for Persian documents and protects code, URLs, math and JSX props.
 - Automatic line numbers use the document's prose as a whole. Select **Left**, **Right** or **Auto** in Source view options, or change the layout at runtime. With Auto, `--rst-line-number-direction: rtl` places numbers on the right and `ltr` on the left. Explicit layout settings take precedence.
 
@@ -74,6 +73,19 @@ Raasta starts with an English, left-to-right interface. Line numbers begin on th
   <source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/persian-half-space.png">
   <img src="./docs/images/persian-half-space.gif" width="680" alt="Typing a Persian word with Shift+Space. An amber mark shows the half-space and the ZWNJ indicator lights up in the status bar.">
 </picture>
+
+### Caret in mixed-direction text
+
+Where Persian meets English, one spot on screen can be two places in the text. The caret stops at both, in visual and source editing. Its small arrow sits on the side where typed text appears and points the way that text grows.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/mixed-text-caret.png">
+  <img src="./docs/images/mixed-text-caret.gif" width="680" alt="The caret moves left through a Persian sentence containing the word React. It stops twice at each side of the word, and its arrow changes side and direction.">
+</picture>
+
+- **Left/Right** move the way they point. Holding one never bounces between paragraphs of different directions. Press it again to go back.
+- **Home/End** (Cmd+Left/Right on macOS) and a click in the margin go to the paragraph's own edge, even when the line starts or ends in the other direction.
+- **Shift** with these keys selects through the same stops. **Ctrl+Left/Right** (Option on macOS) move by word.
 
 ### Source view settings
 

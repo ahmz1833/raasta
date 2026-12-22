@@ -31,7 +31,7 @@ export const WELCOME_DOC = `# به راستا خوش آمدید
 - [ ] این خط را ویرایش کنید یا یک خط تازه با \`# \` و \`> \` بنویسید
 `;
 
-export type BugId = "parens" | "cursor" | "newline" | "zwnj" | "paste" | "prefix";
+export type BugId = "parens" | "cursor" | "caret" | "newline" | "zwnj" | "paste" | "prefix";
 
 export interface BugCase {
   id: BugId;
@@ -69,6 +69,15 @@ export const BUG_CASES: Record<BugId, BugCase> = {
     text: `مستندات کامل در نشانی https://ahmz1833.github.io/raasta/ قرار دارد.
 
 برای اجرای ویرایشگر از دستور \`pnpm dev\` در پوشهٔ \`raasta\` استفاده کنید.`,
+  },
+  caret: {
+    id: "caret",
+    titleKey: "persian.caret.title",
+    bodyKey: "persian.caret.body",
+    mode: "wysiwyg",
+    text: `سلام React دنیا
+
+GitHub میزبان این پروژه است و کد آن را می‌بینید در GitHub`,
   },
   newline: {
     id: "newline",
