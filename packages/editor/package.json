@@ -80,6 +80,6 @@
     "@types/mdast": "^4.0.4",
     "katex": "^0.19.1",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.44.3"
+    "prosemirror-view": "^1.44.4"
   }
 }
