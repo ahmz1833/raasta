@@ -348,6 +348,8 @@ describe("wysiwyg engine", () => {
   });
 
   it("uploads pasted files through ctx.uploadFiles", async () => {
+    // Vitest's createObjectURL cannot read jsdom 31.3 blobs.
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
     const { engine, view, ctx } = setup("الف\n", { assets: { upload: async () => ({ url: "x" }) } });
     const file = new File(["x"], "عکس.png", { type: "image/png" });
     const data = { files: [file], getData: () => "", types: ["Files"] };
@@ -357,6 +359,7 @@ describe("wysiwyg engine", () => {
     expect(handled).toBe(true);
     await vi.waitFor(() => expect(engine.getValue()).toBe("الف![عکس](https://cdn/عکس.png)\n"));
     expect(ctx.uploadFiles).toHaveBeenCalledWith([file]);
+    createObjectURL.mockRestore();
   });
 });
 

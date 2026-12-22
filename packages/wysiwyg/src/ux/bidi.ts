@@ -1038,6 +1038,8 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
       editorView.dom.addEventListener("keydown", onKeyDown, true);
       editorView.dom.addEventListener("focus", onFocus);
       editorView.dom.addEventListener("blur", onBlur);
+      // The overlay hides while composing, and ending a composition may not update the view.
+      editorView.dom.addEventListener("compositionend", scheduleSync);
       win?.addEventListener("resize", onResize);
 
       syncOverlay(false);
@@ -1060,6 +1062,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
           editorView.dom.removeEventListener("keydown", onKeyDown, true);
           editorView.dom.removeEventListener("focus", onFocus);
           editorView.dom.removeEventListener("blur", onBlur);
+          editorView.dom.removeEventListener("compositionend", scheduleSync);
           win?.removeEventListener("resize", onResize);
           overlay.remove();
           delete editorView.dom.dataset.bidiCaret;

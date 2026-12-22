@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Mermaid is updated from 12 to 13, which gives diagrams a new default look in light and dark themes.
+- In visual editing, the caret's direction arrow shows again right after text is entered through an input method (IME). It stayed hidden until the caret moved.
+
 ## [v0.6.0](https://github.com/ahmz1833/raasta/releases/tag/v0.6.0) — 2026-12-22
 
 - In mixed right-to-left and left-to-right text, the caret's arrow now points the way typed text grows on both sides of an embedded word. It was reversed after the word.

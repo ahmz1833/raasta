@@ -60,43 +60,6 @@ function setCache(key: string, value: string): void {
   }
 }
 
-// Mermaid measures styled nodes before returning the SVG. Only its disposable subtree
-// gets these hooks, so an async draw never changes DOM methods for the embedding app.
-function prepareMeasurementHost(host: HTMLElement, nonce: string): void {
-  const prepared = new WeakSet<Element>();
-  function prepare(node: Node): void {
-    if (node.nodeType === 11) {
-      for (const child of node.childNodes) prepare(child);
-      return;
-    }
-    if (node.nodeType !== 1) return;
-    const el = node as HTMLElement | SVGElement;
-    if (prepared.has(el)) return;
-    prepared.add(el);
-    if (el.localName === "style") el.nonce = nonce;
-    for (const child of el.children) prepare(child);
-
-    const { setAttribute, appendChild, insertBefore, append } = el;
-    el.setAttribute = (name, value) => {
-      if (name.toLowerCase() === "style") el.style.cssText = value;
-      else setAttribute.call(el, name, value);
-    };
-    el.appendChild = <N extends Node>(child: N): N => {
-      prepare(child);
-      return appendChild.call(el, child) as N;
-    };
-    el.insertBefore = <N extends Node>(child: N, before: Node | null): N => {
-      prepare(child);
-      return insertBefore.call(el, child, before) as N;
-    };
-    el.append = (...children) => {
-      for (const child of children) if (typeof child !== "string") prepare(child);
-      append.apply(el, children);
-    };
-  }
-  prepare(host);
-}
-
 /** Render Mermaid source to raw SVG markup (cached & serialized; throws on invalid diagram). */
 export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}): Promise<string> {
   const theme = opts.theme === "dark" ? "dark" : "light";
@@ -116,32 +79,17 @@ export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}):
     let id: string;
     do {
       id = `rst-mmd-${++nextRenderId}`;
-    } while (doc.getElementById(id) || doc.getElementById(`d${id}`));
-    const host = doc.createElement("div");
-    host.style.position = "fixed";
-    host.style.left = "-99999px";
-    host.style.top = "0";
-    host.style.visibility = "hidden";
-    host.style.pointerEvents = "none";
-    doc.body.append(host);
-
-    try {
-      if (opts.styleNonce) prepareMeasurementHost(host, opts.styleNonce);
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        suppressErrorRendering: true,
-        htmlLabels: false,
-        flowchart: { htmlLabels: false },
-        theme: theme === "dark" ? "dark" : "default",
-        fontFamily,
-      });
-      const result = await mermaid.render(id, code, host);
-      setCache(cacheKey, result.svg);
-      return result.svg;
-    } finally {
-      host.remove();
-    }
+    } while (doc.getElementById(id));
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      suppressErrorRendering: true,
+      theme: theme === "dark" ? "dark" : "default",
+      fontFamily,
+    });
+    const result = await mermaid.render(id, code);
+    setCache(cacheKey, result.svg);
+    return result.svg;
   });
 }
 

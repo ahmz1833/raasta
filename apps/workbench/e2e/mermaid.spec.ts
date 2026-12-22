@@ -55,12 +55,8 @@ test("Mermaid renders in both webview modes under strict CSP", async ({ page }) 
     await page.evaluate((next) => window.__raastaWebview.editor!.setMode(next), mode);
     const svg = page.locator(selector).locator("svg[role=img]");
     await expect(svg).toContainText("Finish");
-    expect(
-      await svg
-        .locator("style")
-        .first()
-        .evaluate((el) => el.nonce),
-    ).toBeTruthy();
+    // Mermaid keeps its theme in the root's inline style, which CSP blocks unless it is set through CSSOM.
+    expect(await svg.evaluate((el) => (el as SVGSVGElement).style.getPropertyValue("--_mb"))).toBeTruthy();
   }
   expect(await page.evaluate(() => window.__raastaWebview.violations)).toEqual([]);
 });
