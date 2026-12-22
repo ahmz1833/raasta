@@ -69,6 +69,8 @@ const NO_SIBLING_INHERIT = new Set(["table", "table_row"]);
 
 const LTR_INLINE_ISLANDS = new Set(["math_inline", "raw_inline", "component_inline"]);
 
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform);
+
 const CARET_ASSOC_META = "rst-bidi-caret-assoc";
 
 type DecoSpec = [from: number, to: number, dir: TextDirection];
@@ -616,6 +618,24 @@ export function moveVisualHorizontal(
 export const moveLogicalHorizontal = moveVisualHorizontal;
 
 /**
+ * Word motion is native inside a block. Leaving the block from its logical edge follows the same
+ * rules as the plain arrows, so it always lands on the next block's paragraph edge.
+ */
+function moveWordAcrossBlocks(
+  state: EditorState,
+  key: "ArrowLeft" | "ArrowRight",
+  base: TextDirection,
+  options: { extend: boolean; repeat: boolean },
+): Transaction | "blocked" | null {
+  const ctx = state.selection.empty || options.extend ? caretContext(state, base) : null;
+  if (!ctx) return null;
+  const forward = (key === "ArrowRight") === (ctx.dir === "ltr");
+  const { parentOffset, parent } = state.selection.$head;
+  if (parentOffset !== (forward ? parent.content.size : 0)) return null;
+  return crossTextblock(state, base, ctx.dir, forward, options) ?? (ctx.mixed ? "blocked" : null);
+}
+
+/**
  * Home/End in a mixed segment. Returns `null` when the caret's visual row is not the segment's
  * first/last one, where the browser's row-based behaviour is the expected one.
  */
@@ -636,9 +656,7 @@ function moveToLineEdge(
   const here = rectOf(inner(ctx.stop));
   const there = rectOf(inner(target));
   if (here && there && !sameRow(here, there)) return null;
-  const outer = rectOf(target);
-  const wrapped = outer && there && !sameRow(outer, there);
-  return moveToStop(view.state, blockStart + seg.start, wrapped ? inner(target) : target, extend);
+  return moveToStop(view.state, blockStart + seg.start, target, extend);
 }
 
 function sameMarks(
@@ -721,6 +739,28 @@ function sameRow(a: CaretRect, b: CaretRect): boolean {
   return mid > b.top && mid < b.top + b.height;
 }
 
+/**
+ * A paragraph edge touches the outermost glyph of the embedded run on its row. That run may
+ * wrap, so its far end can be on another row and the row's own extreme has to be searched.
+ */
+function measureEdgeStopRect(
+  view: EditorView,
+  blockStart: number,
+  seg: SegmentInfo,
+  stop: VisualCaretStop,
+): CaretRect | null {
+  const { stops } = seg;
+  const step = stop.boundaryFlag === "left" ? 1 : -1;
+  const beside = step === 1 ? 1 : stops.length - 2;
+  const inner = caretStopAt(stops, stop.offset, stop.edge === "start" ? 1 : -1)!;
+  const row = inner.edge ? null : measureCaretStopRect(view, blockStart, seg, inner);
+  for (let i = beside; stops[i]?.runIndex === stops[beside]!.runIndex; i += step) {
+    const rect = measureCaretStopRect(view, blockStart, seg, stops[i]!);
+    if (rect && (!row || sameRow(rect, row))) return rect;
+  }
+  return row;
+}
+
 /** Measure exact viewport coordinates of a visual caret stop via the attached character's glyph rect. */
 function measureCaretStopRect(
   view: EditorView,
@@ -729,11 +769,7 @@ function measureCaretStopRect(
   stop: VisualCaretStop,
 ): CaretRect | null {
   if (typeof Range === "undefined" || typeof Range.prototype.getClientRects !== "function") return null;
-  // A paragraph edge touches the outermost glyph of the embedded run beside it.
-  if (stop.edge) {
-    const beside = seg.stops.at(stop.boundaryFlag === "left" ? 1 : -2)!;
-    return measureCaretStopRect(view, blockStart, seg, beside);
-  }
+  if (stop.edge) return measureEdgeStopRect(view, blockStart, seg, stop);
   const span = graphemeRangeForStop(seg.stops, stop);
   if (!span || span[0] >= span[1]) return null;
   const pmFrom = blockStart + seg.start + span[0];
@@ -838,7 +874,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
       host?.appendChild(overlay);
 
       let blinkToggle = false;
-      let pendingTargetX: { x: number; time: number } | null = null;
+      let pendingTargetX: { x: number; y?: number; time: number } | null = null;
       let rafId = 0;
 
       const hideOverlay = () => {
@@ -930,9 +966,17 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const segments = textblockSegments($c.parent, dir);
         const { seg } = segmentAtOffset(segments, $c.parentOffset);
         const rel = $c.parentOffset - seg.start;
+        const blockStart = $c.start();
+        // A click in the margin beyond an embedded run means the paragraph's edge, not a spot in that run.
+        for (const stop of consume && target.y !== undefined ? seg.stops : []) {
+          const r = stop.edge && measureCaretStopRect(editorView, blockStart, seg, stop);
+          if (!r || target.y! < r.top || target.y! > r.top + r.height) continue;
+          if (stop.boundaryFlag === "left" ? target.x >= r.x : target.x <= r.x) continue;
+          editorView.dispatch(moveToStop(state, blockStart + seg.start, stop, false));
+          return;
+        }
         const candidates = seg.stops.filter((s) => s.offset === rel);
         if (candidates.length < 2) return;
-        const blockStart = $c.start();
         let best: VisualCaretStop | null = null;
         let bestDist = Infinity;
         for (const cand of candidates) {
@@ -963,11 +1007,11 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
 
       let clickRafId = 0;
       const onMouseDown = (e: MouseEvent) => {
-        if (e.button === 0) pendingTargetX = { x: e.clientX, time: Date.now() };
+        if (e.button === 0) pendingTargetX = { x: e.clientX, y: e.clientY, time: Date.now() };
       };
       const onMouseUp = (e: MouseEvent) => {
         if (e.button !== 0) return;
-        pendingTargetX = { x: e.clientX, time: Date.now() };
+        pendingTargetX = { x: e.clientX, y: e.clientY, time: Date.now() };
         if (!win) {
           disambiguateTargetX(true);
           return;
@@ -1030,11 +1074,20 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         if (event.isComposing || view.composing) return false;
         const base = ctx.getOptions().dir;
         const { key, shiftKey: extend, repeat } = event;
-        if (event.ctrlKey || event.altKey || event.metaKey) return false;
+        const { ctrlKey, altKey, metaKey } = event;
+        const modifiers = [ctrlKey && "ctrl", altKey && "alt", metaKey && "meta"].filter(Boolean).join("+");
+        const arrow = key === "ArrowLeft" || key === "ArrowRight";
         let tr: Transaction | "blocked" | null = null;
-        if (key === "Home" || key === "End") tr = moveToLineEdge(view, base, key === "Home" ? "start" : "end", extend);
-        else if (key === "ArrowLeft" || key === "ArrowRight")
-          tr = moveVisualHorizontal(view.state, key, base, { extend, repeat });
+        if (arrow && modifiers === (IS_MAC ? "alt" : "ctrl"))
+          tr = moveWordAcrossBlocks(view.state, key, base, { extend, repeat });
+        else if (arrow && IS_MAC && modifiers === "meta") {
+          // macOS keyboards have no Home/End; Cmd+arrow is the visual side of the line.
+          const ltr = directionAt(view.state, view.state.selection.head, base) === "ltr";
+          tr = moveToLineEdge(view, base, (key === "ArrowRight") === ltr ? "end" : "start", extend);
+        } else if (modifiers) return false;
+        else if (key === "Home" || key === "End")
+          tr = moveToLineEdge(view, base, key === "Home" ? "start" : "end", extend);
+        else if (arrow) tr = moveVisualHorizontal(view.state, key, base, { extend, repeat });
         if (!tr) return false;
         if (tr !== "blocked") view.dispatch(tr);
         return true;
