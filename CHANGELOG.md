@@ -2,8 +2,38 @@
 
 ## Unreleased
 
+## [v0.9.0](https://github.com/ahmz1833/raasta/releases/tag/v0.9.0) — 2026-12-23
+
 - Changes between two documents: `createDiff` shows them as formatted text, on one page or side by side, and `renderDiffToHtml` does the same without a browser. Removed words never disturb the order of mixed Persian and English text.
 - Tab key: with `features.tabIndents`, Tab stays in the text instead of moving to the next control on the page. It is off by default.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- show the changes between two documents ([f2a2a16](https://github.com/ahmz1833/raasta/commit/f2a2a161e29ffaef64d380488f580fb4dd58d459))
+- start marked changes with a word and add a changelog entry ([a543722](https://github.com/ahmz1833/raasta/commit/a543722c64b62b2b87c265eb2826437cbffb2ce2))
+- add a toolbar and clearer marks to the diff view ([6f1c402](https://github.com/ahmz1833/raasta/commit/6f1c40290b31e9bbd1e43ce69943305c7850bf21))
+- add a view of the changes between two documents ([845a7e5](https://github.com/ahmz1833/raasta/commit/845a7e51ece05d3b7bf9e87e9fe98e57e31218f9))
+- keep Tab in the text with features.tabIndents ([9917b3a](https://github.com/ahmz1833/raasta/commit/9917b3a55d0589613762cf9a31be2538ce980928))
+
+### Fixes
+
+- word marks in long changes, and other diff review points ([4e45421](https://github.com/ahmz1833/raasta/commit/4e454213077aec522fc97aaaf4c85386f944a5b2))
+- keep Tab and Shift+Tab in the text in VS Code ([ee6ae0e](https://github.com/ahmz1833/raasta/commit/ee6ae0e77fb2c34388ef7507712cab32eb25c911))
+
+### Other changes
+
+- describe the Tab key option ([086856a](https://github.com/ahmz1833/raasta/commit/086856a0cc601db641ae3f2dee2b183fb91d68d8))
+- document the diff view ([d6271e9](https://github.com/ahmz1833/raasta/commit/d6271e9715d295af2b7c5ef464a91a88f5a06585))
+- document text size and line spacing variables ([d08c078](https://github.com/ahmz1833/raasta/commit/d08c078799de4ed6d32c6fd06cb4cbc18cb9bc56))
+- add Persian documentation ([fe77b0b](https://github.com/ahmz1833/raasta/commit/fe77b0b0872ef9169de50025ed3b79727e5b00f1))
+- add Persian documentation ([ef22035](https://github.com/ahmz1833/raasta/commit/ef22035b0ee3585b87e0b5f1c7642b4317904a2f))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.8.0...v0.9.0)
+
+</details>
 
 ## [v0.8.0](https://github.com/ahmz1833/raasta/releases/tag/v0.8.0) — 2026-12-23
 
