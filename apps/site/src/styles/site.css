@@ -1558,6 +1558,13 @@
 }
 
 /* X-ray */
+.bug-note {
+  max-width: 75ch;
+  margin-block-start: 1.25rem;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
 .xray {
   margin-block-start: clamp(2.5rem, 2rem + 2vw, 4rem);
   display: grid;

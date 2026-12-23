@@ -196,6 +196,11 @@ export const sourceCss = `@layer raasta {
   .rst-source .cm-editor.rst-source-mono .cm-content {
     font-size: 0.94em;
   }
+  /* In a layer, !important also beats the unlayered !important rules of browser extensions that force a direction. */
+  .rst-source .cm-content { direction: inherit !important; }
+  .rst-source .cm-line { text-align: start !important; unicode-bidi: isolate !important; }
+  .rst-source .cm-line[data-rst-dir="rtl"] { direction: rtl !important; }
+  .rst-source :is(.cm-line[data-rst-dir="ltr"], .rst-isolate) { direction: ltr !important; }
   .rst-source[data-readonly="true"] .cm-cursor {
     display: none;
   }

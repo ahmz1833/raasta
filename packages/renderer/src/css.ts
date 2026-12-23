@@ -49,6 +49,9 @@ const CONTENT_CSS = /* css */ `
 .rst-content .rst-code-block, .rst-content pre, .rst-content table, .rst-content .rst-table-frame, .rst-content .rst-math-display,
 .rst-content .rst-component, .rst-content .rst-mermaid { margin-block: 1.5em 1.15em; }
 .rst-content [dir] { unicode-bidi: isolate; }
+/* In a layer, !important also beats the unlayered !important rules of browser extensions that force a direction. */
+.rst-content [dir="rtl"] { direction: rtl !important; }
+.rst-content :is([dir="ltr"], code, .katex) { direction: ltr !important; }
 .rst-content p, .rst-content li, .rst-content td, .rst-content th,
 .rst-content h1, .rst-content h2, .rst-content h3, .rst-content h4, .rst-content h5, .rst-content h6 {
   text-align: start;

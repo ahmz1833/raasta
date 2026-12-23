@@ -228,7 +228,7 @@ function compute(node: PMNode, inherited: TextDirection): Computed {
 
 function makeDecos(r: Computed, offset: number): Decoration[] {
   const out: Decoration[] = r.decos.map(([f, t, d]) =>
-    Decoration.node(f + offset, t + offset, { dir: d }, { rstDir: d }),
+    Decoration.node(f + offset, t + offset, { dir: d, "data-rst-dir": d }, { rstDir: d }),
   );
   for (const [f, t] of r.inlines) {
     out.push(

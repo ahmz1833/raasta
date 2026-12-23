@@ -33,6 +33,17 @@ export const wysiwygCoreCss = /* css */ `
   unicode-bidi: plaintext;
   text-align: start;
 }
+/* In a layer, !important also beats the unlayered !important rules of browser extensions that force a direction. */
+.rst-wysiwyg :is(.ProseMirror, .ProseMirror *)[data-rst-dir] { unicode-bidi: isolate !important; }
+.rst-wysiwyg :is(.ProseMirror, .ProseMirror *)[data-rst-dir="rtl"] { direction: rtl !important; }
+.rst-wysiwyg :is(.ProseMirror, .ProseMirror *)[data-rst-dir="ltr"],
+.rst-wysiwyg .ProseMirror :is(code, .rst-ltr-isolate, .rst-math-inline),
+.rst-wysiwyg .rst-island,
+.rst-wysiwyg .rst-island :is(.cm-editor, .cm-scroller, .cm-content, .cm-line, .rst-mermaid-preview) { direction: ltr !important; }
+.rst-wysiwyg .rst-island .cm-line { text-align: left !important; }
+.rst-wysiwyg :is(.rst-island-header, .rst-island-editor, .rst-callout-header, .rst-callout-body, .rst-component-body, .rst-component-children, .rst-task-content) { direction: inherit !important; }
+/* The "Auto RTL/LTR Switcher" extension marks the editor with data-auto-dir and aligns every block to one side. */
+.rst-wysiwyg .ProseMirror[data-auto-dir] [data-rst-dir]:not([data-align]) { text-align: start !important; }
 .rst-wysiwyg .ProseMirror p { margin-block: 0.95em 0.85em; }
 .rst-wysiwyg[data-rst-justify] .ProseMirror p:not(:where(table *)) { text-align: justify; text-align-last: start; }
 .rst-wysiwyg .ProseMirror :is(h2, h3, h4, h5, h6) { font-weight: 700; }

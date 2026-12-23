@@ -233,7 +233,7 @@ function lineDeco(info: LineInfo): Decoration {
           : "rst-line-prose";
   const key = `${info.dir}|${cls}`;
   let deco = lineDecoCache.get(key);
-  if (!deco) lineDecoCache.set(key, (deco = Decoration.line({ class: cls, attributes: { dir: info.dir } })));
+  if (!deco) lineDecoCache.set(key, (deco = Decoration.line({ class: cls, attributes: { dir: info.dir, "data-rst-dir": info.dir } })));
   return deco;
 }
 

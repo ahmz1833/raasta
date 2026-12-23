@@ -97,6 +97,8 @@ export const en = {
   "persian.pasteButton": "Paste Arabic text into both",
   "persian.pasteHint": "or copy the sample and paste it yourself",
   "persian.copySample": "Copy sample",
+  "persian.extensions":
+    "Using a browser extension that fixes right-to-left text? Raasta already sets the direction of every line, and some extensions can interfere with it. If text or the caret looks wrong, turn the extension off for this site.",
   "persian.tryHint": "Click into either side and type.",
 
   "xray.kicker": "BiDi X-ray",
