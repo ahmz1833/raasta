@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Browser extensions that force a text direction no longer override the direction of each paragraph, list item, table cell, code block and source line. Extensions that rewrite paragraphs in the visual editor no longer cause an endless loop or move the caret while you type.
+
 ## [v0.6.1](https://github.com/ahmz1833/raasta/releases/tag/v0.6.1) — 2026-12-22
 
 - Mermaid is updated from 12 to 13, which gives diagrams a new default look in light and dark themes.

@@ -5,6 +5,17 @@ import type { WysiwygPluginContext } from "../ux/contract.js";
 import { h } from "./dom.js";
 import { hasTaskItems } from "../schema.js";
 
+/**
+ * Browser extensions write `dir` and `style` on editor blocks. Redrawing the block for that makes
+ * them write again, without end; the `data-rst-dir` styles keep the direction right instead.
+ */
+const ignoreMutation = (mutation: ViewMutationRecord) => mutation.type === "attributes";
+
+export function blockView(node: PMNode, view: EditorView): NodeView {
+  const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
+  return { dom, contentDOM, ignoreMutation };
+}
+
 // ProseMirror reuses the list DOM when editing across a numbering boundary such as 99 to 100.
 export function orderedListView(node: PMNode, view: EditorView): NodeView {
   const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
@@ -17,7 +28,7 @@ export function orderedListView(node: PMNode, view: EditorView): NodeView {
   };
   resize(node.childCount);
   return {
-    dom, contentDOM,
+    dom, contentDOM, ignoreMutation,
     update(next) {
       if (!node.sameMarkup(next)) return false;
       resize(next.childCount);
@@ -29,7 +40,7 @@ export function orderedListView(node: PMNode, view: EditorView): NodeView {
 export function bulletListView(node: PMNode, view: EditorView): NodeView {
   const { dom, contentDOM } = DOMSerializer.renderSpec(view.dom.ownerDocument, node.type.spec.toDOM!(node));
   return {
-    dom, contentDOM,
+    dom, contentDOM, ignoreMutation,
     update(next) {
       if (!node.sameMarkup(next)) return false;
       const list = dom as HTMLElement;

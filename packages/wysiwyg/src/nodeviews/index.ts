@@ -4,7 +4,7 @@ import { CalloutView } from "./callout.js";
 import { CodeIslandView, ISLAND_TYPES } from "./code-island.js";
 import { ComponentBlockView, ComponentInlineView } from "./component.js";
 import { ImageView } from "./image.js";
-import { bulletListView, ListItemView, orderedListView } from "./list-item.js";
+import { blockView, bulletListView, ListItemView, orderedListView } from "./list-item.js";
 import { MathInlineView } from "./math-inline.js";
 import { RawInlineView } from "./raw-inline.js";
 
@@ -21,6 +21,11 @@ export { renderTex } from "./katex.js";
 /** Fresh constructor map; passing a new object to `setProps` makes PM rebuild every node view. */
 export function createNodeViews(pctx: WysiwygPluginContext): Record<string, NodeViewConstructor> {
   const views: Record<string, NodeViewConstructor> = {
+    paragraph: blockView,
+    heading: blockView,
+    blockquote: blockView,
+    table_cell: blockView,
+    table_header: blockView,
     callout: (node, view, getPos) => new CalloutView(node, view, getPos, pctx),
     component_block: (node, view, getPos) => new ComponentBlockView(node, view, getPos, pctx),
     component_inline: (node, view, getPos) => new ComponentInlineView(node, view, getPos, pctx),

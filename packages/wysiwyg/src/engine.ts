@@ -108,6 +108,7 @@ class WysiwygEngine implements EditorEngine {
     return {
       class: "rst-wysiwyg-content",
       dir: o.dir,
+      "data-rst-dir": o.dir,
       lang: o.contentLanguage,
       spellcheck: String(o.features.spellcheck),
       role: "textbox",

@@ -68,6 +68,7 @@ Raasta starts with an English, left-to-right interface. Line numbers begin on th
 - **Ctrl+Shift+D** (Cmd+Shift+D on macOS) cycles through the opposite direction, the natural direction forced explicitly, then Auto. The icon follows the caret. A forced direction writes one LRM or RLM after the Markdown prefix. Auto removes that mark.
 - **Shift+Space** inserts a zero-width non-joiner. `features.showInvisibles` reveals invisible characters. Persian paste normalization defaults to on for Persian documents and protects code, URLs, math and JSX props.
 - Automatic line numbers use the document's prose as a whole. Select **Left**, **Right** or **Auto** in Source view options, or change the layout at runtime. With Auto, `--rst-line-number-direction: rtl` places numbers on the right and `ltr` on the left. Explicit layout settings take precedence.
+- Browser extensions that fix right-to-left pages, such as Auto RTL/LTR Switcher, also try to set the direction of text in the editor. Raasta keeps its own direction for each block, but some extensions can still interfere. If text or the caret looks wrong, turn the extension off for that site.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./docs/images/persian-half-space.png">
