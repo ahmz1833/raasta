@@ -16,6 +16,7 @@ import { closeHistory, history, redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
 import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from "prosemirror-state";
+import { ReplaceStep } from "prosemirror-transform";
 import { EditorView } from "prosemirror-view";
 import {
   blockIndexAtLine,
@@ -45,6 +46,49 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
     if (/(auto|scroll|overlay)/.test(style.overflowY) && n.scrollHeight > n.clientHeight) return n;
   }
   return null;
+}
+
+/**
+ * Turns `tr.doc` into `next` and returns where the change ends, or null when they are equal.
+ * Replacing whole blocks would push a caret out of the paragraph being edited, so the
+ * replacement is narrowed to the differing content whenever that reproduces `next` exactly.
+ */
+function replaceDifference(tr: Transaction, next: PMNode): number | null {
+  const cur = tr.doc;
+  const from = cur.content.findDiffStart(next.content);
+  const ends = cur.content.findDiffEnd(next.content);
+  if (from === null || !ends) return null;
+  // Repeated content ("aa" → "aaa") makes the common prefix and suffix overlap.
+  const overlap = Math.max(0, from - Math.min(ends.a, ends.b));
+  const to = ends.a + overlap;
+  const end = ends.b + overlap;
+  try {
+    const step = new ReplaceStep(from, to, next.slice(from, end));
+    if (step.apply(cur).doc?.eq(next)) {
+      tr.step(step);
+      return end;
+    }
+  } catch {
+    /* The two sides cut at different depths; replace the blocks instead. */
+  }
+
+  let start = 0;
+  const max = Math.min(cur.childCount, next.childCount);
+  while (start < max && cur.child(start).eq(next.child(start))) start++;
+  let endCur = cur.childCount;
+  let endNext = next.childCount;
+  while (endCur > start && endNext > start && cur.child(endCur - 1).eq(next.child(endNext - 1))) {
+    endCur--;
+    endNext--;
+  }
+  let blockFrom = 0;
+  for (let i = 0; i < start; i++) blockFrom += cur.child(i).nodeSize;
+  let blockTo = blockFrom;
+  for (let i = start; i < endCur; i++) blockTo += cur.child(i).nodeSize;
+  const nodes: PMNode[] = [];
+  for (let i = start; i < endNext; i++) nodes.push(next.child(i));
+  tr.replaceWith(blockFrom, blockTo, nodes);
+  return blockFrom + nodes.reduce((size, node) => size + node.nodeSize, 0);
 }
 
 class WysiwygEngine implements EditorEngine {
@@ -210,34 +254,18 @@ class WysiwygEngine implements EditorEngine {
   }
 
   /**
-   * Minimal external update (e.g. a host file changed on disk): only top-level
-   * blocks that differ are replaced, so the selection, node views and history
-   * survive, and untouched nodes are re-pointed at their new source ranges.
+   * Minimal external update (e.g. a host file changed on disk): only the content
+   * that differs is replaced, so the selection, node views and history survive,
+   * and untouched nodes are re-pointed at their new source ranges.
    */
   private applyExternal(value: string) {
     if (value === this.getValue()) return;
     const parsed = parseDocument(value, this.bridge());
     const cur = this.view.state.doc;
     const next = parsed.doc;
-    let start = 0;
-    const max = Math.min(cur.childCount, next.childCount);
-    while (start < max && cur.child(start).eq(next.child(start))) start++;
-    let endCur = cur.childCount;
-    let endNext = next.childCount;
-    while (endCur > start && endNext > start && cur.child(endCur - 1).eq(next.child(endNext - 1))) {
-      endCur--;
-      endNext--;
-    }
-    let from = 0;
-    for (let i = 0; i < start; i++) from += cur.child(i).nodeSize;
-    let to = from;
-    for (let i = start; i < endCur; i++) to += cur.child(i).nodeSize;
-    const nodes: PMNode[] = [];
-    for (let i = start; i < endNext; i++) nodes.push(next.child(i));
-
     // A keystroke immediately after a host update must not undo the entire loaded document.
     const tr = closeHistory(this.view.state.tr).setMeta(SILENT, true);
-    if (from !== to || nodes.length) tr.replaceWith(from, to, nodes);
+    replaceDifference(tr, next);
     // Rebuild the map before dispatch so listeners pulling getValue() see the new source.
     const map = parsed.sourceMap;
     const doc = tr.doc;

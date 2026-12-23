@@ -185,6 +185,37 @@ describe("wysiwyg engine", () => {
     expect(engine.getValue()).toBe("_الف_\n\nب تغییر\n\nج\n");
   });
 
+  it("setValue keeps the caret inside the paragraph that changed", () => {
+    const { engine, view } = setup("# الف\n\nAlpha line here.\n\nپایان\n");
+    const caret = () => {
+      const { $head } = view.state.selection;
+      const text = $head.parent.textContent;
+      return `${text.slice(0, $head.parentOffset)}|${text.slice($head.parentOffset)}`;
+    };
+    engine.setCursorLine(3);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.from + 6)));
+    expect(caret()).toBe("Alpha |line here.");
+    engine.setValue("# الف\n\nxx Alpha line here.\n\nپایان\n");
+    engine.setValue("# الف\n\nxx Alpha line **here**.\n\nپایان\n");
+    expect(caret()).toBe("xx Alpha |line here.");
+    engine.setValue("# الف\n\nxx Alpha line **here**, aaa.\n\nپایان\n");
+    engine.setValue("# الف\n\nxx Alpha line **here**, aaaa.\n\nپایان\n");
+    expect(caret()).toBe("xx Alpha |line here, aaaa.");
+    expect(engine.getValue()).toBe("# الف\n\nxx Alpha line **here**, aaaa.\n\nپایان\n");
+  });
+
+  it("setValue reproduces structural changes exactly", () => {
+    const docs = ["- a\n- b\n\nend\n", "- a\n  - b\n\nend\n", "> - a\n\nend\n", "a\n\nend\n", "", "| a | b |\n|---|---|\n| 1 | 2 |\n", "| a |\n|---|\n| 1 |\n\n```js\nx\n```\n"];
+    const { engine, view } = setup("start\n");
+    for (const from of docs)
+      for (const to of docs) {
+        engine.setValue(from);
+        engine.setValue(to);
+        expect(engine.getValue()).toBe(to);
+        expect(view.state.doc.eq(setup(to).view.state.doc)).toBe(true);
+      }
+  });
+
   it("keeps unparseable content as a raw island", () => {
     const { engine, view } = setup("# x\n\n<Broken\n");
     expect(view.state.doc.firstChild!.type.name).toBe("raw_block");
