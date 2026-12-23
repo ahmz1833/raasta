@@ -24,6 +24,8 @@ export interface BuildState {
   entries: Entry[];
   /** Pending async `resolveUrl` results, referenced by `data-rst-src="<nonce>:<i>"`. */
   images: Promise<string>[];
+  /** The addresses that `images` were resolved from. */
+  imageSources: string[];
   hasRaw: boolean;
 }
 
@@ -32,7 +34,7 @@ export function newState(ctx: RenderContext): BuildState {
   const c = globalThis.crypto;
   if (c?.getRandomValues) for (const n of c.getRandomValues(new Uint32Array(2))) nonce += n.toString(36);
   else nonce = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  return { ctx, nonce, entries: [], images: [], hasRaw: false };
+  return { ctx, nonce, entries: [], images: [], imageSources: [], hasRaw: false };
 }
 
 function placeholder(st: BuildState, entry: Entry): string {
@@ -293,6 +295,7 @@ function resolveImages(tree: Nodes, resolve: NonNullable<RenderContext["resolveU
     else if (r && mode === "html") Promise.resolve(r).catch(() => {});
     else if (r) {
       st.images.push(Promise.resolve(r));
+      st.imageSources.push(src);
       tree.properties.dataRstSrc = `${st.nonce}:${st.images.length - 1}`;
       delete tree.properties.src;
     }

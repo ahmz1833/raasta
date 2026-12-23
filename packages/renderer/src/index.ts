@@ -12,6 +12,7 @@ import { hastToFragment, hydrate } from "./dom.js";
 
 export type { RenderOptions } from "./options.js";
 export { createPreview, type PreviewHandle } from "./preview.js";
+export { createDiff, renderDiffToHtml, type DiffHandle, type DiffInput, type DiffOptions, type DiffSummary } from "./diff-view.js";
 export { codeCopyCss, createCodeCopyButton } from "./code-copy.js";
 export { blockSpacing, listMarkerCss, orderedMarkerDigits } from "./lists.js";
 export { rendererCss, buildRendererCss, katexCss, KATEX_FONTS_CDN } from "./css.js";

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changes between two documents: `createDiff` shows them as formatted text, on one page or side by side, and `renderDiffToHtml` does the same without a browser. Removed words never disturb the order of mixed Persian and English text.
+
 ## [v0.8.0](https://github.com/ahmz1833/raasta/releases/tag/v0.8.0) — 2026-12-23
 
 - Zoom and line spacing: change them in the toolbar's **View options** menu, now available in every mode, or with the `layout.zoom` and `layout.lineSpacing` options. A new `layoutChange` event lets a host save the choice.
