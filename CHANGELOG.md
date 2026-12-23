@@ -2,10 +2,43 @@
 
 ## Unreleased
 
+## [v0.7.0](https://github.com/ahmz1833/raasta/releases/tag/v0.7.0) — 2026-12-23
+
 - A host can own undo and redo with the new `history` option, and `setValue(text, { revealChange: true })` moves the caret to what changed.
 - The caret stays in place in visual mode when the host changes the paragraph it is in.
 - Switching modes no longer scrolls the page around the editor.
 - `VSCODE_THEME` also covers focus, shadows, borders and line highlighting.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- map focus, shadows, borders and line highlight to VS Code themes ([24b0a01](https://github.com/ahmz1833/raasta/commit/24b0a01e6d2f65348554cc47bf04ab38966950da))
+- let the host own undo history ([12b4a6d](https://github.com/ahmz1833/raasta/commit/12b4a6dbd159d7d2a76f353fee703abcd2cef2d1))
+- let setValue move the caret to the change ([bb537f5](https://github.com/ahmz1833/raasta/commit/bb537f56a35c737a1ace8573e2b120747079d1c2))
+
+### Fixes
+
+- keep lines visible in VS Code themes with dark panel borders ([0da927b](https://github.com/ahmz1833/raasta/commit/0da927bd18075a891c8bfc0ceca2a6be0808f09c))
+- keep the caret in place when the host changes its paragraph ([aaa55f1](https://github.com/ahmz1833/raasta/commit/aaa55f1891b535e26562099864e9a771f1def717))
+- keep the host page still when switching modes ([4c4045d](https://github.com/ahmz1833/raasta/commit/4c4045d280ebf179b8075f4e23c2d153441f74d4))
+- keep the host page still when switching modes ([a60ef0a](https://github.com/ahmz1833/raasta/commit/a60ef0a6c0673e167e284f9d155c3f1a768834b4))
+- open the Lab settings panel in Persian (#18) ([7c69311](https://github.com/ahmz1833/raasta/commit/7c693112cb6c5bdd9581036003ec48ae17b3ed6b))
+
+### Other changes
+
+- present the released VS Code extension ([0675666](https://github.com/ahmz1833/raasta/commit/067566604155fae9cc11e3c0998bc8ffb70e1675))
+- present the released VS Code extension ([c1bf783](https://github.com/ahmz1833/raasta/commit/c1bf78370521c97909db504e3b8485d2b571e984))
+- describe host-owned undo and revealChange ([3ed1b74](https://github.com/ahmz1833/raasta/commit/3ed1b7488c999527c6a71923cf5f5a9fb26db726))
+- move to raastaeditor.ir ([2dec583](https://github.com/ahmz1833/raasta/commit/2dec5832652f2773921ecbc92cac4816de490f13))
+- move to raastaeditor.ir ([89bf0c6](https://github.com/ahmz1833/raasta/commit/89bf0c684b3cfdd201487f0ece75871ff90909b5))
+- add the documentation site ([f733764](https://github.com/ahmz1833/raasta/commit/f733764478af432a988cfd5c8ac395c859913eb9))
+- add the documentation site ([5af607f](https://github.com/ahmz1833/raasta/commit/5af607f06369fa6c466737a8093a7ac86c09f95c))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.6.2...v0.7.0)
+
+</details>
 
 ## [v0.6.2](https://github.com/ahmz1833/raasta/releases/tag/v0.6.2) — 2026-12-23
 
