@@ -1,4 +1,5 @@
 import { codeTokenCss } from "@raasta/core/code";
+import { DIFF_CSS } from "./diff-css.js";
 import { codeCopyCss } from "./code-copy.js";
 import { blockSpacing, listMarkerCss } from "./lists.js";
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
@@ -389,7 +390,7 @@ ${codeTokenCss(".rst-content pre code")}
  * `katex/dist/fonts` (e.g. a VS Code `asWebviewUri`), or `false` to omit the `@font-face` rules.
  */
 export function buildRendererCss(fontBaseUrl?: string | false): string {
-  return `@layer raasta {\n${katexCss(fontBaseUrl)}\n${CONTENT_CSS}}\n`;
+  return `@layer raasta {\n${katexCss(fontBaseUrl)}\n${CONTENT_CSS}${DIFF_CSS}}\n`;
 }
 
 /** Default stylesheet; KaTeX fonts are the copies bundled with this package (see `katexCss`). */

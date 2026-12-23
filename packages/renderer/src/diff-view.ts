@@ -1,0 +1,243 @@
+import type { Element, ElementContent, Root as HastRoot } from "hast";
+import type { Root } from "mdast";
+import { toHtml } from "hast-util-to-html";
+import { align } from "./diff-align.js";
+import { TreeDiff, type DiffRow } from "./diff.js";
+import { destroyMounted, hastToFragment, hydrate, type MountedComponent } from "./dom.js";
+import { resolveRenderContext, type RenderContext, type RenderOptions } from "./options.js";
+import { buildHast, newState, parseInput, wrap, type BuildState } from "./render.js";
+
+export interface DiffInput {
+  original: string;
+  modified: string;
+}
+
+export interface DiffOptions extends RenderOptions {
+  /** One text with both versions, or the two versions side by side. Default `unified`. */
+  layout?: "unified" | "split";
+  /** Unchanged blocks to keep around each change. The rest is folded. `false` shows everything. Default 2. */
+  context?: number | false;
+}
+
+export interface DiffSummary {
+  /** Changed places that `next()` and `previous()` visit. */
+  changes: number;
+  /** Changes in the source that the rendered text does not show, such as front matter. */
+  hidden: number;
+}
+
+export interface DiffHandle {
+  readonly dom: HTMLElement;
+  readonly summary: DiffSummary;
+  update(input: DiffInput): void;
+  setOptions(options: DiffOptions): void;
+  /** Scroll to the next change and return its number, starting at 1, or 0 when there is none. */
+  next(): number;
+  previous(): number;
+  destroy(): void;
+}
+
+interface Comparison {
+  diff: TreeDiff;
+  rows: DiffRow[];
+  state: BuildState;
+  hidden: number;
+}
+
+function compare({ original, modified }: DiffInput, ctx: RenderContext, mode: "html" | "dom"): Comparison {
+  // Both versions share the state, so that one pass can fill in the formulas and components of either.
+  const state = newState(ctx);
+  const trees = [parseInput(original, ctx), parseInput(modified, ctx)] as const;
+  const [a, b] = trees.map((tree) => buildHast(tree, ctx, mode, ctx.dir, state).tree) as [HastRoot, HastRoot];
+  const diff = new TreeDiff({
+    locale: ctx.locale,
+    messages: ctx.messages,
+    resolve(placeholder) {
+      const index = Number(placeholder.slice(placeholder.indexOf(":") + 1));
+      const entry = state.entries[index];
+      return JSON.stringify(entry?.kind === "component" ? [entry.spec.name, entry.props] : (entry ?? state.imageSources[index]));
+    },
+  });
+  const rows = diff.rows(a, b);
+  return { diff, rows, state, hidden: hiddenChanges({ original, modified }, trees, rows) };
+}
+
+const UNSEEN = new Set(["yaml", "toml", "definition", "html"]);
+
+function hiddenChanges({ original, modified }: DiffInput, trees: readonly [Root, Root], rows: DiffRow[]): number {
+  if (original === modified) return 0;
+  const [a, b] = [original.split("\n"), modified.split("\n")];
+  const slice = (lines: string[], el: Element) =>
+    lines.slice(Number(el.properties.dataSourceLine) - 1, Number(el.properties.dataSourceEndLine)).join("\n");
+  let hidden = rows.filter((row) => {
+    if (row.status !== "same" || row.old!.properties.dataSourceLine == null) return false;
+    return slice(a, row.old!) !== slice(b, row.new!);
+  }).length;
+  const unseen = (tree: Root, source: string) =>
+    tree.children
+      .filter((node) => UNSEEN.has(node.type) && (node.type !== "html" || /^<!--/.test(node.value)))
+      .map((node) => source.slice(node.position?.start.offset, node.position?.end.offset));
+  const [x, y] = [unseen(trees[0], original), unseen(trees[1], modified)];
+  hidden += Math.max(x.length, y.length) - align(x, y).length;
+  return hidden || rows.some((row) => row.status !== "same") ? hidden : 1;
+}
+
+const box = (className: string, children: ElementContent[], properties: Element["properties"] = {}): Element => ({
+  type: "element",
+  tagName: "div",
+  properties: { className: [className], ...properties },
+  children,
+});
+
+function rowTree({ diff }: Comparison, row: DiffRow, layout: "unified" | "split"): Element {
+  const children =
+    layout === "unified"
+      ? diff.render(row, "unified")
+      : (["old", "new"] as const).map((side) => box("rst-diff-cell", diff.render(row, side)));
+  return box("rst-diff-row", children, { dataStatus: row.status });
+}
+
+const heads = (ctx: RenderContext) =>
+  box("rst-diff-heads", (["before", "after"] as const).map((key) => box("rst-diff-head", [{ type: "text", value: ctx.messages[`diff.${key}`]! }])));
+
+function contextOf(options: DiffOptions): DiffOptions {
+  return { target: "editor", ...options, sourceLines: true, wrapper: true };
+}
+
+/** The changes between two documents as HTML, for pages without scripts. Nothing is folded. */
+export function renderDiffToHtml(input: DiffInput, options: DiffOptions = {}): string {
+  const ctx = resolveRenderContext(contextOf(options));
+  const layout = options.layout ?? "unified";
+  const result = compare(input, ctx, "html");
+  const rows = result.rows.map((row) => rowTree(result, row, layout));
+  const tree = wrap({ type: "root", children: layout === "split" ? [heads(ctx), ...rows] : rows }, ctx);
+  return toHtml(box("rst-diff", tree.children as ElementContent[], { dataLayout: layout }));
+}
+
+/** A read-only view of the changes between two documents. */
+export function createDiff(container: HTMLElement, options: DiffOptions = {}): DiffHandle {
+  const doc = container.ownerDocument;
+  let opts = options;
+  let ctx = resolveRenderContext(contextOf(opts));
+  let input: DiffInput | null = null;
+  let result: Comparison | null = null;
+  let mounted: MountedComponent[] = [];
+  let summary: DiffSummary = { changes: 0, hidden: 0 };
+  let current = -1;
+  /** Folds that the reader opened, which stay open while the document changes. */
+  const opened = new Set<string>();
+
+  const dom = doc.createElement("div");
+  dom.className = "rst-diff";
+  dom.tabIndex = 0;
+  const content = doc.createElement("div");
+  content.className = "rst-content";
+  dom.append(content);
+  container.append(dom);
+
+  const layout = () => opts.layout ?? "unified";
+
+  function build(trees: Element[]): DocumentFragment {
+    const fragment = hastToFragment({ type: "root", children: trees }, doc);
+    for (const el of fragment.querySelectorAll<HTMLElement>("[data-rst-diff-note]")) el.title = el.dataset.rstDiffNote!;
+    mounted.push(...hydrate(fragment, result!.state, doc));
+    return fragment;
+  }
+
+  function fold(rows: DiffRow[]): HTMLElement {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = "rst-diff-fold";
+    const count = new Intl.NumberFormat(ctx.locale).format(rows.length);
+    button.textContent = ctx.messages["diff.unchanged"]!.replace("{count}", count);
+    button.addEventListener("click", () => {
+      opened.add(result!.diff.key(rows[0]!.new!));
+      button.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
+    });
+    return button;
+  }
+
+  function render(): void {
+    if (!input) return;
+    const top = dom.scrollTop;
+    destroyMounted(mounted);
+    mounted = [];
+    current = -1;
+    dom.dataset.layout = layout();
+    dom.setAttribute("aria-label", ctx.messages["diff.label"]!);
+    content.dir = ctx.dir;
+    if (ctx.lang) content.lang = ctx.lang;
+    result = compare(input, ctx, "dom");
+    const { rows, diff, hidden } = result;
+    const out = doc.createDocumentFragment();
+    if (layout() === "split") out.append(build([heads(ctx)]));
+    const context = opts.context ?? 2;
+    for (let i = 0; i < rows.length; ) {
+      let end = i;
+      while (end < rows.length && rows[end]!.status === "same") end++;
+      const from = i ? i + Number(context) : 0;
+      const to = end < rows.length ? end - Number(context) : end;
+      // A fold that hides a single block saves no space.
+      const folds = context !== false && to - from > 1 && !opened.has(diff.key(rows[from]!.new!));
+      const show = (a: number, b: number) => b > a && out.append(build(rows.slice(a, b).map((row) => rowTree(result!, row, layout()))));
+      if (folds) {
+        show(i, from);
+        out.append(fold(rows.slice(from, to)));
+        show(to, end);
+      } else show(i, end);
+      for (i = end; i < rows.length && rows[i]!.status !== "same"; i++) show(i, i + 1);
+    }
+    if (rows.every((row) => row.status === "same")) {
+      const empty = doc.createElement("p");
+      empty.className = "rst-diff-empty";
+      empty.textContent = ctx.messages["diff.same"]!;
+      out.prepend(empty);
+    }
+    content.replaceChildren(out);
+    dom.scrollTop = top;
+    summary = { changes: stops().length, hidden };
+  }
+
+  /** A removed block and the one that replaces it are one stop. */
+  function stops(): HTMLElement[] {
+    const status = (el: globalThis.Element | null) => (el as HTMLElement | null)?.dataset.status;
+    return [...content.querySelectorAll<HTMLElement>(":scope > .rst-diff-row:not([data-status='same'])")].filter(
+      (el) => !(status(el) === "added" && status(el.previousElementSibling) === "removed"),
+    );
+  }
+
+  function visit(step: 1 | -1): number {
+    const list = stops();
+    if (!list.length) return 0;
+    list[current]?.removeAttribute("data-current");
+    current = current < 0 ? (step > 0 ? 0 : list.length - 1) : (current + step + list.length) % list.length;
+    const el = list[current]!;
+    el.setAttribute("data-current", "");
+    const offset = el.getBoundingClientRect().top - dom.getBoundingClientRect().top;
+    dom.scrollTop += offset - dom.clientHeight / 4;
+    return current + 1;
+  }
+
+  return {
+    dom,
+    get summary() {
+      return summary;
+    },
+    update(next) {
+      if (input?.original === next.original && input.modified === next.modified) return;
+      input = { ...next };
+      render();
+    },
+    setOptions(next) {
+      opts = { ...opts, ...next };
+      ctx = resolveRenderContext(contextOf(opts));
+      render();
+    },
+    next: () => visit(1),
+    previous: () => visit(-1),
+    destroy() {
+      destroyMounted(mounted);
+      dom.remove();
+    },
+  };
+}
