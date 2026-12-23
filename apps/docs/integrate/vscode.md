@@ -32,6 +32,19 @@ window.addEventListener("message", (event) => {
 });
 ```
 
+VS Code already records every edit of the document. To make it own undo as well, pass `history` and apply the result with `revealChange`, which moves the caret to the change:
+
+```ts
+createEditor(document.getElementById("root")!, {
+  history: {
+    undo: () => vscode.postMessage({ type: "undo" }),
+    redo: () => vscode.postMessage({ type: "redo" }),
+  },
+});
+
+editor.setValue(textAfterUndo, { markClean: true, revealChange: true });
+```
+
 In the extension, check an address before opening it. It comes from the document.
 
 ## Content Security Policy

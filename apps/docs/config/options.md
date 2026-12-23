@@ -24,6 +24,7 @@ Pass these to `createEditor`, to the React component as props, or to the Web Com
 | `extensions`      |                        | [Extra toolbar items, menu items and plugins](/config/toolbar)                       |
 | `onChange`        |                        | Called with the new source and the editor after each edit                            |
 | `onOpenLink`      | opens a new tab        | Called when the user opens a link                                                    |
+| `history`         |                        | Your own [undo and redo](/integrate/vscode#in-a-webview), instead of the editor's    |
 | `injectStyles`    | `true`                 | `false` if you load the [stylesheet](/config/theming#load-the-css-yourself) yourself |
 | `styleNonce`      |                        | Nonce for [strict CSP](/integrate/vscode#content-security-policy)                    |
 | `katexFontsUrl`   | bundled fonts          | Where to load math fonts from, or `false` for none                                   |
