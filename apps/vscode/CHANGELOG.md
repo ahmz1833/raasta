@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.
+
 ## [vscode-v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.0) — 2026-12-23
 
 - <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> no longer jump out of the text. They indent and unindent in source mode, including code blocks and lists inside quotes. Press <kbd>Esc</kbd> and then <kbd>Tab</kbd> to move to the toolbar.
