@@ -2,8 +2,26 @@
 
 ## Unreleased
 
+## [v0.8.0](https://github.com/ahmz1833/raasta/releases/tag/v0.8.0) — 2026-12-23
+
 - Zoom and line spacing: change them in the toolbar's **View options** menu, now available in every mode, or with the `layout.zoom` and `layout.lineSpacing` options. A new `layoutChange` event lets a host save the choice.
 - Document fonts: `layout.fontFamily` and `layout.codeFontFamily` change the text and code without changing the toolbar. Letters missing from the chosen font still come from the theme's font.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- add zoom, line spacing and document fonts ([de49722](https://github.com/ahmz1833/raasta/commit/de4972233ce4a3679cc68acaa230f33a66826d53))
+- add zoom, line spacing and document fonts ([6b47d02](https://github.com/ahmz1833/raasta/commit/6b47d02092351988efa55ba8977b93666891a972))
+
+### Other changes
+
+- describe zoom, line spacing and document fonts ([ffa5175](https://github.com/ahmz1833/raasta/commit/ffa5175f7281eb09ad12055b4e29404fb8caba87))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.7.0...v0.8.0)
+
+</details>
 
 ## [v0.7.0](https://github.com/ahmz1833/raasta/releases/tag/v0.7.0) — 2026-12-23
 
