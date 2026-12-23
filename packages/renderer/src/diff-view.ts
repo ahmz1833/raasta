@@ -1,9 +1,9 @@
 import type { Element, ElementContent, Root as HastRoot } from "hast";
-import type { Root } from "mdast";
+import type { Nodes, Root } from "mdast";
 import { languageDirection } from "@raasta/core";
 import { toHtml } from "hast-util-to-html";
 import { align } from "./diff-align.js";
-import { TreeDiff, type DiffRow } from "./diff.js";
+import { TreeDiff, withoutIds, type DiffRow } from "./diff.js";
 import { destroyMounted, hastToFragment, hydrate, type MountedComponent } from "./dom.js";
 import { resolveRenderContext, type RenderContext, type RenderOptions } from "./options.js";
 import { buildHast, newState, parseInput, wrap, type BuildState } from "./render.js";
@@ -80,14 +80,28 @@ function hiddenChanges({ original, modified }: DiffInput, trees: readonly [Root,
     if (row.status !== "same" || row.old!.properties.dataSourceLine == null) return false;
     return slice(a, row.old!) !== slice(b, row.new!);
   }).length;
-  const unseen = (tree: Root, source: string) =>
-    tree.children
+  const unseen = (nodes: Nodes[], source: string) =>
+    nodes
       .filter((node) => UNSEEN.has(node.type) && (node.type !== "html" || /^<!--/.test(node.value)))
       .map((node) => source.slice(node.position?.start.offset, node.position?.end.offset));
-  const [x, y] = [unseen(trees[0], original), unseen(trees[1], modified)];
-  hidden += Math.max(x.length, y.length) - align(x, y).length;
+  const count = (x: string[], y: string[]) => Math.max(x.length, y.length) - align(x, y).length;
+  hidden += count(unseen(trees[0].children, original), unseen(trees[1].children, modified));
+  // A block that changed visibly can also hold a changed comment.
+  const [blocksA, blocksB] = [blocksByLine(trees[0]), blocksByLine(trees[1])];
+  for (const row of rows) {
+    if (row.status !== "changed") continue;
+    const inside = (blocks: Map<number, Nodes>, el: Element, source: string) => {
+      const block = blocks.get(Number(el.properties.dataSourceLine));
+      return block ? unseen(descendants(block), source) : [];
+    };
+    hidden += count(inside(blocksA, row.old!, original), inside(blocksB, row.new!, modified));
+  }
   return hidden || rows.some((row) => row.status !== "same") ? hidden : 1;
 }
+
+const blocksByLine = (tree: Root) => new Map<number, Nodes>(tree.children.map((node) => [node.position?.start.line ?? 0, node]));
+
+const descendants = (node: Nodes): Nodes[] => ("children" in node ? node.children.flatMap((child) => [child, ...descendants(child)]) : []);
 
 const box = (className: string, children: ElementContent[], properties: Element["properties"] = {}): Element => ({
   type: "element",
@@ -100,7 +114,11 @@ function rowTree({ diff }: Comparison, row: DiffRow, layout: "unified" | "split"
   const children =
     layout === "unified"
       ? diff.render(row, "unified")
-      : (["old", "new"] as const).map((side) => box("rst-diff-cell", diff.render(row, side)));
+      : (["old", "new"] as const).map((side) => {
+          const blocks = diff.render(row, side);
+          // Both columns with the same ids would send the links of one to the other.
+          return box("rst-diff-cell", side === "old" ? blocks.map(withoutIds) : blocks);
+        });
   return box("rst-diff-row", children, { dataStatus: row.status });
 }
 
@@ -187,7 +205,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
       const el = button(t(`diff.${name}`), "", () => {
         if (layout() === name) return;
         opts = { ...opts, layout: name };
-        render();
+        render(true);
         bar.querySelector<HTMLElement>(".rst-diff-layouts [aria-pressed='true']")?.focus();
         opts.onLayoutChange?.(name);
       });
@@ -217,12 +235,12 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     return el;
   }
 
-  function render(): void {
+  /** `stay` keeps the reader at the current change, for when the documents are the same as before. */
+  function render(stay = false): void {
     if (!input) return;
     const top = dom.scrollTop;
     destroyMounted(mounted);
     mounted = [];
-    current = -1;
     dom.dataset.layout = layout();
     dom.setAttribute("aria-label", ctx.messages["diff.label"]!);
     content.dir = ctx.dir;
@@ -255,7 +273,10 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     }
     content.replaceChildren(out);
     dom.scrollTop = top;
-    summary = { changes: stops().length, hidden };
+    const list = stops();
+    if (!stay || current >= list.length) current = -1;
+    list[current]?.setAttribute("data-current", "");
+    summary = { changes: list.length, hidden };
     renderBar();
   }
 
@@ -276,6 +297,9 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     el.setAttribute("data-current", "");
     const offset = el.getBoundingClientRect().top - dom.getBoundingClientRect().top;
     dom.scrollTop += offset - dom.clientHeight / 4;
+    // Without a height of its own the view does not scroll, but the page around it may.
+    const scrolls = dom.scrollHeight > dom.clientHeight + 1;
+    el.scrollIntoView?.({ block: scrolls ? "nearest" : el.offsetHeight > doc.documentElement.clientHeight / 2 ? "start" : "center" });
     renderBar();
     return current + 1;
   }
@@ -293,7 +317,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     setOptions(next) {
       opts = { ...opts, ...next };
       ctx = resolveRenderContext(contextOf(opts));
-      render();
+      render(true);
     },
     next: () => visit(1),
     previous: () => visit(-1),

@@ -81,6 +81,8 @@ They take the [options above](#options) and these:
 | `next()`, `previous()` | Go to another change and return its number, or 0                                                      |
 | `destroy()`            | Remove the view                                                                                       |
 
+Give the element a height, such as `height: 80vh` on `diff.dom`, to keep the toolbar in view. Without one, the view is as tall as its text and the page scrolls.
+
 Set the colors with `--rst-diff-added`, `--rst-diff-removed` and `--rst-diff-format`.
 
 ## Styles

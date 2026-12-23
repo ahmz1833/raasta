@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { align, words } from "./diff-align.js";
+import { align, pairSimilar, words } from "./diff-align.js";
 import { createDiff, renderDiffToHtml, renderToHtml, type DiffOptions } from "./index.js";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html").body;
@@ -9,7 +9,16 @@ function version(root: ParentNode, side: "old" | "new"): string {
   const copy = document.createElement("div");
   copy.append(...[...root.childNodes].map((n) => n.cloneNode(true)));
   const gone = side === "old" ? "added" : "removed";
-  copy.querySelectorAll(`[data-rst-diff="${gone}"], [data-rst-diff-line="${gone}"], [data-rst-diff-label], .rst-diff-heads`).forEach((el) => el.remove());
+  copy.querySelectorAll(`[data-rst-diff="${gone}"], [data-rst-diff-line="${gone}"], [data-rst-diff-label], .rst-diff-heads`).forEach((el) => {
+    const parent = el.parentElement;
+    el.remove();
+    // The link or bold text around a removed word goes with it.
+    for (let p = parent; p?.matches("a, code, strong, em") && !p.childNodes.length; ) {
+      const next: HTMLElement | null = p.parentElement;
+      p.remove();
+      p = next;
+    }
+  });
   copy.querySelectorAll("[data-rst-diff-line], ins[data-rst-diff], del[data-rst-diff], span[data-rst-diff], .rst-diff-row, .rst-diff-cell").forEach((el) => el.replaceWith(...el.childNodes));
   // Neighbouring tokens of one color may become one element.
   for (const el of copy.querySelectorAll("pre code")) el.textContent = el.textContent;
@@ -46,6 +55,21 @@ describe("align", () => {
     }
   });
 
+  it("keeps its matches when there are too many differences for one search", () => {
+    const keys = (name: string) => Array.from({ length: 5000 }, (_, i) => (i % 2 ? `${name}${i}` : `same${i}`));
+    expect(align(keys("a"), keys("b"))).toHaveLength(2500);
+  });
+
+  it("pairs long lists, also around added and removed items", () => {
+    const pairs = (a: number[], b: number[]) => pairSimilar(a.length, b.length, (i, j) => (a[i] === b[j] ? 1 : 0));
+    const list = Array.from({ length: 1000 }, (_, i) => i);
+    const without = (from: number, to: number) => list.filter((i) => i < from || i >= to);
+    expect(pairs(list, list)).toHaveLength(1000);
+    expect(pairs(list, without(300, 330))).toHaveLength(970);
+    expect(pairs(without(300, 330), list)).toHaveLength(970);
+    expect(pairs([9000], [...Array.from({ length: 3000 }, () => 0), 9000])).toEqual([[0, 3000]]);
+  });
+
   it("keeps half-spaces and diacritics inside words", () =>
     expect(words("می‌روم، کتابِ من")).toEqual(["می‌روم", "،", " ", "کتابِ", " ", "من"]));
 });
@@ -73,6 +97,7 @@ describe("diff", () => {
       const [a, b] = [old.join("\n\n"), next.join("\n\n")];
       const unified = diff(a, b).querySelector(".rst-content")!;
       expect(version(unified, "new"), `seed ${seed}`).toBe(plain(b));
+      expect(version(unified, "old"), `seed ${seed}, old`).toBe(plain(a));
       const cells = (n: number) => {
         const all = document.createElement("div");
         for (const row of diff(a, b, { layout: "split" }).querySelectorAll(".rst-diff-row")) all.append(...row.children[n]!.childNodes);
@@ -98,11 +123,30 @@ describe("diff", () => {
 
   it("names changes that are hard to see", () => {
     expect(diff("بررسی می شوند.", "بررسی می‌شوند.").querySelector("[data-rst-diff-label]")!.textContent).toBe("half-space changed");
-    const note = (a: string, b: string) => diff(a, b).querySelector("[data-rst-diff='format']")!.getAttribute("data-rst-diff-note");
+    const note = (a: string, b: string) => diff(a, b).querySelector("[data-rst-diff='format']")!.getAttribute("data-rst-diff-note")!.replace(/[\u2068\u2069]/g, "");
     expect(note("very important text", "very **important** text")).toBe("Plain text → Bold");
     expect(note("see [this](a.md)", "see [this](b.md)")).toBe("a.md → b.md");
     expect(note("- [ ] task", "- [x] task")).toBe("Not done → Done");
-    expect(diff("## Title", "### Title").querySelector("h3")!.textContent).toBe("TitleHeading 2 → Heading 3");
+    expect(diff("## Title", "### Title").querySelector("h3")!.textContent!.replace(/[\u2068\u2069]/g, "")).toBe("TitleHeading 2 → Heading 3");
+  });
+
+  it("keeps the arrow between Latin names in Persian from old to new", () => {
+    const el = diff("[متن](old.md)", "[متن](new.md)", { locale: "fa" }).querySelector("[data-rst-diff='format']")!;
+    expect(el.getAttribute("data-rst-diff-note")).toBe("\u200f\u2068old.md\u2069 ← \u2068new.md\u2069");
+  });
+
+  it("marks words in any number of changed blocks", () => {
+    const text = (word: string, wrap: (line: string) => string, join: string) => Array.from({ length: 150 }, (_, i) => wrap(`item ${i} has the ${word} letter`)).join(join);
+    for (const [wrap, join] of [[(l: string) => l, "\n\n"], [(l: string) => `- ${l}`, "\n"]] as const)
+      expect(marks(diff(text("ي", wrap, join), text("ی", wrap, join)), "removed")).toEqual(Array(150).fill("ي"));
+    const code = (word: string) => `\`\`\`\n${text(word, (l) => l, "\n")}\n\`\`\``;
+    expect(marks(diff(code("ي"), code("ی")), "removed")).toEqual(Array(150).fill("ي"));
+  });
+
+  it("has every id once when side by side", () => {
+    const ids = [...diff("# One\n\nA[^1]\n\n[^1]: note", "# One\n\nB[^1]\n\n[^1]: note", { layout: "split" }).querySelectorAll("[id]")].map((el) => el.id);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("marks the changed words of a code line", () => {
@@ -149,6 +193,19 @@ describe("createDiff", () => {
     expect([view.next(), view.next(), view.next(), view.previous()]).toEqual([1, 2, 1, 2]);
   });
 
+  it("keeps the reader's place when only the options change", () => {
+    const view = mount("one two\n\nsame\n\nthree four", "one 2\n\nsame\n\nthree 4");
+    view.next();
+    view.next();
+    view.setOptions({ theme: "dark" });
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 2 of 2");
+    expect(view.dom.querySelectorAll("[data-current]")).toHaveLength(1);
+    view.setOptions({ layout: "split" });
+    expect(view.previous()).toBe(1);
+    view.update({ original: "a", modified: "b" });
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("1 change");
+  });
+
   it("has a bar that follows the reader", () => {
     const layouts: string[] = [];
     let source = 0;
@@ -169,6 +226,9 @@ describe("createDiff", () => {
     expect(hidden("---\na: 1\n---\n\ntext", "---\na: 2\n---\n\ntext")).toEqual({ changes: 0, hidden: 1 });
     expect(hidden("*text*", "_text_")).toEqual({ changes: 0, hidden: 1 });
     expect(hidden("a\n\nb", "a\n\n\nb")).toEqual({ changes: 0, hidden: 1 });
+    expect(hidden("one <!-- x --> two", "one <!-- y --> 2")).toEqual({ changes: 1, hidden: 1 });
+    expect(hidden("- one <!-- x -->\n- two", "- one <!-- y -->\n- 2")).toEqual({ changes: 1, hidden: 1 });
+    expect(hidden("one <!-- x --> two", "one <!-- x --> 2")).toEqual({ changes: 1, hidden: 0 });
     expect(hidden("text", "text")).toEqual({ changes: 0, hidden: 0 });
   });
 });

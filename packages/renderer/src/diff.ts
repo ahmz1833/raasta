@@ -1,5 +1,5 @@
 import type { Element, ElementContent, Nodes, Root } from "hast";
-import { detectDirection, type Messages } from "@raasta/core";
+import { detectDirection, languageDirection, type Locale, type Messages } from "@raasta/core";
 import { align, pairSimilar, words } from "./diff-align.js";
 
 /** `unified` shows both versions in one text, `old` and `new` show one of them with its own changes marked. */
@@ -48,7 +48,7 @@ function textOf(node: Nodes): string {
 }
 
 export interface DiffContext {
-  locale: string;
+  locale: Locale;
   messages: Messages;
   /** What a placeholder in the tree stands for, so that equal formulas and diagrams compare as equal. */
   resolve(placeholder: string): string;
@@ -320,7 +320,11 @@ export class TreeDiff {
   }
 
   private change(from: string, to: string): string {
-    return from === to ? this.t("diff.format") : this.t("diff.change").replace("{from}", () => from).replace("{to}", () => to);
+    if (from === to) return this.t("diff.format");
+    // Isolated, and with a base direction, so that the arrow always points from the old side to the new one.
+    const base = languageDirection(this.ctx.locale, this.ctx.locale) === "rtl" ? "\u200f" : "";
+    const isolate = (text: string) => `\u2068${text}\u2069`;
+    return base + this.t("diff.change").replace("{from}", () => isolate(from)).replace("{to}", () => isolate(to));
   }
 
   private t(key: string, fallback = key): string {
@@ -367,7 +371,7 @@ function columns(table: Element): number {
   return find(table)?.children.filter(isElement).length ?? 0;
 }
 
-function withoutIds(node: ElementContent): ElementContent {
+export function withoutIds(node: ElementContent): ElementContent {
   if (!isElement(node)) return node;
   const { id: _, ...properties } = node.properties;
   return { ...node, properties, children: node.children.map((c) => withoutIds(c as ElementContent)) };

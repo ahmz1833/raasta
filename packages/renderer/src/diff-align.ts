@@ -1,6 +1,6 @@
 export type Match = [oldIndex: number, newIndex: number];
 
-/** Beyond this many differences the inputs share too little for an exact answer to be worth its cost. */
+/** Beyond this many differences the best match so far is kept, and the search starts again from its end. */
 const MAX_EDITS = 2000;
 
 /** Longest common subsequence of two key lists (Myers' O(ND) algorithm), as pairs of indexes. */
@@ -13,50 +13,86 @@ export function align(a: string[], b: string[]): Match[] {
     endA--;
     endB--;
   }
-  const head: Match[] = Array.from({ length: start }, (_, i) => [i, i]);
-  const tail: Match[] = Array.from({ length: a.length - endA }, (_, i) => [endA + i, endB + i]);
-  const n = endA - start;
-  const m = endB - start;
-  if (!n || !m) return [...head, ...tail];
+  const out: Match[] = Array.from({ length: start }, (_, i) => [i, i]);
+  for (let [i, j] = [start, start]; i < endA && j < endB; ) {
+    const { matches, x, y } = search(a, b, i, j, endA, endB);
+    for (const match of matches) out.push(match);
+    i += x;
+    j += y;
+  }
+  for (let i = 0; endA + i < a.length; i++) out.push([endA + i, endB + i]);
+  return out;
+}
 
+/** Matches from one place on, and how far they reach: to the end, unless there are too many differences. */
+function search(a: string[], b: string[], fromA: number, fromB: number, endA: number, endB: number): { matches: Match[]; x: number; y: number } {
+  const n = endA - fromA;
+  const m = endB - fromB;
   const max = Math.min(n + m, MAX_EDITS);
   const size = 2 * max + 2;
   const at = (k: number) => (k + size) % size;
   const best = new Int32Array(size);
   const trace: Int32Array[] = [];
-  let edits = -1;
+  let reached = { x: 0, y: 0 };
   search: for (let d = 0; d <= max; d++) {
     trace.push(best.slice());
     for (let k = -d; k <= d; k += 2) {
       let x = k === -d || (k !== d && best[at(k - 1)]! < best[at(k + 1)]!) ? best[at(k + 1)]! : best[at(k - 1)]! + 1;
-      while (x < n && x - k < m && a[start + x] === b[start + x - k]) x++;
+      while (x < n && x - k < m && a[fromA + x] === b[fromB + x - k]) x++;
       best[at(k)] = x;
-      if (x >= n && x - k >= m) {
-        edits = d;
+      const y = x - k;
+      if (x >= n && y >= m) {
+        reached = { x: n, y: m };
         break search;
       }
+      if (d === max && x <= n && y <= m && x + y > reached.x + reached.y) reached = { x, y };
     }
   }
-  const middle: Match[] = [];
-  let x = n;
-  let y = m;
-  for (let d = edits; d >= 0; d--) {
+  const matches: Match[] = [];
+  let { x, y } = reached;
+  for (let d = trace.length - 1; d >= 0; d--) {
     const v = trace[d]!;
     const k = x - y;
     const down = k === -d || (k !== d && v[at(k - 1)]! < v[at(k + 1)]!);
     const prevX = d ? v[at(down ? k + 1 : k - 1)]! : 0;
     const prevY = d ? prevX - (down ? k + 1 : k - 1) : 0;
-    while (x > prevX && y > prevY) middle.push([start + --x, start + --y]);
+    while (x > prevX && y > prevY) matches.push([fromA + --x, fromB + --y]);
     x = prevX;
     y = prevY;
   }
-  return [...head, ...middle.reverse(), ...tail];
+  return { matches: matches.reverse(), ...reached };
 }
+
+/** Up to this many comparisons, every old item is compared with every new one. */
+const MAX_SCORES = 10_000;
+const WINDOW = 64;
 
 /** Pair the most similar items of two lists without changing their order. Pairs that score 0 stay apart. */
 export function pairSimilar(n: number, m: number, score: (i: number, j: number) => number): Match[] {
-  if (!n || !m) return [];
-  if (n * m > 10_000) return [];
+  if (n * m <= MAX_SCORES) return pairAll(n, m, score);
+  // Long lists are compared in overlapping windows. Only pairs from the first half of a window are final.
+  const out: Match[] = [];
+  for (let [i, j] = [0, 0]; i < n && j < m; ) {
+    const [restA, restB] = [n - i, m - j];
+    const sizeA = Math.min(restA, Math.max(WINDOW, Math.floor(WINDOW ** 2 / restB)));
+    const sizeB = Math.min(restB, Math.max(WINDOW, Math.floor(WINDOW ** 2 / restA)));
+    const last = sizeA === restA && sizeB === restB;
+    let [nextA, nextB] = [Math.ceil(sizeA / 2), Math.ceil(sizeB / 2)];
+    const [halfA, halfB] = [nextA, nextB];
+    for (const [x, y] of pairAll(sizeA, sizeB, (x, y) => score(i + x, j + y))) {
+      if (!last && x >= halfA && y >= halfB) break;
+      out.push([i + x, j + y]);
+      nextA = Math.max(nextA, x + 1);
+      nextB = Math.max(nextB, y + 1);
+    }
+    if (last) break;
+    i += nextA;
+    j += nextB;
+  }
+  return out;
+}
+
+function pairAll(n: number, m: number, score: (i: number, j: number) => number): Match[] {
   const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
   const scores = Array.from({ length: n }, (_, i) => Float64Array.from({ length: m }, (_, j) => score(i, j)));
   for (let i = n - 1; i >= 0; i--)
