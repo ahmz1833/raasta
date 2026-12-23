@@ -1,0 +1,12 @@
+**
+!package.json
+!package.nls.json
+!package.nls.fa.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!NOTICE
+!THIRD-PARTY-NOTICES.txt
+!media/icon.png
+!dist/extension.cjs
+!dist/webview/**

@@ -1,0 +1,10 @@
+{
+  "command.openInTextEditor": "Open in Text Editor",
+  "command.openInRaasta": "Open in Raasta",
+  "config.startMode": "Mode in which Raasta opens a file.",
+  "config.startMode.split": "Source and preview side by side.",
+  "config.startMode.visual": "Edit the formatted text directly.",
+  "config.startMode.source": "Edit the Markdown source.",
+  "config.interfaceLanguage": "Language of Raasta's toolbar, menus and messages.",
+  "config.interfaceLanguage.auto": "Follow the language of VS Code."
+}

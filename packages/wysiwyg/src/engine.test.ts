@@ -185,6 +185,57 @@ describe("wysiwyg engine", () => {
     expect(engine.getValue()).toBe("_الف_\n\nب تغییر\n\nج\n");
   });
 
+  it("setValue keeps the caret inside the paragraph that changed", () => {
+    const { engine, view } = setup("# الف\n\nAlpha line here.\n\nپایان\n");
+    const caret = () => {
+      const { $head } = view.state.selection;
+      const text = $head.parent.textContent;
+      return `${text.slice(0, $head.parentOffset)}|${text.slice($head.parentOffset)}`;
+    };
+    engine.setCursorLine(3);
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, view.state.selection.from + 6)));
+    expect(caret()).toBe("Alpha |line here.");
+    engine.setValue("# الف\n\nxx Alpha line here.\n\nپایان\n");
+    engine.setValue("# الف\n\nxx Alpha line **here**.\n\nپایان\n");
+    expect(caret()).toBe("xx Alpha |line here.");
+    engine.setValue("# الف\n\nxx Alpha line **here**, aaa.\n\nپایان\n");
+    engine.setValue("# الف\n\nxx Alpha line **here**, aaaa.\n\nپایان\n");
+    expect(caret()).toBe("xx Alpha |line here, aaaa.");
+    expect(engine.getValue()).toBe("# الف\n\nxx Alpha line **here**, aaaa.\n\nپایان\n");
+  });
+
+  it("setValue reproduces structural changes exactly", () => {
+    const docs = ["- a\n- b\n\nend\n", "- a\n  - b\n\nend\n", "> - a\n\nend\n", "a\n\nend\n", "", "| a | b |\n|---|---|\n| 1 | 2 |\n", "| a |\n|---|\n| 1 |\n\n```js\nx\n```\n"];
+    const { engine, view } = setup("start\n");
+    for (const from of docs)
+      for (const to of docs) {
+        engine.setValue(from);
+        engine.setValue(to);
+        expect(engine.getValue()).toBe(to);
+        expect(view.state.doc.eq(setup(to).view.state.doc)).toBe(true);
+      }
+  });
+  it("setValue can move the caret to the change", () => {
+    const { engine, view } = setup("one two\n\nend\n");
+    engine.setCursorLine(3);
+    engine.setValue("one NEW two\n\nend\n", { revealChange: true });
+    expect(view.state.selection.$head.parent.textContent.slice(0, view.state.selection.$head.parentOffset)).toBe("one NEW ");
+  });
+  it("routes undo and redo to the host history and keeps none itself", () => {
+    const history = { undo: vi.fn(), redo: vi.fn(), canRedo: () => false };
+    const { engine, view } = setup("متن\n", { history });
+    engine.insertText("!");
+    expect(engine.can("undo")).toBe(true);
+    expect(engine.can("redo")).toBe(false);
+    expect(history.undo).not.toHaveBeenCalled();
+    expect(engine.exec("undo")).toBe(true);
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(history.undo).toHaveBeenCalledTimes(2);
+    expect(history.redo).toHaveBeenCalledTimes(1);
+    expect(engine.getValue()).toBe("!متن\n");
+  });
+
   it("keeps unparseable content as a raw island", () => {
     const { engine, view } = setup("# x\n\n<Broken\n");
     expect(view.state.doc.firstChild!.type.name).toBe("raw_block");

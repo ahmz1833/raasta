@@ -1,0 +1,123 @@
+name: Release VS Code extension
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+
+# Shared with the library's release, because both push to main.
+concurrency:
+  group: raasta-production-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish GitHub release
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      checksum: ${{ steps.assets.outputs.checksum }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Determine version and collect release notes
+        id: plan
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: node scripts/release.mjs --target=vscode --write --bump="$BUMP"
+      - name: Package the extension
+        if: steps.plan.outputs.version != ''
+        run: |
+          pnpm install --frozen-lockfile
+          bash scripts/bundle-vscode.sh
+      - name: Push version and tag together, then publish the package
+        id: assets
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          bash scripts/publish-vscode-release.sh "$VERSION"
+          echo "checksum=$(sha256sum "dist/vscode/raasta-vscode-$VERSION.vsix" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  stores:
+    name: Publish to ${{ matrix.store }}
+    needs: publish
+    if: needs.publish.outputs.version != ''
+    runs-on: ubuntu-latest
+    # The stores' trusted publishers name this environment.
+    environment: vscode
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      # One store's outage must not stop the other.
+      fail-fast: false
+      matrix:
+        include:
+          - store: Visual Studio Marketplace
+            enabled: VSCE_PUBLISH_ENABLED
+          - store: Open VSX
+            enabled: OVSX_PUBLISH_ENABLED
+    env:
+      ENABLED: ${{ vars[matrix.enabled] }}
+      FILE: raasta-vscode-${{ needs.publish.outputs.version }}.vsix
+    steps:
+      - name: Report a store that is turned off
+        if: env.ENABLED != 'true'
+        run: echo "::warning::${{ matrix.enabled }} is not true, so nothing was published to ${{ matrix.store }}."
+      - uses: actions/checkout@v7
+        if: env.ENABLED == 'true'
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        if: env.ENABLED == 'true'
+      - uses: actions/setup-node@v7
+        if: env.ENABLED == 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the publishing tools and fetch the released file
+        if: env.ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: vscode-v${{ needs.publish.outputs.version }}
+          CHECKSUM: ${{ needs.publish.outputs.checksum }}
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts --filter ./apps/vscode
+          gh release download "$TAG" --pattern "$FILE" --dir apps/vscode
+          echo "$CHECKSUM  apps/vscode/$FILE" | sha256sum --check --strict
+      - name: Publish to Visual Studio Marketplace
+        if: env.ENABLED == 'true' && matrix.enabled == 'VSCE_PUBLISH_ENABLED'
+        working-directory: apps/vscode
+        run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath "$FILE"
+      - name: Publish to Open VSX
+        if: env.ENABLED == 'true' && matrix.enabled == 'OVSX_PUBLISH_ENABLED'
+        working-directory: apps/vscode
+        env:
+          # Only for the first version. Open VSX accepts a trusted publisher once the extension exists.
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [[ -z "$OVSX_PAT" ]]; then unset OVSX_PAT; fi
+          pnpm exec ovsx publish --skip-duplicate --packagePath "$FILE"

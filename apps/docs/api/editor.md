@@ -10,15 +10,15 @@ const editor = createEditor(element, options);
 
 ## Document
 
-| Method                      | Description                                                                            |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| `getValue()`                | The current source                                                                     |
-| `setValue(value, options?)` | Replace it. `emit: true` also sends `change`, and `markClean: true` counts it as saved |
-| `isDirty()`                 | Whether it differs from the last saved state                                           |
-| `markClean()`               | Count the current text as saved                                                        |
-| `validate()`                | The [problems](#problems) in the source                                                |
-| `insertText(text)`          | Insert plain text at the caret                                                         |
-| `insertMarkdown(markdown)`  | Insert formatted content at the caret                                                  |
+| Method                      | Description                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `getValue()`                | The current source                                                                                                                         |
+| `setValue(value, options?)` | Replace it. `emit: true` also sends `change`, and `markClean: true` counts it as saved. `revealChange: true` moves the caret to the change |
+| `isDirty()`                 | Whether it differs from the last saved state                                                                                               |
+| `markClean()`               | Count the current text as saved                                                                                                            |
+| `validate()`                | The [problems](#problems) in the source                                                                                                    |
+| `insertText(text)`          | Insert plain text at the caret                                                                                                             |
+| `insertMarkdown(markdown)`  | Insert formatted content at the caret                                                                                                      |
 
 ## Mode and options
 

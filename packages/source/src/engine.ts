@@ -382,7 +382,7 @@ class SourceEngine implements EditorEngine {
       c.cspNonce.of(this.cspNonceExt()),
       c.lineSeparator.of(this.lineSeparatorExt(value)),
       c.language.of(markdownSupport(this.features)),
-      history(),
+      o.history ? [] : history(),
       drawSelection(),
       dropCursor(),
       ...Object.values(VIEW_OPTIONS).map(({ compartment, extension, feature }) =>
@@ -447,7 +447,7 @@ class SourceEngine implements EditorEngine {
     return this.pristine ?? this.view.state.sliceDoc();
   }
 
-  setValue(value: string, opts?: { addToHistory?: boolean }): void {
+  setValue(value: string, opts?: { addToHistory?: boolean; revealChange?: boolean }): void {
     this.silent = true;
     try {
       if (opts?.addToHistory === false) {
@@ -466,6 +466,8 @@ class SourceEngine implements EditorEngine {
         if (change || sepEffects.length) {
           this.view.dispatch({
             changes: change ? { from: change.from, to: change.to, insert: Text.of(change.insert.split("\n")) } : undefined,
+            selection: change && opts?.revealChange ? EditorSelection.cursor(change.from + change.insert.length) : undefined,
+            scrollIntoView: !!change && !!opts?.revealChange,
             effects: sepEffects,
             userEvent: "input.external",
           });
@@ -498,9 +500,9 @@ class SourceEngine implements EditorEngine {
       case "toggleDir":
         return canToggleLineDirection(state);
       case "undo":
-        return undoDepth(state) > 0;
+        return this.options.history ? (this.options.history.canUndo?.() ?? true) : undoDepth(state) > 0;
       case "redo":
-        return redoDepth(state) > 0;
+        return this.options.history ? (this.options.history.canRedo?.() ?? true) : redoDepth(state) > 0;
       case "bold":
       case "italic":
       case "strike":
@@ -538,9 +540,12 @@ class SourceEngine implements EditorEngine {
     if (!featureAllows(command, this.features)) return false;
     switch (command) {
       case "undo":
-        return undo(view);
       case "redo":
-        return redo(view);
+        if (this.options.history) {
+          this.options.history[command as "undo" | "redo"]();
+          return true;
+        }
+        return command === "undo" ? undo(view) : redo(view);
       case "image": {
         const a = args as CommandArg<"image">;
         if (!a?.src && this.options.assets?.openPicker) {

@@ -4,7 +4,6 @@ import { Fragment, type Mark, type Node as PMNode, type NodeType } from "prosemi
 import { lift, wrapIn } from "prosemirror-commands";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
 import { liftTarget } from "prosemirror-transform";
-import { redo, undo } from "prosemirror-history";
 import { LRM, RLM, nextDirectionOverride } from "@raasta/core";
 import type {
   BlockDirection,
@@ -16,6 +15,7 @@ import type {
   PropValue,
   SelectionInfo,
 } from "@raasta/core";
+import { historyCommand } from "../history.js";
 import type { WysiwygPluginContext } from "./contract.js";
 import { blockDirOverride, directionAt, leadingBlockDirMark, naturalBlockDirection } from "./bidi.js";
 import { linkPopoverKey } from "./link-popover-state.js";
@@ -545,9 +545,9 @@ export function buildCommand(id: CommandId, args: unknown, ctx: WysiwygPluginCon
   const a = args as Record<string, unknown> | undefined;
   switch (id) {
     case "undo":
-      return undo;
+      return historyCommand("undo", ctx);
     case "redo":
-      return redo;
+      return historyCommand("redo", ctx);
     case "bold":
       return toggleMarkCmd((t) => t.strong);
     case "italic":

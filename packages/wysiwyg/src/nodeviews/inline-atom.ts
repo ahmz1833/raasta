@@ -1,7 +1,7 @@
 import type { Node as PMNode } from "prosemirror-model";
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { redo, undo } from "prosemirror-history";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { historyCommand } from "../history.js";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { trackNodePopover } from "../ux/popover.js";
 import { computedDir, h } from "./dom.js";
@@ -117,7 +117,7 @@ export abstract class InlineAtomView implements NodeView {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && !e.altKey && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        (e.shiftKey ? redo : undo)(this.view.state, this.view.dispatch);
+        historyCommand(e.shiftKey ? "redo" : "undo", this.pctx)(this.view.state, this.view.dispatch);
         return;
       }
       if (e.key === "Escape" || (e.key === "Enter" && (!opts.multiline || !e.shiftKey) && !e.isComposing)) {

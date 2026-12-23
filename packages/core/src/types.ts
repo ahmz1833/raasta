@@ -150,6 +150,19 @@ export interface AssetAdapter {
 }
 
 /* ------------------------------------------------------------------ */
+/* History                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Undo stack owned by the host, e.g. an IDE whose document model already records every edit. */
+export interface HistoryAdapter {
+  undo(): void;
+  redo(): void;
+  /** Enable the toolbar buttons. Both default to always enabled. */
+  canUndo?(): boolean;
+  canRedo?(): boolean;
+}
+
+/* ------------------------------------------------------------------ */
 /* MDX components                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -391,6 +404,11 @@ export interface EditorOptions {
   layout?: Partial<LayoutConfig>;
   components?: MdxComponentSpec[];
   assets?: AssetAdapter;
+  /**
+   * Route undo and redo to the host and keep no history in the editor. Apply the result
+   * with `setValue(text, { revealChange: true })`. Read once, when the editor is created.
+   */
+  history?: HistoryAdapter;
   extensions?: EditorExtensions;
   /** Inject the stylesheet automatically. Set false when importing `@raasta/editor/style.css`. */
   injectStyles?: boolean | { root: Document | ShadowRoot };
@@ -433,6 +451,7 @@ export interface ResolvedEditorOptions {
   layout: LayoutConfig;
   components: MdxComponentSpec[];
   assets: AssetAdapter | undefined;
+  history?: HistoryAdapter;
   extensions: EditorExtensions;
   injectStyles: boolean | { root: Document | ShadowRoot };
   name: string | undefined;
@@ -496,7 +515,7 @@ export interface EditorEngine {
   readonly dom: HTMLElement;
   getValue(): string;
   /** Replace content. `addToHistory: false` resets history (used when switching modes). */
-  setValue(value: string, opts?: { addToHistory?: boolean }): void;
+  setValue(value: string, opts?: { addToHistory?: boolean; revealChange?: boolean }): void;
   focus(): void;
   hasFocus(): boolean;
   exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean;
@@ -536,7 +555,11 @@ export interface ModeSwitchResult {
 export interface EditorController {
   readonly root: HTMLElement;
   getValue(): string;
-  setValue(value: string, opts?: { emit?: boolean; markClean?: boolean }): void;
+  /**
+   * Replace the text with a minimal edit that keeps the caret. `revealChange` moves the caret
+   * to the end of the changed text and scrolls it into view instead, as an undo does.
+   */
+  setValue(value: string, opts?: { emit?: boolean; markClean?: boolean; revealChange?: boolean }): void;
   getMode(): EditorMode;
   /** Refuses with diagnostics when leaving source for WYSIWYG with invalid MDX (unless `force`). */
   setMode(mode: EditorMode, opts?: { force?: boolean }): ModeSwitchResult;

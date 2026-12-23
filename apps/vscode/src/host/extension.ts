@@ -1,0 +1,36 @@
+import * as vscode from "vscode";
+import { RaastaEditorProvider, VIEW_TYPE } from "./editor-provider.js";
+
+const activeTab = () => vscode.window.tabGroups.activeTabGroup.activeTab;
+
+/** The file of a tab, whichever editor shows it. */
+function fileOf(tab: vscode.Tab | undefined): vscode.Uri | undefined {
+  const input = tab?.input;
+  return input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? input.uri : undefined;
+}
+
+/** Show a file in another editor. In the active tab this replaces the editor and keeps unsaved changes. */
+async function openWith(provider: RaastaEditorProvider, viewType: string, uri = fileOf(activeTab())): Promise<void> {
+  if (!uri) return;
+  await provider.settle(uri);
+  if (fileOf(activeTab())?.toString() === uri.toString())
+    // `vscode.openWith` would add a second tab, and closing the first one asks about unsaved changes.
+    await vscode.commands.executeCommand("reopenActiveEditorWith", viewType);
+  else await vscode.commands.executeCommand("vscode.openWith", uri, viewType);
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const provider = new RaastaEditorProvider(context.extensionUri);
+  context.subscriptions.push(
+    provider,
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
+      supportsMultipleEditorsPerDocument: true,
+      // Rebuilding a hidden tab takes several hundred milliseconds and loses the scroll position.
+      webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true },
+    }),
+    vscode.commands.registerCommand("raasta.openInTextEditor", (uri?: vscode.Uri) =>
+      openWith(provider, "default", uri),
+    ),
+    vscode.commands.registerCommand("raasta.openInRaasta", (uri?: vscode.Uri) => openWith(provider, VIEW_TYPE, uri)),
+  );
+}

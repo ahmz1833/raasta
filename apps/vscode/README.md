@@ -1,0 +1,55 @@
+# Raasta
+
+A Markdown and MDX editor for VS Code that gets Persian, Arabic and mixed-direction text right.
+
+![Split mode: Markdown source with Persian and English text on one side and its preview on the other](media/split-dark.png)
+
+Each paragraph, list item and table cell takes its direction from its own text. Code, links and formulas stay left to right inside a Persian sentence, and the caret goes where you expect at the point where two directions meet.
+
+## Three modes
+
+Files open in **split** mode, with the source and the preview side by side. Switch at the end of the toolbar at any time.
+
+- **Visual** edits the formatted text directly, with tables, task lists, callouts, formulas and code blocks.
+- **Source** edits the Markdown, with the direction of each line set by its text.
+- **Split** shows both and keeps them scrolled together.
+
+![Visual mode in a light theme](media/visual-light.png)
+
+## Works like the rest of VS Code
+
+- Undo, save, auto save, hot exit and changes from outside behave as in the text editor.
+- Opening a file never changes it. When you edit, only the text you changed is written, and line endings stay as they are.
+- Colors and fonts follow your VS Code theme, including the high contrast themes.
+- Changes in Git open in the normal text diff.
+- Pasted and dropped images are saved next to the document. Links open the file in your workspace, or the browser.
+- MDX components, imports and expressions stay as text. Raasta never runs them.
+
+## Using the text editor
+
+Raasta opens `.md` and `.mdx` files by default. The **Open in Text Editor** button at the top of the tab opens the same file as text, and **Open in Raasta** goes back.
+
+To keep the text editor as the default, add this to your settings:
+
+```json
+"workbench.editorAssociations": {
+  "*.md": "default",
+  "*.mdx": "default"
+}
+```
+
+Files larger than 500 KB open in the text editor.
+
+## Settings
+
+| Setting                    | Values                                | Meaning                                     |
+| -------------------------- | ------------------------------------- | ------------------------------------------- |
+| `raasta.startMode`         | `split` (default), `visual`, `source` | Mode in which a file opens                  |
+| `raasta.interfaceLanguage` | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages |
+
+## Good to know
+
+- An edited block can be written back in a slightly different Markdown style. Blocks you don't touch stay exactly as they were.
+- VS Code for the Web is not supported yet.
+
+[Report a problem](https://github.com/ahmz1833/raasta/issues) · [Raasta as a library](https://github.com/ahmz1833/raasta#readme) · GPL-3.0-only
