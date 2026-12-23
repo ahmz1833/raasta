@@ -63,6 +63,7 @@ jobs:
         run: |
           pnpm exec tsc --noEmit -p apps/workbench
           pnpm exec tsc --noEmit -p apps/site
+          pnpm exec tsc -p apps/vscode
 
   unit:
     name: Unit tests (Node ${{ matrix.node-version }})
@@ -182,5 +183,85 @@ jobs:
         with:
           name: playwright-report-${{ matrix.browser }}
           path: playwright-report/
+          retention-days: 14
+          if-no-files-found: warn
+
+  vscode-package:
+    name: VS Code extension package
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Package the extension from the packed npm packages
+        run: bash scripts/bundle-vscode.sh
+
+      - name: Upload the extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: dist/vscode/*.vsix
+          retention-days: 14
+          if-no-files-found: error
+
+  vscode-e2e:
+    name: VS Code extension (VS Code ${{ matrix.version }})
+    needs: vscode-package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version in the extension's manifest, and the current one.
+        version: ["1.129.0", stable]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Download the packaged extension
+        uses: actions/download-artifact@v8
+        with:
+          name: vscode-extension
+          path: dist/vscode
+
+      - name: Test the packaged extension in VS Code
+        env:
+          RAASTA_VSCODE_VERSION: ${{ matrix.version }}
+          PLAYWRIGHT_HTML_OPEN: never
+        run: |
+          unzip -q dist/vscode/*.vsix -d dist/vscode/unpacked
+          export RAASTA_EXTENSION="$PWD/dist/vscode/unpacked/extension"
+          pnpm --filter ./apps/vscode e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-vscode-${{ matrix.version }}
+          path: apps/vscode/playwright-report/
           retention-days: 14
           if-no-files-found: warn
