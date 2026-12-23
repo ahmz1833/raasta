@@ -738,17 +738,23 @@ export function applyTheme(el: HTMLElement, vars: Record<string, string>): void 
 /** Ready-made mapping for VS Code webviews (`body` exposes `--vscode-*` variables). */
 export const VSCODE_THEME: Record<string, string> = {
   bg: "--vscode-editor-background",
-  surface: "--vscode-sideBar-background",
+  // The side bar may be dark next to a light editor, so its background does not suit the editor's text color.
+  surface: "--vscode-editorWidget-background",
   "surface-2": "--vscode-list-hoverBackground",
   fg: "--vscode-editor-foreground",
   "fg-muted": "--vscode-descriptionForeground",
-  border: "--vscode-panel-border",
-  accent: "--vscode-focusBorder",
-  "accent-fg": "--vscode-button-foreground",
+  border: "var(--vscode-contrastBorder, var(--vscode-panel-border))",
+  // The one accent that every theme keeps readable on the editor background, which makes that background readable on it.
+  accent: "--vscode-textLink-foreground",
+  "accent-fg": "--vscode-editor-background",
   danger: "--vscode-errorForeground",
   warning: "--vscode-editorWarning-foreground",
-  success: "--vscode-testing-iconPassed",
+  success: "--vscode-charts-green",
+  invisible: "--vscode-editorWarning-foreground",
   selection: "--vscode-editor-selectionBackground",
+  "active-line": "--vscode-editor-lineHighlightBackground",
   "code-bg": "--vscode-textCodeBlock-background",
+  shadow: "0 2px 8px var(--vscode-widget-shadow, transparent)",
+  "focus-ring": "0 0 0 2px var(--vscode-focusBorder)",
   "font-mono": "--vscode-editor-font-family",
 };
