@@ -91,6 +91,11 @@ describe("diff", () => {
     expect(el.querySelector("ins[dir]")).toBeNull();
   });
 
+  it("marks an added or removed word from its first letter", () => {
+    expect(marks(diff("one two", "one new two"), "added")).toEqual(["new "]);
+    expect(marks(diff("یک دو سه", "یک سه"), "removed")).toEqual(["دو "]);
+  });
+
   it("names changes that are hard to see", () => {
     expect(diff("بررسی می شوند.", "بررسی می‌شوند.").querySelector("[data-rst-diff-label]")!.textContent).toBe("half-space changed");
     const note = (a: string, b: string) => diff(a, b).querySelector("[data-rst-diff='format']")!.getAttribute("data-rst-diff-note");

@@ -427,7 +427,24 @@ function steps(x: Token[], y: Token[]): Step[] {
     if (toA < x.length && toB < y.length) out.push({ type: "same", old: x[toA]!, new: y[toB]! });
     [i, j] = [toA + 1, toB + 1];
   }
-  return joinChanges(out);
+  return joinChanges(startWithWords(out));
+}
+
+/** "one new two" is "one" + " new" or "one " + "new ". Always mark the second, which starts with the word. */
+function startWithWords(list: Step[]): Step[] {
+  const out = [...list];
+  for (let i = 0; i < out.length - 1; i++) {
+    const [step, next] = [out[i]!, out[i + 1]!];
+    if (step.type !== "change" || next.type !== "same" || (step.old.length && step.new.length)) continue;
+    const side = step.old.length ? "old" : "new";
+    const first = step[side][0]!;
+    if (first.atom || first.text.trim() || first.key !== next[side].key) continue;
+    out[i] = { ...next, [side]: first };
+    out[i + 1] = { ...step, [side]: [...step[side].slice(1), next[side]] };
+    // The moved change must not move again.
+    i++;
+  }
+  return out;
 }
 
 /** Two changes with only a space or comma between them read better as one. */
