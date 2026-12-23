@@ -17,6 +17,23 @@
   --vp-c-gutter: #e3ddd0;
 }
 
+html[lang="fa"] {
+  --vp-font-family-base: "Vazirmatn Variable", "Inter Variable", system-ui, sans-serif;
+}
+
+/* Code and keys read left to right inside Persian sentences. */
+.vp-doc :is(:not(pre) > code, kbd) {
+  /* rtl:ignore */
+  direction: ltr;
+  unicode-bidi: isolate;
+  /* Chromium paints ligatures such as `--` out of place next to Persian. */
+  font-variant-ligatures: none;
+}
+
+[dir="rtl"] .VPLocalSearchBox .vpi-chevron-right {
+  transform: scaleX(-1);
+}
+
 .dark {
   --vp-c-brand-1: #4fd3c4;
   --vp-c-brand-2: #2fb5a8;

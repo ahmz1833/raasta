@@ -17,6 +17,7 @@
     "@raasta/editor": "workspace:*"
   },
   "devDependencies": {
+    "postcss-rtlcss": "^5.7.1",
     "vitepress": "^1.6.4",
     "vue": "^3.5.0"
   }

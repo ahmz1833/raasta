@@ -32,3 +32,30 @@ test.each(["core", "editor", "react", "renderer", "source", "wysiwyg"])("%s expo
   const names = [...lists.map((n) => n.trim()).filter((n) => n && !n.startsWith("type ")), ...declared];
   expect(names.filter((n) => !new RegExp(`\`<?${n}\\b`).test(api))).toEqual([]);
 });
+
+const FENCE = /^(`{3,})[^\n]*\n[\s\S]*?^\1$/gm;
+const slugify = (title: string) => title.toLowerCase().replace(/\W+/g, "-").replace(/^-|-$/g, "");
+const english = globSync(["index.md", "{guide,editor,config,integrate,api,help}/*.md"], { cwd: import.meta.dirname });
+
+test("every page has a Persian version", () => {
+  expect(globSync("**/*.md", { cwd: `${import.meta.dirname}/fa` }).sort()).toEqual(english.sort());
+});
+
+test.each(english)("Persian %s has the same sections, code and links", (page) => {
+  const source = read(page === "guide/install.md" ? "../../docs/INSTALL.md" : page).replaceAll(
+    "https://raastaeditor.ir/docs/",
+    "/",
+  );
+  const persian = read(`fa/${page}`);
+  const sections = (text: string) =>
+    [...text.replace(FENCE, "").matchAll(/^(#{2,}) (.+)$/gm)].map(([, level, title]) => {
+      const id = /\{#(.+)\}$/.exec(title!)?.[1];
+      return `${level} ${id ?? slugify(title!)}`;
+    });
+  const links = (text: string) =>
+    [...text.replace(FENCE, "").matchAll(/\]\((\/[^)]*|#[^)]*)\)/g)].map((m) => m[1]!.replace(/^\/fa\//, "/")).sort();
+  expect(sections(persian)).toEqual(sections(source));
+  expect(persian.match(FENCE)).toEqual(source.match(FENCE));
+  expect(links(persian)).toEqual(links(source));
+  expect(persian).not.toMatch(/\]\(\/(?!fa\/)/);
+});

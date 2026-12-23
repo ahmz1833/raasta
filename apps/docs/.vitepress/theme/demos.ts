@@ -1,6 +1,6 @@
 import type { EditorOptions } from "@raasta/editor";
 
-/** Live examples. Persian text belongs here, not in the English pages. */
+/** Live examples, with the parts that differ on the Persian pages in `faDemos`. */
 export const demos = {
   intro: {
     format: "md",
@@ -34,3 +34,26 @@ This paragraph is English, with a Persian word: راستا.
     placeholder: "Write a comment…",
   },
 } satisfies Record<string, EditorOptions>;
+
+export const faDemos: Record<keyof typeof demos, EditorOptions> = {
+  intro: {
+    value: `## همین‌جا امتحان کنید
+
+این یک ویرایشگر واقعی است. متنی را انتخاب کنید، برای دیدن منوی بلوک‌ها \`/\` بزنید یا حالت را از نوار ابزار عوض کنید.
+
+راستا متن **فارسی** را در کنار کلمه‌هایی مثل React و Vue درست نمایش می‌دهد.
+
+- [x] خواندن معرفی
+- [ ] نوشتن چند خط
+`,
+  },
+  bidi: {
+    value: `امروز با React و TypeScript یک ویرایشگر ساختیم.
+
+This paragraph is English, with a Persian word: راستا.
+
+می‌نویسم، نمی‌خواهم، کتاب‌ها
+`,
+  },
+  compact: { placeholder: "دیدگاهتان را بنویسید…" },
+};
