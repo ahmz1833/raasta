@@ -123,6 +123,17 @@ describe("source engine", () => {
     engine.setValue("first NEW line\nsecond\n", { revealChange: true });
     expect(view.state.selection.main.head).toBe("first NEW ".length);
   });
+  it("routes undo and redo to the host history and keeps none itself", () => {
+    const history = { undo: vi.fn(), redo: vi.fn(), canRedo: () => false };
+    const { engine, view } = mount("a", { history });
+    engine.insertText("b");
+    expect(engine.can("undo")).toBe(true);
+    expect(engine.can("redo")).toBe(false);
+    expect(engine.exec("undo")).toBe(true);
+    runScopeHandlers(view, new KeyboardEvent("keydown", { key: "z", ctrlKey: true }), "editor");
+    expect(history.undo).toHaveBeenCalledTimes(2);
+    expect(engine.getValue()).toBe("ba");
+  });
 
   it("inserts ZWNJ through the shortcut handler and shows invisibles", () => {
     const { engine, parent } = mount("می");

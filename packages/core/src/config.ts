@@ -179,6 +179,7 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
     layout,
     components: options.components ?? [],
     assets: options.assets,
+    history: options.history,
     extensions: options.extensions ?? {},
     injectStyles: options.injectStyles ?? true,
     name: options.name,

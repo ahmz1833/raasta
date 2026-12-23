@@ -382,7 +382,7 @@ class SourceEngine implements EditorEngine {
       c.cspNonce.of(this.cspNonceExt()),
       c.lineSeparator.of(this.lineSeparatorExt(value)),
       c.language.of(markdownSupport(this.features)),
-      history(),
+      o.history ? [] : history(),
       drawSelection(),
       dropCursor(),
       ...Object.values(VIEW_OPTIONS).map(({ compartment, extension, feature }) =>
@@ -500,9 +500,9 @@ class SourceEngine implements EditorEngine {
       case "toggleDir":
         return canToggleLineDirection(state);
       case "undo":
-        return undoDepth(state) > 0;
+        return this.options.history ? (this.options.history.canUndo?.() ?? true) : undoDepth(state) > 0;
       case "redo":
-        return redoDepth(state) > 0;
+        return this.options.history ? (this.options.history.canRedo?.() ?? true) : redoDepth(state) > 0;
       case "bold":
       case "italic":
       case "strike":
@@ -540,9 +540,12 @@ class SourceEngine implements EditorEngine {
     if (!featureAllows(command, this.features)) return false;
     switch (command) {
       case "undo":
-        return undo(view);
       case "redo":
-        return redo(view);
+        if (this.options.history) {
+          this.options.history[command as "undo" | "redo"]();
+          return true;
+        }
+        return command === "undo" ? undo(view) : redo(view);
       case "image": {
         const a = args as CommandArg<"image">;
         if (!a?.src && this.options.assets?.openPicker) {

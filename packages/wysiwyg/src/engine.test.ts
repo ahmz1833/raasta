@@ -221,6 +221,20 @@ describe("wysiwyg engine", () => {
     engine.setValue("one NEW two\n\nend\n", { revealChange: true });
     expect(view.state.selection.$head.parent.textContent.slice(0, view.state.selection.$head.parentOffset)).toBe("one NEW ");
   });
+  it("routes undo and redo to the host history and keeps none itself", () => {
+    const history = { undo: vi.fn(), redo: vi.fn(), canRedo: () => false };
+    const { engine, view } = setup("متن\n", { history });
+    engine.insertText("!");
+    expect(engine.can("undo")).toBe(true);
+    expect(engine.can("redo")).toBe(false);
+    expect(history.undo).not.toHaveBeenCalled();
+    expect(engine.exec("undo")).toBe(true);
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+    view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(history.undo).toHaveBeenCalledTimes(2);
+    expect(history.redo).toHaveBeenCalledTimes(1);
+    expect(engine.getValue()).toBe("!متن\n");
+  });
 
   it("keeps unparseable content as a raw island", () => {
     const { engine, view } = setup("# x\n\n<Broken\n");

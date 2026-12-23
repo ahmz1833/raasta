@@ -9,11 +9,11 @@ import { markdown } from "@codemirror/lang-markdown";
 import { FENCE_LANGUAGES, fenceLanguage } from "@raasta/core/code";
 import { createCodeCopyButton, mountMermaidDiagram, renderToDom } from "@raasta/renderer";
 import { exitCode } from "prosemirror-commands";
-import { redo, undo } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
 import { Plugin, Selection, TextSelection, type Command } from "prosemirror-state";
 import type { EditorView, NodeView } from "prosemirror-view";
+import { historyCommand } from "../history.js";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { N } from "../schema-types.js";
 import { computedDir, h } from "./dom.js";
@@ -389,9 +389,9 @@ export class CodeIslandView implements NodeView {
       { key: "Backspace", run: () => this.backspaceAtStart() },
       { key: "Mod-Enter", run: () => this.exit() },
       { key: "Escape", run: () => this.exit(false) },
-      { key: "Mod-z", run: pmCommand(undo), preventDefault: true },
-      { key: "Mod-Shift-z", run: pmCommand(redo), preventDefault: true },
-      { key: "Mod-y", run: pmCommand(redo), preventDefault: true },
+      { key: "Mod-z", run: pmCommand(historyCommand("undo", this.pctx)), preventDefault: true },
+      { key: "Mod-Shift-z", run: pmCommand(historyCommand("redo", this.pctx)), preventDefault: true },
+      { key: "Mod-y", run: pmCommand(historyCommand("redo", this.pctx)), preventDefault: true },
     ];
   }
 

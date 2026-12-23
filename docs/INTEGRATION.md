@@ -120,7 +120,9 @@ If you prefer bundling CSS statically instead of runtime injection, pass `inject
 
 ## VS Code Webview & Strict CSP Integration
 
-Supply the host's style nonce and resource URLs. Check external links and incoming messages in the host before acting on them.
+Supply the host's style nonce and resource URLs. Check external links and incoming messages in the host before acting on them. The [VS Code extension](../apps/vscode) is a complete host built this way.
+
+VS Code already records every document edit, so let it own undo: pass `history` to send undo and redo to the extension host, and apply the result with `setValue(text, { revealChange: true })`. Without `history`, the editor and the document each keep their own stack.
 
 ```ts
 import { createEditor, applyTheme, themeFromCssVariables, VSCODE_THEME } from "@raasta/editor";
@@ -137,6 +139,10 @@ const editor = createEditor(document.getElementById("root")!, {
   onOpenLink(href) {
     vscode.postMessage({ type: "openExternal", href });
   },
+  history: {
+    undo: () => vscode.postMessage({ type: "undo" }),
+    redo: () => vscode.postMessage({ type: "redo" }),
+  },
   onChange(value, ctrl) {
     vscode.postMessage({ type: "edit", value, dirty: ctrl.isDirty() });
   },
@@ -151,7 +157,7 @@ window.addEventListener("message", (event) => {
   if (event.data.type === "theme") {
     editor.updateOptions({ theme: event.data.kind === "dark" ? "dark" : "light" });
   } else if (event.data.type === "externalEdit") {
-    editor.setValue(event.data.text, { markClean: true });
+    editor.setValue(event.data.text, { markClean: true, revealChange: event.data.isUndo });
   }
 });
 ```

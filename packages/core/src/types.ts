@@ -150,6 +150,19 @@ export interface AssetAdapter {
 }
 
 /* ------------------------------------------------------------------ */
+/* History                                                              */
+/* ------------------------------------------------------------------ */
+
+/** Undo stack owned by the host, e.g. an IDE whose document model already records every edit. */
+export interface HistoryAdapter {
+  undo(): void;
+  redo(): void;
+  /** Enable the toolbar buttons. Both default to always enabled. */
+  canUndo?(): boolean;
+  canRedo?(): boolean;
+}
+
+/* ------------------------------------------------------------------ */
 /* MDX components                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -391,6 +404,11 @@ export interface EditorOptions {
   layout?: Partial<LayoutConfig>;
   components?: MdxComponentSpec[];
   assets?: AssetAdapter;
+  /**
+   * Route undo and redo to the host and keep no history in the editor. Apply the result
+   * with `setValue(text, { revealChange: true })`. Read once, when the editor is created.
+   */
+  history?: HistoryAdapter;
   extensions?: EditorExtensions;
   /** Inject the stylesheet automatically. Set false when importing `@raasta/editor/style.css`. */
   injectStyles?: boolean | { root: Document | ShadowRoot };
@@ -433,6 +451,7 @@ export interface ResolvedEditorOptions {
   layout: LayoutConfig;
   components: MdxComponentSpec[];
   assets: AssetAdapter | undefined;
+  history?: HistoryAdapter;
   extensions: EditorExtensions;
   injectStyles: boolean | { root: Document | ShadowRoot };
   name: string | undefined;

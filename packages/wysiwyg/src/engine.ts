@@ -12,7 +12,7 @@ import { openLinkSafely } from "@raasta/core";
 import { baseKeymap } from "prosemirror-commands";
 import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
-import { closeHistory, history, redo, undo } from "prosemirror-history";
+import { closeHistory, history } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
 import { EditorState, NodeSelection, Plugin, Selection, type Command, type Transaction } from "prosemirror-state";
@@ -29,6 +29,7 @@ import {
   type BridgeOptions,
   type BridgeSourceMap,
 } from "./bridge/index.js";
+import { historyCommand } from "./history.js";
 import { componentFocusPlugin, createNodeViews, islandArrowPlugin, openEditorFor } from "./nodeviews/index.js";
 import { markdownSlice, pastePlugin } from "./plugins/paste.js";
 import { placeholderPlugin } from "./plugins/placeholder.js";
@@ -170,9 +171,9 @@ class WysiwygEngine implements EditorEngine {
 
   private engineKeymap(): Plugin {
     const bindings: Record<string, Command> = {
-      "Mod-z": undo,
-      "Mod-Shift-z": redo,
-      "Mod-y": redo,
+      "Mod-z": historyCommand("undo", this.pctx),
+      "Mod-Shift-z": historyCommand("redo", this.pctx),
+      "Mod-y": historyCommand("redo", this.pctx),
       // A selected block component opens its props editor on Enter.
       Enter: (state, _dispatch, view) => {
         const sel = state.selection;
@@ -218,7 +219,7 @@ class WysiwygEngine implements EditorEngine {
       // After UX plugins so their bindings (if any) win without double handling.
       this.engineKeymap(),
       keymap(baseKeymap),
-      history(),
+      ...(this.options.history ? [] : [history()]),
       dropCursor({ class: "rst-dropcursor" }),
       gapCursor(),
       ...extra,
