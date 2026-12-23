@@ -2,7 +2,20 @@
 
 ## Unreleased
 
+## [v0.6.2](https://github.com/ahmz1833/raasta/releases/tag/v0.6.2) — 2026-12-23
+
 - Browser extensions that force a text direction no longer override the direction of each paragraph, list item, table cell, code block and source line. Extensions that rewrite paragraphs in the visual editor no longer cause an endless loop or move the caret while you type.
+
+<details>
+<summary>Commit history</summary>
+
+### Fixes
+
+- keep block directions when a browser extension forces one (#16) ([5a715f0](https://github.com/ahmz1833/raasta/commit/5a715f0609e93316889f6877b332666a3de62dc5))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.6.1...v0.6.2)
+
+</details>
 
 ## [v0.6.1](https://github.com/ahmz1833/raasta/releases/tag/v0.6.1) — 2026-12-22
 
