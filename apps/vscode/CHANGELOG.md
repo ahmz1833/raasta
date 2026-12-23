@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+## [vscode-v0.3.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.3.0) — 2026-12-23
+
 - Raasta Preview shows a Markdown or MDX file as a formatted page, without editing. Choose it in the editor menu at the top right of a tab, or run **Raasta: Open Preview**.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- add a read-only Raasta Preview ([171c4c6](https://github.com/ahmz1833/raasta/commit/171c4c61ba13c0af766d38951d6ab73ef2e91f36))
+- add a read-only Raasta Preview ([bd03715](https://github.com/ahmz1833/raasta/commit/bd0371580f3c83ba431535dba2910cdcf9a74c6e))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/vscode-v0.2.0...vscode-v0.3.0)
+
+</details>
 
 ## [vscode-v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.2.0) — 2026-12-23
 
