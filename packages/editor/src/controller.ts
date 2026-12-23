@@ -843,7 +843,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         value = next;
         if (!opts.emit) lastEmitted = next;
         // `addToHistory: true` lets engines apply a minimal diff, keeping cursor and scroll.
-        engine?.setValue(next, { addToHistory: true });
+        engine?.setValue(next, opts.revealChange ? { addToHistory: true, revealChange: true } : { addToHistory: true });
         engineDirty = false;
         split?.update(next);
       }

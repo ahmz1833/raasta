@@ -496,7 +496,7 @@ export interface EditorEngine {
   readonly dom: HTMLElement;
   getValue(): string;
   /** Replace content. `addToHistory: false` resets history (used when switching modes). */
-  setValue(value: string, opts?: { addToHistory?: boolean }): void;
+  setValue(value: string, opts?: { addToHistory?: boolean; revealChange?: boolean }): void;
   focus(): void;
   hasFocus(): boolean;
   exec<C extends CommandId>(command: C, args?: CommandArg<C>): boolean;
@@ -536,7 +536,11 @@ export interface ModeSwitchResult {
 export interface EditorController {
   readonly root: HTMLElement;
   getValue(): string;
-  setValue(value: string, opts?: { emit?: boolean; markClean?: boolean }): void;
+  /**
+   * Replace the text with a minimal edit that keeps the caret. `revealChange` moves the caret
+   * to the end of the changed text and scrolls it into view instead, as an undo does.
+   */
+  setValue(value: string, opts?: { emit?: boolean; markClean?: boolean; revealChange?: boolean }): void;
   getMode(): EditorMode;
   /** Refuses with diagnostics when leaving source for WYSIWYG with invalid MDX (unless `force`). */
   setMode(mode: EditorMode, opts?: { force?: boolean }): ModeSwitchResult;

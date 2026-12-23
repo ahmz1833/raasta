@@ -215,6 +215,12 @@ describe("wysiwyg engine", () => {
         expect(view.state.doc.eq(setup(to).view.state.doc)).toBe(true);
       }
   });
+  it("setValue can move the caret to the change", () => {
+    const { engine, view } = setup("one two\n\nend\n");
+    engine.setCursorLine(3);
+    engine.setValue("one NEW two\n\nend\n", { revealChange: true });
+    expect(view.state.selection.$head.parent.textContent.slice(0, view.state.selection.$head.parentOffset)).toBe("one NEW ");
+  });
 
   it("keeps unparseable content as a raw island", () => {
     const { engine, view } = setup("# x\n\n<Broken\n");

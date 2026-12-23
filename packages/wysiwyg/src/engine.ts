@@ -241,7 +241,7 @@ class WysiwygEngine implements EditorEngine {
     return value;
   }
 
-  setValue(value: string, opts: { addToHistory?: boolean } = {}): void {
+  setValue(value: string, opts: { addToHistory?: boolean; revealChange?: boolean } = {}): void {
     if (opts.addToHistory === false) {
       const parsed = parseDocument(value, this.bridge());
       this.sourceMap = parsed.sourceMap;
@@ -250,7 +250,7 @@ class WysiwygEngine implements EditorEngine {
       this.ctx.onSelectionChange(this.getSelectionInfo());
       return;
     }
-    this.applyExternal(value);
+    this.applyExternal(value, opts.revealChange);
   }
 
   /**
@@ -258,14 +258,17 @@ class WysiwygEngine implements EditorEngine {
    * that differs is replaced, so the selection, node views and history survive,
    * and untouched nodes are re-pointed at their new source ranges.
    */
-  private applyExternal(value: string) {
+  private applyExternal(value: string, revealChange = false) {
     if (value === this.getValue()) return;
     const parsed = parseDocument(value, this.bridge());
     const cur = this.view.state.doc;
     const next = parsed.doc;
     // A keystroke immediately after a host update must not undo the entire loaded document.
     const tr = closeHistory(this.view.state.tr).setMeta(SILENT, true);
-    replaceDifference(tr, next);
+    const changeEnd = replaceDifference(tr, next);
+    if (revealChange && changeEnd !== null) {
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(changeEnd, tr.doc.content.size)), -1)).scrollIntoView();
+    }
     // Rebuild the map before dispatch so listeners pulling getValue() see the new source.
     const map = parsed.sourceMap;
     const doc = tr.doc;

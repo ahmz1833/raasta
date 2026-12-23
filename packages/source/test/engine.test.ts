@@ -117,6 +117,13 @@ describe("source engine", () => {
     expect(engine.can("undo")).toBe(true);
   });
 
+  it("moves the caret to the change on request", () => {
+    const { engine, view } = mount("first line\nsecond\n");
+    view.dispatch({ selection: { anchor: 15 } });
+    engine.setValue("first NEW line\nsecond\n", { revealChange: true });
+    expect(view.state.selection.main.head).toBe("first NEW ".length);
+  });
+
   it("inserts ZWNJ through the shortcut handler and shows invisibles", () => {
     const { engine, parent } = mount("می");
     expect(engine.exec("insertZwnj")).toBe(true);

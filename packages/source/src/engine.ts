@@ -447,7 +447,7 @@ class SourceEngine implements EditorEngine {
     return this.pristine ?? this.view.state.sliceDoc();
   }
 
-  setValue(value: string, opts?: { addToHistory?: boolean }): void {
+  setValue(value: string, opts?: { addToHistory?: boolean; revealChange?: boolean }): void {
     this.silent = true;
     try {
       if (opts?.addToHistory === false) {
@@ -466,6 +466,8 @@ class SourceEngine implements EditorEngine {
         if (change || sepEffects.length) {
           this.view.dispatch({
             changes: change ? { from: change.from, to: change.to, insert: Text.of(change.insert.split("\n")) } : undefined,
+            selection: change && opts?.revealChange ? EditorSelection.cursor(change.from + change.insert.length) : undefined,
+            scrollIntoView: !!change && !!opts?.revealChange,
             effects: sepEffects,
             userEvent: "input.external",
           });
