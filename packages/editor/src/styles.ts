@@ -652,7 +652,9 @@ const injected = new WeakMap<Document | ShadowRoot, Injected>();
 
 function supportsAdopted(root: Document | ShadowRoot): boolean {
   try {
-    return "adoptedStyleSheets" in root && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype;
+    return (
+      "adoptedStyleSheets" in root && typeof CSSStyleSheet === "function" && "replaceSync" in CSSStyleSheet.prototype
+    );
   } catch {
     return false;
   }
@@ -743,7 +745,8 @@ export const VSCODE_THEME: Record<string, string> = {
   "surface-2": "--vscode-list-hoverBackground",
   fg: "--vscode-editor-foreground",
   "fg-muted": "--vscode-descriptionForeground",
-  border: "var(--vscode-contrastBorder, var(--vscode-panel-border))",
+  // Many themes give panel borders the color of the background, where lines of a table would vanish.
+  border: "var(--vscode-contrastBorder, color-mix(in srgb, var(--vscode-editor-foreground) 20%, transparent))",
   // The one accent that every theme keeps readable on the editor background, which makes that background readable on it.
   accent: "--vscode-textLink-foreground",
   "accent-fg": "--vscode-editor-background",
