@@ -10,6 +10,33 @@ afterEach(() => {
 });
 const open = (...args: Parameters<typeof makeView>) => (tv = makeView(...args));
 
+describe("Tab outside lists and tables", () => {
+  it("leaves the editor unless tabIndents is on", () => {
+    const v = open(doc(p("x")), { cursor: 2 });
+    expect(v.press("Tab")).toBe(false);
+    v.h.setOptions({ features: { tabIndents: true } });
+    expect(v.press("Tab")).toBe(true);
+    expect(v.press("Tab", { shift: true })).toBe(true);
+    expect(v.text()).toBe("x");
+  });
+
+  it("leaves after Escape, also from a list", () => {
+    const v = open(doc(ul(li(p("a")), li(p("b")))), { cursor: 8, options: { features: { tabIndents: true } } });
+    const before = v.view.state.doc;
+    const key = (name: string) => {
+      const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+      v.view.dom.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    key("Escape");
+    expect(key("Tab")).toBe(false);
+    expect(v.view.state.doc.eq(before)).toBe(true);
+    key("Escape");
+    key("ArrowLeft");
+    expect(key("Tab")).toBe(true);
+  });
+});
+
 describe("ZWNJ and invisibles", () => {
   it("Shift-Space and Mod-Shift-2 insert U+200C and are consumed", () => {
     const v = open(doc(p("می")), { cursor: 3 });

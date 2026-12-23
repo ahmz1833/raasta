@@ -524,3 +524,50 @@ describe("minimalChange", () => {
     expect(r).toEqual({ from: 1, to: 3, insert: "\u{1F601}" });
   });
 });
+
+describe("Tab and Shift-Tab", () => {
+  // `|` marks the caret, or both ends of a selection.
+  function press(text: string, shiftKey = false, features: EditorOptions["features"] = {}) {
+    const [a, b, c] = text.split("|") as [string, string, string?];
+    const { engine, view } = mount(a + b + (c ?? ""), { features });
+    view.dispatch({ selection: { anchor: a.length, head: c === undefined ? a.length : a.length + b.length } });
+    ensureSyntaxTree(view.state, view.state.doc.length, 5000);
+    const handled = runScopeHandlers(view, new KeyboardEvent("keydown", { key: "Tab", shiftKey }), "editor");
+    return handled ? engine.getValue() : null;
+  }
+  const on = { tabIndents: true };
+
+  it("indents and unindents code", () => {
+    expect(press("```\none|\n```")).toBe("```\n  one\n```");
+    expect(press("```\n  one|\n```", true)).toBe("```\none\n```");
+    expect(press("```\n  - a|\n```", true)).toBe("```\n- a\n```");
+    expect(press("> ```\n> one|\n> ```")).toBe("> ```\n>   one\n> ```");
+    expect(press("> ```\n>   one|\n> ```", true)).toBe("> ```\n> one\n> ```");
+  });
+
+  it("changes the level of a list item inside a quote", () => {
+    expect(press("> - one\n> - two|")).toBe("> - one\n>   - two");
+    expect(press("> - one\n>   - two|", true)).toBe("> - one\n> - two");
+    expect(press("> 1. one\n> 2. two|")).toBe("> 1. one\n>    2. two");
+    expect(press(">- one\n>- two|")).toBe(">- one\n>   - two");
+    expect(press("> - |one\n>\n> - two|")).toBe(">   - one\n>\n>   - two");
+  });
+
+  it("finds the parent past a quote inside the list", () => {
+    expect(press("1. one\n   > note\n   - two|", true)).toBe("1. one\n   > note\n- two");
+  });
+
+  it("leaves plain text alone by default", () => {
+    expect(press("one|")).toBeNull();
+    expect(press("  one|", true)).toBeNull();
+  });
+
+  it("indents plain text with tabIndents", () => {
+    expect(press("one| two", false, on)).toBe("one   two");
+    expect(press("|one\ntwo|", false, on)).toBe("  one\n  two");
+    expect(press("  one|", true, on)).toBe("one");
+    expect(press("one|", true, on)).toBe("one");
+    expect(press("> |one\n> two|", false, on)).toBe(">   one\n>   two");
+    expect(press("- one\n\n  two|", true, on)).toBe("- one\n\ntwo");
+  });
+});
