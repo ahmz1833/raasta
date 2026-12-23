@@ -1,10 +1,13 @@
 import { codeTokenCss } from "@raasta/core/code";
-import { codeCopyCss, listMarkerCss } from "@raasta/renderer";
+import { blockSpacing, codeCopyCss, listMarkerCss } from "@raasta/renderer";
 
 /** Core WYSIWYG styles (content typography, islands, components). UX chrome CSS comes from `ux/`. */
 export const wysiwygCoreCss = /* css */ `
 @layer raasta {
 .rst-wysiwyg {
+  --_sans: var(--rst-font-sans, Vazirmatn, "Vazir", "Noto Sans Arabic", Tahoma, system-ui, sans-serif);
+  --_code: var(--rst-font-mono, ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace);
+  --_mono: var(--rst-content-font-mono, var(--_code)), var(--_code);
   position: relative;
   color: var(--rst-fg, #1f2328);
   background: var(--rst-bg, transparent);
@@ -17,9 +20,9 @@ export const wysiwygCoreCss = /* css */ `
   margin-inline: auto;
   padding: 1rem 1.25rem 3rem;
   outline: none;
-  font-family: var(--rst-font-sans, Vazirmatn, "Vazir", "Noto Sans Arabic", Tahoma, system-ui, sans-serif);
-  font-size: var(--rst-font-size, 1rem);
-  line-height: var(--rst-line-height, 1.9);
+  font-family: var(--rst-content-font, var(--_sans)), var(--_sans);
+  font-size: calc(var(--rst-font-size, 1rem) * var(--rst-zoom, 1));
+  line-height: calc(var(--rst-line-height, 1.9) * var(--rst-line-spacing, 1));
   word-wrap: break-word;
   white-space: pre-wrap;
   white-space: break-spaces;
@@ -44,14 +47,14 @@ export const wysiwygCoreCss = /* css */ `
 .rst-wysiwyg :is(.rst-island-header, .rst-island-editor, .rst-callout-header, .rst-callout-body, .rst-component-body, .rst-component-children, .rst-task-content) { direction: inherit !important; }
 /* The "Auto RTL/LTR Switcher" extension marks the editor with data-auto-dir and aligns every block to one side. */
 .rst-wysiwyg .ProseMirror[data-auto-dir] [data-rst-dir]:not([data-align]) { text-align: start !important; }
-.rst-wysiwyg .ProseMirror p { margin-block: 0.95em 0.85em; }
+.rst-wysiwyg .ProseMirror p { margin-block: ${blockSpacing("0.95em", "0.85em")}; }
 .rst-wysiwyg[data-rst-justify] .ProseMirror p:not(:where(table *)) { text-align: justify; text-align-last: start; }
 .rst-wysiwyg .ProseMirror :is(h2, h3, h4, h5, h6) { font-weight: 700; }
-.rst-wysiwyg .ProseMirror h1 { margin-block: 2.1em 0.9em; line-height: 1.25; font-size: 1.9em; font-weight: 800; }
-.rst-wysiwyg .ProseMirror h2 { margin-block: 1.9em 0.8em; line-height: 1.3; font-size: 1.5em; }
-.rst-wysiwyg .ProseMirror h3 { margin-block: 1.65em 0.7em; line-height: 1.35; font-size: 1.25em; }
-.rst-wysiwyg .ProseMirror h4 { margin-block: 1.45em 0.6em; line-height: 1.4; font-size: 1.1em; }
-.rst-wysiwyg .ProseMirror :is(h5, h6) { margin-block: 1.3em 0.55em; line-height: 1.45; font-size: 1em; }
+.rst-wysiwyg .ProseMirror h1 { margin-block: ${blockSpacing("2.1em", "0.9em")}; line-height: 1.25; font-size: 1.9em; font-weight: 800; }
+.rst-wysiwyg .ProseMirror h2 { margin-block: ${blockSpacing("1.9em", "0.8em")}; line-height: 1.3; font-size: 1.5em; }
+.rst-wysiwyg .ProseMirror h3 { margin-block: ${blockSpacing("1.65em", "0.7em")}; line-height: 1.35; font-size: 1.25em; }
+.rst-wysiwyg .ProseMirror h4 { margin-block: ${blockSpacing("1.45em", "0.6em")}; line-height: 1.4; font-size: 1.1em; }
+.rst-wysiwyg .ProseMirror :is(h5, h6) { margin-block: ${blockSpacing("1.3em", "0.55em")}; line-height: 1.45; font-size: 1em; }
 .rst-wysiwyg .ProseMirror a { color: var(--rst-accent, #2563eb); text-decoration: underline; text-underline-offset: 0.2em; }
 .rst-wysiwyg .ProseMirror a[data-unsafe-href] {
   color: var(--rst-fg-muted, #59636e);
@@ -59,7 +62,7 @@ export const wysiwygCoreCss = /* css */ `
   cursor: not-allowed;
 }
 .rst-wysiwyg .ProseMirror code {
-  font-family: var(--rst-font-mono, ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace);
+  font-family: var(--_mono);
   font-size: 0.88em;
   padding: 0.1em 0.35em;
   border-radius: calc(var(--rst-radius, 6px) * 0.6);
@@ -70,7 +73,7 @@ export const wysiwygCoreCss = /* css */ `
   overflow-wrap: anywhere;
 }
 .rst-wysiwyg .ProseMirror blockquote {
-  margin-block: 1.35em 1.1em;
+  margin-block: ${blockSpacing("1.35em", "1.1em")};
   margin-inline: 0;
   padding-inline-start: 1.1em;
   border-inline-start: 3px solid var(--rst-border, #d0d7de);
@@ -79,14 +82,14 @@ export const wysiwygCoreCss = /* css */ `
 .rst-wysiwyg .ProseMirror hr {
   border: 0;
   border-block-start: 2px solid var(--rst-border, #d0d7de);
-  margin-block: 2.1em 1.8em;
+  margin-block: ${blockSpacing("2.1em", "1.8em")};
 }
 .rst-wysiwyg .ProseMirror hr.ProseMirror-selectednode { border-color: var(--rst-accent, #2563eb); }
-.rst-wysiwyg .ProseMirror :is(ul, ol) { margin-block: 1.1em 0.95em; margin-inline: 0; padding-inline: 0; }
-.rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > :is(ul, ol) { margin-block: 0.45em 0.35em; }
+.rst-wysiwyg .ProseMirror :is(ul, ol) { margin-block: ${blockSpacing("1.1em", "0.95em")}; margin-inline: 0; padding-inline: 0; }
+.rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > :is(ul, ol) { margin-block: ${blockSpacing("0.45em", "0.35em")}; }
 ${listMarkerCss(".rst-wysiwyg .ProseMirror")}
-.rst-wysiwyg .ProseMirror li { margin-block: 0.4em; }
-.rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > p { margin-block: 0.35em; }
+.rst-wysiwyg .ProseMirror li { margin-block: ${blockSpacing("0.4em")}; }
+.rst-wysiwyg .ProseMirror :is(li, .rst-task-content) > p { margin-block: ${blockSpacing("0.35em")}; }
 .rst-wysiwyg .ProseMirror li.rst-task-item { position: relative; list-style: none; }
 .rst-wysiwyg .ProseMirror > :first-child,
 .rst-wysiwyg .ProseMirror :is(blockquote, li, .rst-task-content, .rst-callout-body) > :first-child { margin-block-start: 0; }
@@ -98,7 +101,7 @@ ${listMarkerCss(".rst-wysiwyg .ProseMirror")}
 
 /* tables */
 .rst-wysiwyg .tableWrapper { overflow-x: auto; }
-.rst-wysiwyg :is(.rst-island, .tableWrapper, .rst-component, .rst-image) { margin-block: 1.5em 1.15em; }
+.rst-wysiwyg :is(.rst-island, .tableWrapper, .rst-component, .rst-image) { margin-block: ${blockSpacing("1.5em", "1.15em")}; }
 .rst-wysiwyg .ProseMirror table { border-collapse: collapse; table-layout: fixed; width: 100%; overflow: hidden; }
 .rst-wysiwyg .ProseMirror :is(td, th) {
   position: relative;
@@ -204,7 +207,7 @@ ${codeTokenCss(".rst-island")}
 .rst-island[data-collapsed] > .rst-island-preview { border-block-start: 0; }
 .rst-island-preview .katex-display { margin: 0.35em 0; }
 .rst-island-preview:empty { min-height: 1.5em; }
-.rst-raw-preview > pre { margin: 0.5rem 0 0; font: 0.9em/1.6 var(--rst-font-mono, monospace); white-space: pre-wrap; }
+.rst-raw-preview > pre { margin: 0.5rem 0 0; font: 0.9em/1.6 var(--_mono); white-space: pre-wrap; }
 .rst-raw-preview .rst-island-badge { font-size: 0.75rem; }
 .rst-html-content { text-align: start; }
 .rst-html-content > :first-child { margin-block-start: 0; }
@@ -342,7 +345,7 @@ ${codeTokenCss(".rst-island")}
 /* callouts */
 .rst-callout {
   --rst-callout-color: var(--rst-accent, #2563eb);
-  margin-block: 1.4em 1.1em;
+  margin-block: ${blockSpacing("1.4em", "1.1em")};
   padding: 0.5em 0.9em 0.7em;
   border-inline-start: 4px solid var(--rst-callout-color);
   border-radius: var(--rst-radius, 6px);

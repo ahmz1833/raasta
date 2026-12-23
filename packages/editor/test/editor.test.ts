@@ -560,15 +560,17 @@ describe("commands, dialogs and assets", () => {
     expect(eng.calls).toContainEqual(["focus"]);
   });
 
-  it("Source View Options dropdown appears only in source/split and persists toggles across mode switches", () => {
+  it("the View options menu offers source toggles only in source/split and persists them across mode switches", () => {
     const ed = create({ mode: "wysiwyg" });
     const optsBtn = $("button[data-command='sourceOptions']") as HTMLButtonElement;
     expect(optsBtn).not.toBeNull();
     expect(optsBtn.classList.contains("rst-source-options-btn")).toBe(true);
-    expect(optsBtn.hidden).toBe(true);
+    optsBtn.click();
+    expect($("[data-view='zoom-in']")).not.toBeNull();
+    expect($(".rst-menu [data-command='toggleLineNumbers']")).toBeNull();
 
+    optsBtn.click();
     ed.setMode("source");
-    expect(optsBtn.hidden).toBe(false);
     optsBtn.click();
     const menu = $(".rst-menu[data-menu='source-options']")!;
     expect(menu).not.toBeNull();
@@ -580,14 +582,51 @@ describe("commands, dialogs and assets", () => {
 
     // Persists across mode switches (source -> wysiwyg -> source) and updateOptions.
     ed.setMode("wysiwyg");
-    expect(optsBtn.hidden).toBe(true);
     ed.setMode("split");
-    expect(optsBtn.hidden).toBe(false);
     expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
     expect(engines.last().ctx.options.features.sourceLineNumbers).toBe(false);
 
     ed.updateOptions({ theme: "dark" });
     expect(ed.getOptions().features.sourceLineNumbers).toBe(false);
+  });
+
+  it("zoom and line spacing change from the menu, which stays open and tells the host", () => {
+    const ed = create({ mode: "wysiwyg", locale: "fa" });
+    const changes: unknown[] = [];
+    // A host that saves the change and applies its settings again, like a VS Code extension.
+    ed.on("layoutChange", ({ layout }) => {
+      changes.push(layout);
+      ed.updateOptions({ layout });
+    });
+    ($("button[data-command='sourceOptions']") as HTMLButtonElement).click();
+    const press = (view: string) => ($(`[data-view='${view}']`) as HTMLButtonElement).click();
+    press("zoom-in");
+    press("zoom-in");
+    expect($("[data-view='zoom-reset']")!.textContent).toBe("۱۲۰٪");
+    press("spacing-compact");
+    expect($("[data-view='spacing-compact']")!.getAttribute("aria-pressed")).toBe("true");
+    expect(changes).toEqual([{ zoom: 1.1 }, { zoom: 1.2 }, { lineSpacing: 0.8 }]);
+    expect(ed.root.style.getPropertyValue("--rst-zoom")).toBe("1.2");
+    expect(ed.root.style.getPropertyValue("--rst-line-spacing")).toBe("0.8");
+
+    ed.updateOptions({ layout: { zoom: 2 } });
+    expect($("[data-view='zoom-in']")!.getAttribute("aria-disabled")).toBe("true");
+    press("zoom-in");
+    expect(changes).toHaveLength(3);
+    press("zoom-reset");
+    expect(ed.getOptions().layout.zoom).toBe(1);
+  });
+
+  it("font options leave the host's own variables alone until they are used", () => {
+    const ed = create({ mode: "wysiwyg" });
+    const font = () => ed.root.style.getPropertyValue("--rst-content-font");
+    ed.root.style.setProperty("--rst-content-font", "Lora");
+    ed.updateOptions({ layout: { zoom: 1.5 } });
+    expect(font()).toBe("Lora");
+    ed.updateOptions({ layout: { fontFamily: "Georgia" } });
+    expect(font()).toBe("Georgia");
+    ed.updateOptions({ layout: { fontFamily: "" } });
+    expect(font()).toBe("");
   });
 
   it("split preview receives mermaid flag, resolved theme, and styleNonce", () => {

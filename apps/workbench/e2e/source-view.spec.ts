@@ -39,7 +39,9 @@ for (const locale of ["en", "fa"] as const) {
     }
     await expectView(page, false);
     await setMode(page, "wysiwyg");
-    await expect(page.locator(optionsButton)).toBeHidden();
+    await page.locator(optionsButton).click();
+    await expect(page.locator(optionsMenu).locator("[data-command]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await setMode(page, "split");
     await expect(page.locator(optionsButton)).toBeVisible();
     await expectView(page, false);

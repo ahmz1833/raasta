@@ -49,13 +49,13 @@ From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) 
 
 ## Styles
 
-| Export                         | Description                                                   |
-| ------------------------------ | ------------------------------------------------------------- |
-| `rendererCss`                  | The stylesheet as a string, including KaTeX                   |
-| `buildRendererCss(fontUrl?)`   | The same, with another font location, or `false` for no fonts |
-| `katexCss(fontUrl?)`           | Only the KaTeX part                                           |
-| `KATEX_FONTS_CDN`              | A public address for the fonts, if you want one               |
-| `codeCopyCss`, `listMarkerCss` | Parts used by the editor                                      |
+| Export                                         | Description                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `rendererCss`                                  | The stylesheet as a string, including KaTeX                   |
+| `buildRendererCss(fontUrl?)`                   | The same, with another font location, or `false` for no fonts |
+| `katexCss(fontUrl?)`                           | Only the KaTeX part                                           |
+| `KATEX_FONTS_CDN`                              | A public address for the fonts, if you want one               |
+| `blockSpacing`, `codeCopyCss`, `listMarkerCss` | Parts used by the editor                                      |
 
 ## Smaller pieces
 

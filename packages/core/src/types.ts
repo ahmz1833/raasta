@@ -311,6 +311,14 @@ export interface LayoutConfig {
   splitRatio: number;
   /** Auto follows document prose, falling back to the content direction when there are no letters. */
   lineNumberPosition: "auto" | "left" | "right";
+  /** Text size as a multiple of `--rst-font-size`, from 0.5 to 2. The toolbar keeps its size. */
+  zoom: number;
+  /** Multiplies the line height and the space between blocks, from 0.7 to 1.5. */
+  lineSpacing: number;
+  /** Fonts for the document, tried before the theme's own. Empty keeps the theme's. */
+  fontFamily: string;
+  /** Fonts for code and monospace source, tried before the theme's own. */
+  codeFontFamily: string;
 }
 
 export interface ToolbarItemSpec {
@@ -362,6 +370,8 @@ export type MessagesOverride = Partial<Record<string, string>>;
 export interface EditorEventMap {
   change: { value: string; dirty: boolean };
   modeChange: { mode: EditorMode; previous: EditorMode };
+  /** The user changed a layout option in the View options menu. Not sent for `updateOptions`. */
+  layoutChange: { layout: Partial<LayoutConfig> };
   /** Fired when a mode switch is refused (e.g. broken MDX). */
   modeBlocked: { requested: EditorMode; diagnostics: Diagnostic[] };
   diagnostics: { diagnostics: Diagnostic[] };

@@ -42,6 +42,27 @@ Raasta does not download fonts. Load the ones you name in your own page.
 | `--rst-ui-font-size`                             | Size of toolbar and status bar text |
 | `--rst-pad-inline`, `--rst-pad-block`            | Space around the text               |
 
+## Fonts
+
+`--rst-font-sans` and `--rst-font-mono` are the fonts of the whole editor, with its toolbar and menus. To change only the document, use the [`layout` options](/config/options#layout):
+
+```ts
+createEditor(host, { layout: { fontFamily: "Georgia", codeFontFamily: "'Fira Code'" } });
+```
+
+or the same in CSS, which also works for [pages without an editor](/integrate/renderer):
+
+```css
+.rst-editor {
+  --rst-content-font: Georgia;
+  --rst-content-font-mono: "Fira Code";
+}
+```
+
+Your font is tried first, and letters it doesn't have come from the theme's font. That way a Latin font still leaves Persian text in Vazirmatn. Don't end the list with a generic name such as `serif`, because the browser may then use its own Persian font.
+
+## Code colors
+
 Code colors are `--rst-syntax-keyword`, `--rst-syntax-string`, `--rst-syntax-comment`, `--rst-syntax-number`, `--rst-syntax-function`, `--rst-syntax-type` and `--rst-syntax-property`.
 
 Set sizes such as height and column width with the [`layout` options](/config/options#layout), not with CSS.

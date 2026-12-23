@@ -111,4 +111,9 @@ describe("content language", () => {
       .toMatchObject({ dir: "ltr", features: { normalizePersianOnPaste: true } });
     expect(resolveOptions({ locale: "en", contentLanguage: "invalid tag" }).dir).toBe("ltr");
   });
+
+  it("keeps zoom and line spacing in range", () => {
+    expect(resolveOptions({ layout: { zoom: 9, lineSpacing: 0 } }).layout).toMatchObject({ zoom: 2, lineSpacing: 0.7 });
+    expect(resolveOptions({ layout: { zoom: Number.NaN } }).layout.zoom).toBe(1);
+  });
 });

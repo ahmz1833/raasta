@@ -63,13 +63,11 @@ describe.skipIf(!ready)("with the real engines", () => {
     editor = createEditor(host, { value: "سلام دنیا", mode: "source", injectStyles: false });
 
     const optsBtn = host.querySelector<HTMLButtonElement>("button[data-command='sourceOptions']")!;
-    expect(optsBtn.hidden).toBe(false);
     optsBtn.click();
     host.querySelector<HTMLButtonElement>(".rst-menu[data-menu='source-options'] [data-command='toggleLineNumbers']")!.click();
     expect(editor.getOptions().features.sourceLineNumbers).toBe(false);
 
     expect(editor.setMode("wysiwyg").ok).toBe(true);
-    expect(optsBtn.hidden).toBe(true);
     expect(editor.setMode("source").ok).toBe(true);
     expect(editor.getOptions().features.sourceLineNumbers).toBe(false);
 
