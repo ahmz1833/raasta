@@ -1,0 +1,230 @@
+import { execFileSync } from "node:child_process";
+import { chmodSync, readFileSync } from "node:fs";
+import { expect, test, type Workbench } from "./harness.js";
+
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const configure = (bench: Workbench, key: string, value: unknown) =>
+  bench.host(
+    async (vscode, key, value) =>
+      void (await vscode.workspace.getConfiguration().update(key, value, vscode.ConfigurationTarget.Global)),
+    key,
+    value,
+  );
+
+/** Color as the browser computes it, so that `var()` and hex values compare equal. */
+const colors = (view: Awaited<ReturnType<Workbench["open"]>>) =>
+  view.root.evaluate((root) => {
+    const computed = (value: string) => {
+      const probe = root.appendChild(document.createElement("i"));
+      probe.style.color = value;
+      const { color } = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    };
+    const color = (selector: string) => getComputedStyle(root.querySelector(selector)!).color;
+    return {
+      kind: root.dataset.theme,
+      background: getComputedStyle(root).backgroundColor === computed("var(--vscode-editor-background)"),
+      link: color(".rst-content a") === computed("var(--vscode-textLink-foreground)"),
+      inlineCode: color(".rst-content p code") === computed("var(--vscode-editor-foreground)"),
+      keyword: color(".rst-content .tok-keyword"),
+    };
+  });
+
+test("the editor follows the VS Code theme while open", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "A [link](b.md) and `code`.\n\n```js\nreturn 1;\n```\n" } });
+  const view = await bench.open("a.md");
+  const matches = { background: true, link: true, inlineCode: true };
+  await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "dark", keyword: "rgb(197, 134, 192)" });
+  await configure(bench, "workbench.colorTheme", "Monokai");
+  await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "dark", keyword: "rgb(249, 38, 114)" });
+  await configure(bench, "workbench.colorTheme", "Default High Contrast Light");
+  await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "light", keyword: "rgb(181, 32, 13)" });
+  expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
+});
+
+test("the interface language follows its setting", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "text\n" } });
+  const view = await bench.open("a.md");
+  await expect(view.root).toHaveAttribute("dir", "ltr");
+  await configure(bench, "raasta.interfaceLanguage", "fa");
+  await expect(view.root).toHaveAttribute("dir", "rtl");
+});
+
+test("changes in Git open as a text diff", async ({ launch }) => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args],
+      { cwd },
+    );
+  const bench = await launch({
+    files: { "a.md": "one\n" },
+    before: (dir) => {
+      git(dir, "init", "-q");
+      git(dir, "add", ".");
+      git(dir, "commit", "-qm", "x");
+    },
+  });
+  bench.write("a.md", "two\n");
+  await expect(async () => {
+    await bench.host(
+      (vscode, path) => vscode.commands.executeCommand("git.openChange", vscode.Uri.file(path)),
+      bench.path("a.md"),
+    );
+    expect(await bench.tab()).toBe("text diff");
+  }).toPass({ timeout: 20_000 });
+});
+
+test("links open workspace files, and nothing outside it", async ({ launch }) => {
+  const bench = await launch({
+    files: {
+      "a.md": "[good](docs/b.md) [bad](../../../etc/hostname) [cmd](command:workbench.action.closeWindow)\n",
+      "docs/b.md": "# B\n",
+    },
+  });
+  const view = await bench.open("a.md");
+  await view.frame.locator(".rst-content a", { hasText: "bad" }).dispatchEvent("click");
+  await expect(bench.page.locator(".notification-list-item-message").first()).toContainText("can't open this link");
+  // A command link may already lose its address in the preview.
+  await view.frame.locator(".rst-content", { hasText: "cmd" }).getByText("cmd").first().dispatchEvent("click");
+  expect(await bench.tabCount()).toBe(1);
+  await view.frame.locator(".rst-content a", { hasText: "good" }).dispatchEvent("click");
+  await expect.poll(() => bench.document("docs/b.md")).toMatchObject({ text: "# B\n" });
+  expect(await bench.tabCount()).toBe(2);
+});
+
+test("local images show, pasted ones are saved next to the document, and the CSP holds", async ({ launch }) => {
+  const bench = await launch({
+    files: { "docs/a.md": "![pixel](../img/p.png)\n\n$x^2$\n\nEnd\n", "img/p.png": PIXEL, "docs/shot.png": PIXEL },
+  });
+  const refused: string[] = [];
+  bench.page.on("console", (m) => void (/Content Security Policy/i.test(m.text()) && refused.push(m.text())));
+  const view = await bench.open("docs/a.md");
+  await expect
+    .poll(() =>
+      view.frame
+        .locator(".rst-content img")
+        .first()
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBe(1);
+  await view.setMode("wysiwyg");
+  await expect
+    .poll(() =>
+      view.frame
+        .locator(".ProseMirror img[src]")
+        .first()
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBe(1);
+  await view.caret("End", "after");
+  await view.frame.locator(".ProseMirror").evaluate(
+    (surface, bytes) => {
+      const data = new DataTransfer();
+      data.items.add(new File([new Uint8Array(bytes)], "shot.png", { type: "image/png" }));
+      surface.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+    },
+    [...PIXEL],
+  );
+  await expect.poll(async () => (await bench.document("docs/a.md"))!.text).toMatch(/\]\((\.\/)?shot-\d\.png\)/);
+  const name = /shot-\d\.png/.exec((await bench.document("docs/a.md"))!.text)![0];
+  expect(readFileSync(bench.path(`docs/${name}`))).toEqual(PIXEL);
+  await expect
+    .poll(() =>
+      view.frame
+        .locator(".ProseMirror img[src]")
+        .last()
+        .evaluate((i: HTMLImageElement) => i.naturalWidth),
+    )
+    .toBe(1);
+  expect(refused).toEqual([]);
+  // The listener does hear a violation.
+  await view.frame.evaluate(
+    () =>
+      void document.body.appendChild(
+        Object.assign(document.createElement("script"), { textContent: "window.ran = 1" }),
+      ),
+  );
+  await expect.poll(() => refused.length).toBeGreaterThan(0);
+  expect(await view.frame.evaluate(() => "ran" in window)).toBe(false);
+});
+
+test("the text editor and Raasta replace each other in the same tab", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "text\n" } });
+  const view = await bench.open("a.md");
+  await view.caret("text");
+  await bench.page.keyboard.type("new ");
+  await bench.command("raasta.openInTextEditor");
+  await expect.poll(() => bench.tab()).toBe("text");
+  expect(await bench.tabCount()).toBe(1);
+  expect(await bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
+  await bench.command("raasta.openInRaasta");
+  await expect.poll(() => bench.tab()).toBe("raasta.editor");
+  await expect.poll(() => bench.tabCount()).toBe(1);
+  expect(await bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
+});
+
+for (const [name, settings] of [
+  ["locked", { "files.readonlyFromPermissions": true }],
+  ["listed", { "files.readonlyInclude": { "**/a.md": true } }],
+] as const)
+  test(`a file that VS Code treats as read-only cannot be edited (${name})`, async ({ launch }) => {
+    const before = (dir: string) => chmodSync(`${dir}/a.md`, name === "locked" ? 0o444 : 0o644);
+    const bench = await launch({ files: { "a.md": "text\n", "b.md": "text\n" }, settings, before });
+    const editable = async (file: string) =>
+      (await bench.open(file)).frame.locator(".cm-content").getAttribute("contenteditable");
+    await expect.poll(() => editable("a.md")).toBe("false");
+    await expect.poll(() => editable("b.md")).toBe("true");
+  });
+
+test("Raasta's shortcuts do not reach VS Code, and VS Code's own do", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "some word here\n" } });
+  const view = await bench.open("a.md");
+  await view.setMode("wysiwyg");
+  await view.caret("word");
+  const sideBar = bench.page.locator(".part.sidebar");
+  await expect(sideBar).toBeVisible();
+  for (let i = 0; i < 4; i++) await bench.page.keyboard.press("Shift+ArrowRight");
+  await bench.page.keyboard.press("Control+b");
+  await expect.poll(async () => (await bench.document("a.md"))!.text).toBe("some **word** here\n");
+  await bench.page.waitForTimeout(300);
+  await expect(sideBar).toBeVisible();
+  await bench.page.keyboard.press("Control+Shift+p");
+  await expect(bench.page.locator(".quick-input-widget")).toBeVisible();
+});
+
+test("a large file opens in the text editor", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "a line of text\n".repeat(40_000) } });
+  const minor = await bench.host((vscode) => Number(vscode.version.split(".")[1]));
+  test.skip(minor < 150, "VS Code honors maxFileSize since 1.150");
+  await bench.host(
+    async (vscode, path) => void (await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(path))),
+    bench.path("a.md"),
+  );
+  await expect.poll(() => bench.tab()).toBe("text");
+});
+
+test("an untrusted workspace can be edited, and code in MDX never runs", async ({ launch }) => {
+  const bench = await launch({
+    files: {
+      "a.mdx":
+        'export const x = (globalThis.ran = 1);\n\n{(globalThis.ran = 2)}\n\n<img src="x" onError="globalThis.ran = 3" />\n\nEnd\n',
+    },
+    settings: { "security.workspace.trust.enabled": true, "security.workspace.trust.startupPrompt": "never" },
+  });
+  expect(await bench.host((vscode) => vscode.workspace.isTrusted)).toBe(false);
+  const view = await bench.open("a.mdx");
+  for (const mode of ["wysiwyg", "split"] as const) {
+    await view.setMode(mode);
+    await bench.page.waitForTimeout(400);
+  }
+  expect(await view.frame.evaluate(() => "ran" in window)).toBe(false);
+  await view.caret("End", "after");
+  await bench.page.keyboard.type("!");
+  await expect.poll(async () => (await bench.document("a.mdx"))!.text).toContain("End!");
+});

@@ -3,6 +3,8 @@ packages:
   - apps/*
 allowBuilds:
   esbuild: true
+  # Only signs packages, which the marketplaces do themselves.
+  "@vscode/vsce-sign": false
 overrides:
   # The math parser still requests a KaTeX version affected by GHSA-238p-pmpm-9mq7.
   "micromark-extension-math>katex": "^0.19.1"

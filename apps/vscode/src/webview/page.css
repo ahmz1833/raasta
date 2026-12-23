@@ -1,0 +1,28 @@
+@import "./vazirmatn.css";
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.rst-editor {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* VS Code styles bare elements in webviews, and in High Contrast Light its code color is white. */
+.rst-editor :is(code, kbd) {
+  color: inherit;
+}
+.rst-editor blockquote {
+  background: none;
+}
+
+/* High contrast selections are solid and expect inverted text, which would hide it here. */
+.vscode-high-contrast .rst-editor {
+  --rst-selection: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent) !important;
+}

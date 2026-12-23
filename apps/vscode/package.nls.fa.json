@@ -1,0 +1,10 @@
+{
+  "command.openInTextEditor": "باز کردن در ویرایشگر متن",
+  "command.openInRaasta": "باز کردن در راستا",
+  "config.startMode": "حالتی که راستا هر فایل را با آن باز می‌کند.",
+  "config.startMode.split": "متن منبع و پیش‌نمایش کنار هم.",
+  "config.startMode.visual": "ویرایش مستقیم متن قالب‌بندی‌شده.",
+  "config.startMode.source": "ویرایش متن منبع مارک‌داون.",
+  "config.interfaceLanguage": "زبان نوار ابزار، منوها و پیام‌های راستا.",
+  "config.interfaceLanguage.auto": "هماهنگ با زبان VS Code."
+}

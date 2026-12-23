@@ -1,0 +1,156 @@
+{
+  "name": "raasta",
+  "displayName": "Raasta: Persian & RTL Markdown Editor",
+  "description": "Edit Markdown and MDX visually, as source or side by side, with correct Persian, RTL and mixed-direction text.",
+  "version": "0.1.0",
+  "publisher": "ahmz1833",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0c0f13",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ahmz1833/raasta.git",
+    "directory": "apps/vscode"
+  },
+  "homepage": "https://github.com/ahmz1833/raasta/tree/main/apps/vscode#readme",
+  "bugs": {
+    "url": "https://github.com/ahmz1833/raasta/issues"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "mdx",
+    "persian",
+    "farsi",
+    "rtl",
+    "bidi",
+    "wysiwyg",
+    "preview"
+  ],
+  "engines": {
+    "vscode": "^1.129.0"
+  },
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "raasta.editor",
+        "displayName": "Raasta",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          },
+          {
+            "filenamePattern": "*.mdx"
+          }
+        ],
+        "priority": "default",
+        "maxFileSize": 512000
+      }
+    ],
+    "commands": [
+      {
+        "command": "raasta.openInTextEditor",
+        "title": "%command.openInTextEditor%",
+        "category": "Raasta",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "raasta.openInRaasta",
+        "title": "%command.openInRaasta%",
+        "category": "Raasta",
+        "icon": "$(book)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "raasta.openInTextEditor",
+          "when": "activeCustomEditorId == raasta.editor",
+          "group": "navigation"
+        },
+        {
+          "command": "raasta.openInRaasta",
+          "when": "resourceExtname =~ /^\\.mdx?$/i && activeEditor == workbench.editors.files.textFileEditor",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "raasta.openInTextEditor",
+          "when": "activeCustomEditorId == raasta.editor"
+        },
+        {
+          "command": "raasta.openInRaasta",
+          "when": "resourceExtname =~ /^\\.mdx?$/i && activeCustomEditorId != raasta.editor"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Raasta",
+      "properties": {
+        "raasta.startMode": {
+          "type": "string",
+          "enum": [
+            "split",
+            "visual",
+            "source"
+          ],
+          "enumDescriptions": [
+            "%config.startMode.split%",
+            "%config.startMode.visual%",
+            "%config.startMode.source%"
+          ],
+          "default": "split",
+          "description": "%config.startMode%"
+        },
+        "raasta.interfaceLanguage": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "fa"
+          ],
+          "enumDescriptions": [
+            "%config.interfaceLanguage.auto%",
+            "English",
+            "فارسی"
+          ],
+          "default": "auto",
+          "description": "%config.interfaceLanguage%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "package": "node esbuild.mjs --production && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@codemirror/state": "^6.7.6",
+    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@raasta/editor": "workspace:*",
+    "@types/vscode": "1.125.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0"
+  }
+}
