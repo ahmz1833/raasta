@@ -41,6 +41,8 @@ preview.update(source);
 
 Call `preview.destroy()` when you are done.
 
+To change the text size or line spacing, set the CSS variables `--rst-zoom` and `--rst-line-spacing` on an element around the content. Both are `1` by default.
+
 ## MDX components
 
 Pass the same list you give the editor:

@@ -51,7 +51,7 @@ const results = await Promise.all([
   }),
   build({
     ...common,
-    entryPoints: [join(here, "src/webview/main.ts")],
+    entryPoints: [join(here, "src/webview/main.ts"), join(here, "src/webview/preview.ts")],
     outdir: webview,
     platform: "browser",
     format: "esm",

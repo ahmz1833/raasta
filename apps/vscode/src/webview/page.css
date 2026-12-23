@@ -14,19 +14,38 @@ body {
   box-shadow: none;
 }
 
+/* The editor brings its own frame. The preview has only the document, as wide as in the editor. */
+.raasta-preview {
+  --rst-content-max-width: 52rem;
+  height: 100vh;
+  background: var(--rst-bg);
+}
+.raasta-preview,
+.raasta-preview * {
+  box-sizing: border-box;
+}
+.raasta-preview > .rst-preview {
+  height: 100%;
+  padding: 1.5rem 2rem;
+  outline: none;
+}
+.raasta-preview ::selection {
+  background: var(--rst-selection);
+}
+
 /* VS Code colors bare elements in webviews. Its code color only suits its own code background. */
-.rst-editor :is(code, kbd) {
+.raasta-page :is(code, kbd) {
   color: inherit;
 }
-.rst-editor :is(.rst-content, .ProseMirror) :not(pre) > code {
+.raasta-page :is(.rst-content, .ProseMirror) :not(pre) > code {
   color: var(--vscode-textPreformat-foreground);
   background: var(--vscode-textPreformat-background);
 }
-.rst-editor blockquote {
+.raasta-page blockquote {
   background: none;
 }
 
 /* High contrast selections are solid and expect inverted text, which would hide it here. */
-.vscode-high-contrast .rst-editor {
+.vscode-high-contrast :is(.rst-editor, .raasta-preview) {
   --rst-selection: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent) !important;
 }

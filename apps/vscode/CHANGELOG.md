@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Raasta Preview shows a Markdown or MDX file as a formatted page, without editing. Choose it in the editor menu at the top right of a tab, or run **Raasta: Open Preview**.
+
 ## [vscode-v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.2.0) — 2026-12-23
 
 - Zoom, line spacing, fonts and the side of the line numbers are settings. The first two and the last can also be changed under View options in the toolbar.

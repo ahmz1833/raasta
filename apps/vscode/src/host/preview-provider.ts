@@ -1,0 +1,60 @@
+import * as vscode from "vscode";
+import { parseWebviewMessage, type PreviewMessage } from "../shared/protocol.js";
+import { formatOf, interfaceLocale, openLink, pageHtml, preparePage } from "./page.js";
+import { loadSyntaxColors } from "./theme.js";
+import { readView, VIEW_SETTINGS } from "./view-settings.js";
+
+export const PREVIEW_TYPE = "raasta.preview";
+
+/** Typing changes the document many times per second, and each message carries all of its text. */
+const UPDATE_DELAY_MS = 50;
+
+/** Shows a document as Raasta renders it. It never changes the document. */
+export class RaastaPreviewProvider implements vscode.CustomTextEditorProvider {
+  constructor(private readonly extensionUri: vscode.Uri) {}
+
+  resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
+    const { webview } = panel;
+    const bases = preparePage(webview, this.extensionUri, document.uri);
+    const post = (m: PreviewMessage) => void webview.postMessage(m);
+    let update: ReturnType<typeof setTimeout> | undefined;
+
+    const subscriptions = [
+      webview.onDidReceiveMessage(async (raw: unknown) => {
+        const m = parseWebviewMessage(raw);
+        switch (m?.type) {
+          case "ready":
+            return post({
+              type: "init",
+              text: document.getText(),
+              format: formatOf(document.uri),
+              locale: interfaceLocale(),
+              view: readView(),
+              ...bases,
+            });
+          case "theme":
+            return post({ type: "syntax", themeId: m.id, colors: await loadSyntaxColors(m.id) });
+          case "openLink":
+            return openLink(m.href, document.uri, PREVIEW_TYPE);
+        }
+      }),
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        if (e.document !== document || !e.contentChanges.length) return;
+        update ??= setTimeout(() => {
+          update = undefined;
+          post({ type: "text", text: document.getText() });
+        }, UPDATE_DELAY_MS);
+      }),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("raasta.interfaceLanguage")) post({ type: "locale", locale: interfaceLocale() });
+        if (VIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
+          post({ type: "view", view: readView() });
+      }),
+    ];
+    panel.onDidDispose(() => {
+      clearTimeout(update);
+      vscode.Disposable.from(...subscriptions).dispose();
+    });
+    webview.html = pageHtml(webview, this.extensionUri, "preview.js");
+  }
+}

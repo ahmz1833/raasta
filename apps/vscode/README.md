@@ -16,6 +16,10 @@ Files open in **split** mode, with the source and the preview side by side. Swit
 
 ![Visual mode in a light theme](media/visual-light.png)
 
+## Preview only
+
+To read a file without editing it, run **Raasta: Open Preview**, or choose **Raasta Preview** in the editor menu at the top right of the tab. The preview updates as the file changes, and links to other Markdown files open as a preview too.
+
 ## Works like the rest of VS Code
 
 - Undo, save, auto save, hot exit and changes from outside behave as in the text editor.

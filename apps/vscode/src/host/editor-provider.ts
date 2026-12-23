@@ -1,13 +1,12 @@
-import { randomBytes } from "node:crypto";
 import { stat } from "node:fs/promises";
-import type { EditorMode, Locale } from "@raasta/editor";
+import type { EditorMode } from "@raasta/editor";
 import * as vscode from "vscode";
 import { message } from "../shared/messages.js";
 import { parseWebviewMessage, type HostMessage, type WebviewMessage } from "../shared/protocol.js";
 import type { SyncClientHandle } from "../shared/sync-server.js";
 import { DocumentSession } from "./document-session.js";
 import { imageFileName, markdownPath, numbered } from "./images.js";
-import { folderOf, resolveLink } from "./links.js";
+import { formatOf, interfaceLocale, nameOf, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
 import { readView, saveView, VIEW_SETTINGS } from "./view-settings.js";
 
@@ -19,12 +18,6 @@ const LARGE_FILE_BYTES = 512_000;
 const FLUSH_TIMEOUT_MS = 800;
 
 const MODES: Record<string, EditorMode> = { split: "split", visual: "wysiwyg", source: "source" };
-
-export function interfaceLocale(): Locale {
-  const setting = vscode.workspace.getConfiguration("raasta").get<string>("interfaceLanguage", "auto");
-  const language = setting === "auto" ? vscode.env.language : setting;
-  return /^fa\b/i.test(language) ? "fa" : "en";
-}
 
 interface Client extends SyncClientHandle {
   readonly panel: vscode.WebviewPanel;
@@ -70,12 +63,7 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
     clients.add(client);
 
     const { webview } = panel;
-    const folder = vscode.Uri.joinPath(document.uri, "..");
-    const workspaceFolder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri ?? null;
-    const assets = vscode.Uri.joinPath(this.extensionUri, "dist", "webview");
-    const roots = [assets, ...(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri)];
-    if (document.uri.scheme !== "untitled") roots.push(folder);
-    webview.options = { enableScripts: true, localResourceRoots: roots };
+    const bases = preparePage(webview, this.extensionUri, document.uri);
 
     webview.onDidReceiveMessage(async (raw: unknown) => {
       const m = parseWebviewMessage(raw);
@@ -89,13 +77,12 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
           type: "init",
           text: session.server.text.toString(),
           version: session.server.version,
-          format: /\.mdx$/i.test(document.uri.path) ? "mdx" : "md",
+          format: formatOf(document.uri),
           mode: MODES[vscode.workspace.getConfiguration("raasta").get<string>("startMode", "split")] ?? "split",
           locale: interfaceLocale(),
           view: readView(),
           readOnly,
-          documentBase: webview.asWebviewUri(folder).toString(),
-          workspaceBase: webview.asWebviewUri(workspaceFolder ?? folder).toString(),
+          ...bases,
         });
       });
     });
@@ -106,7 +93,7 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
       this.clients.delete(session);
       this.sessions.delete(document.uri.toString());
     });
-    webview.html = pageHtml(webview, assets);
+    webview.html = pageHtml(webview, this.extensionUri, "main.js");
     warnAboutSize(document);
   }
 
@@ -182,10 +169,6 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
   }
 }
 
-function nameOf(uri: vscode.Uri): string {
-  return uri.path.slice(uri.path.lastIndexOf("/") + 1);
-}
-
 /** Extensions cannot ask VS Code whether an editor is read-only, so this follows the same settings. */
 async function isReadOnly(document: vscode.TextDocument): Promise<boolean> {
   const { uri } = document;
@@ -216,37 +199,6 @@ function warnAboutSize(document: vscode.TextDocument): void {
   });
 }
 
-async function openLink(href: string, document: vscode.Uri): Promise<void> {
-  const locale = interfaceLocale();
-  const target = resolveLink(href, {
-    documentPath: document.path,
-    workspacePath: vscode.workspace.getWorkspaceFolder(document)?.uri.path ?? null,
-    roots: [
-      ...(vscode.workspace.workspaceFolders ?? [])
-        .filter((f) => f.uri.scheme === document.scheme)
-        .map((f) => f.uri.path),
-      ...(document.scheme === "untitled" ? [] : [folderOf(document.path)]),
-    ],
-  });
-  if (target.kind === "refused") {
-    void vscode.window.showWarningMessage(message(locale, "linkRefused", href.slice(0, 200)));
-    return;
-  }
-  if (target.kind === "external") {
-    await vscode.env.openExternal(vscode.Uri.parse(target.url));
-    return;
-  }
-  const uri = document.with({ path: target.path, query: "", fragment: "" });
-  let info: vscode.FileStat;
-  try {
-    info = await vscode.workspace.fs.stat(uri);
-  } catch {
-    void vscode.window.showWarningMessage(message(locale, "linkMissing", target.path));
-    return;
-  }
-  await vscode.commands.executeCommand(info.type & vscode.FileType.Directory ? "revealInExplorer" : "vscode.open", uri);
-}
-
 async function saveImage(
   document: vscode.Uri,
   image: { name: string; mime: string; data: Uint8Array },
@@ -270,30 +222,4 @@ async function saveImage(
     }
     return markdownPath(candidate);
   }
-}
-
-function pageHtml(webview: vscode.Webview, assets: vscode.Uri): string {
-  const nonce = randomBytes(18).toString("base64");
-  const url = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(assets, file)).toString();
-  const csp = [
-    "default-src 'none'",
-    `script-src ${webview.cspSource} 'nonce-${nonce}'`,
-    `style-src ${webview.cspSource} 'nonce-${nonce}'`,
-    `font-src ${webview.cspSource} data:`,
-    `img-src ${webview.cspSource} https: data: blob:`,
-  ].join("; ");
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${csp}" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="stylesheet" href="${url("page.css")}" />
-    <title>Raasta</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" nonce="${nonce}" src="${url("main.js")}"></script>
-  </body>
-</html>`;
 }
