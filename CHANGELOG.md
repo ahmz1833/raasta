@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Zoom and line spacing: change them in the toolbar's **View options** menu, now available in every mode, or with the `layout.zoom` and `layout.lineSpacing` options. A new `layoutChange` event lets a host save the choice.
+- Document fonts: `layout.fontFamily` and `layout.codeFontFamily` change the text and code without changing the toolbar. Letters missing from the chosen font still come from the theme's font.
+
 ## [v0.7.0](https://github.com/ahmz1833/raasta/releases/tag/v0.7.0) — 2026-12-23
 
 - A host can own undo and redo with the new `history` option, and `setValue(text, { revealChange: true })` moves the caret to what changed.
