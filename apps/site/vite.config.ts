@@ -6,9 +6,6 @@ import { en } from "./src/i18n/en";
 const here = fileURLToPath(new URL(".", import.meta.url));
 const repoRoot = resolve(here, "../..");
 
-/** GitHub Pages serves the repo under `/raasta/`; override with `SITE_BASE` (or `--base`). */
-const PAGES_BASE = "/raasta/";
-
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 /** `⟦x⟧` in copy marks inline code (isolated LTR), mirroring `richText` at runtime. */
 const richHtml = (s: string) =>
@@ -38,9 +35,9 @@ function staticI18n(): Plugin {
   };
 }
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   root: here,
-  base: process.env.SITE_BASE ?? (command === "build" ? PAGES_BASE : "/"),
+  base: process.env.SITE_BASE ?? "/",
   plugins: [staticI18n()],
   server: { port: 5180, fs: { allow: [repoRoot] } },
   preview: { port: 5180 },
@@ -59,4 +56,4 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-}));
+});

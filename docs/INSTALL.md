@@ -34,7 +34,7 @@ overrides:
 
 - [Mount an editor](https://github.com/ahmz1833/raasta#quick-start) in a browser app. Styles load automatically.
 - [Connect a form, React app, or server renderer](https://github.com/ahmz1833/raasta/blob/main/docs/INTEGRATION.md). These examples use the public package exports.
-- [Try the Lab](https://ahmz1833.github.io/raasta/lab/) to explore modes, presets and direction settings.
+- [Try the Lab](https://raastaeditor.ir/lab/) to explore modes, presets and direction settings.
 
 ## Upgrade or migrate from local archives
 

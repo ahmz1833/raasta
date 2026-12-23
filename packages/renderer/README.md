@@ -23,4 +23,4 @@ const html = renderToHtml("# Hello\n\nRead **more**.", { format: "md" });
 
 Use `renderToDom` or `createPreview` in the browser. Include the exported `rendererCss` stylesheet once per document. Register only trusted component renderers.
 
-[Integration guide](https://github.com/ahmz1833/raasta/blob/main/docs/INTEGRATION.md) · [Try Raasta](https://ahmz1833.github.io/raasta/lab/) · [GPL-3.0-only](https://github.com/ahmz1833/raasta/blob/main/LICENSE)
+[Integration guide](https://github.com/ahmz1833/raasta/blob/main/docs/INTEGRATION.md) · [Try Raasta](https://raastaeditor.ir/lab/) · [GPL-3.0-only](https://github.com/ahmz1833/raasta/blob/main/LICENSE)

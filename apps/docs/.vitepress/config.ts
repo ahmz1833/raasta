@@ -3,7 +3,7 @@ import { defineConfig, postcssIsolateStyles } from "vitepress";
 /** `/docs/` under the same base as the landing page. */
 const base = `${process.env.SITE_BASE ?? "/"}docs/`;
 const REPO = "https://github.com/ahmz1833/raasta";
-const SITE = "https://ahmz1833.github.io/raasta/";
+const SITE = "https://raastaeditor.ir/";
 
 export default defineConfig({
   lang: "en",
