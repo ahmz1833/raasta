@@ -66,7 +66,7 @@ export const BUG_CASES: Record<BugId, BugCase> = {
     titleKey: "persian.cursor.title",
     bodyKey: "persian.cursor.body",
     mode: "wysiwyg",
-    text: `مستندات کامل در نشانی https://ahmz1833.github.io/raasta/ قرار دارد.
+    text: `مستندات کامل در نشانی https://raastaeditor.ir/ قرار دارد.
 
 برای اجرای ویرایشگر از دستور \`pnpm dev\` در پوشهٔ \`raasta\` استفاده کنید.`,
   },
@@ -123,7 +123,7 @@ You can mix English and Persian paragraphs freely.
 
 export const XRAY_SAMPLES: string[] = [
   "تابع `print()` خروجی را در کنسول (نسخه 2.0) چاپ می‌کند.",
-  "صفحهٔ https://ahmz1833.github.io/raasta/ را ببینید.",
+  "صفحهٔ https://raastaeditor.ir/ را ببینید.",
   "کتاب‌های فارسی با نیم‌فاصله (می‌نویسد) زیباترند.",
   "معادلهٔ $f(x) = x^2 + 1$ برای $x > 0$ برقرار است.",
 ];
