@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Zoom, line spacing, fonts and the side of the line numbers are settings. The first two and the last can also be changed under View options in the toolbar.
+- Lines are closer together by default. Set `raasta.lineSpacing` to `1` for the previous spacing.
 - Lines of tables, dividers and code blocks are visible in every theme. In themes with dark panel borders they had disappeared.
 - Inline code has the code colors of the theme, as in VS Code's Markdown preview.
 

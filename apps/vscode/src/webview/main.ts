@@ -9,7 +9,7 @@ import {
   type EditorController,
   type EditorMode,
 } from "@raasta/editor";
-import type { HostMessage, InitMessage, WebviewMessage } from "../shared/protocol.js";
+import type { HostMessage, InitMessage, ViewChange, ViewSettings, WebviewMessage } from "../shared/protocol.js";
 import { MAX_IMAGE_BYTES } from "../shared/protocol.js";
 import { SyncClient } from "../shared/sync-client.js";
 import { toLf } from "../shared/text.js";
@@ -86,6 +86,33 @@ function watchTheme(): void {
   }).observe(document.body, { attributes: true, attributeFilter: ["class", "data-vscode-theme-id"] });
 }
 
+/* -------------------------------------------------------------------- view */
+
+let viewChange: ViewChange = {};
+let savingView: ReturnType<typeof setTimeout> | undefined;
+
+function saveView(): void {
+  clearTimeout(savingView);
+  if (Object.keys(viewChange).length) post({ type: "view", change: viewChange });
+  viewChange = {};
+}
+
+/** Wait for the last of several clicks, so that settings.json is written once. */
+function viewChanged(change: ViewChange): void {
+  viewChange = { ...viewChange, ...change };
+  clearTimeout(savingView);
+  savingView = setTimeout(saveView, 400);
+}
+
+function applyView(view: ViewSettings): void {
+  // An unsaved choice is newer than these settings.
+  const { lineNumberPosition, ...text } = { ...view, ...viewChange };
+  // Raasta changes these in place, but only when they come alone.
+  editor!.updateOptions({ layout: text });
+  if (editor!.getOptions().layout.lineNumberPosition !== lineNumberPosition)
+    editor!.updateOptions({ layout: { lineNumberPosition } });
+}
+
 /* ----------------------------------------------------------------- startup */
 
 function openLink(href: string): void {
@@ -114,7 +141,7 @@ function start(init: InitMessage): void {
     theme: themeKind(),
     styleNonce: nonce,
     katexFontsUrl: new URL("./fonts", import.meta.url).href,
-    layout: { height: "100vh", minHeight: "0" },
+    layout: { height: "100vh", minHeight: "0", ...init.view },
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
     chrome: { toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen") },
     // Valid in the user's own files. Raasta keeps such code as text and never runs it.
@@ -157,6 +184,9 @@ function start(init: InitMessage): void {
   };
   created.on("selectionChange", saveState);
   created.on("modeChange", saveState);
+  created.on("layoutChange", ({ layout: { zoom, lineSpacing, lineNumberPosition } }) =>
+    viewChanged(JSON.parse(JSON.stringify({ zoom, lineSpacing, lineNumberPosition })) as ViewChange),
+  );
   created.root.addEventListener("scroll", saveState, { capture: true, passive: true });
   if (document.hasFocus()) created.focus();
 }
@@ -176,6 +206,8 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
       return editor?.updateOptions({ locale: data.locale });
     case "syntax":
       return data.themeId === themeId() ? applySyntax(data.colors) : undefined;
+    case "view":
+      return editor ? applyView(data.view) : undefined;
     case "imageSaved":
       uploads.get(data.id)?.resolve({ url: data.url });
       uploads.delete(data.id);
@@ -191,7 +223,10 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
 window.addEventListener("focus", (e) => {
   if (e.target === window && document.activeElement === document.body) editor?.focus();
 });
-window.addEventListener("blur", () => sync?.flush());
+window.addEventListener("blur", () => {
+  sync?.flush();
+  saveView();
+});
 document.addEventListener("visibilitychange", () => sync?.flush());
 
 window.addEventListener("compositionstart", () => sync?.setComposing(true), true);

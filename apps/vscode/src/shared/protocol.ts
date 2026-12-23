@@ -1,4 +1,12 @@
-import type { EditorMode, Locale } from "@raasta/editor";
+import type { EditorMode, LayoutConfig, Locale } from "@raasta/editor";
+
+/** The part of Raasta's layout that VS Code settings hold. */
+export type ViewSettings = Pick<
+  LayoutConfig,
+  "zoom" | "lineSpacing" | "fontFamily" | "codeFontFamily" | "lineNumberPosition"
+>;
+/** What the user can change in Raasta's own menu. */
+export type ViewChange = Partial<Pick<ViewSettings, "zoom" | "lineSpacing" | "lineNumberPosition">>;
 
 export interface InitMessage {
   type: "init";
@@ -7,6 +15,7 @@ export interface InitMessage {
   format: "md" | "mdx";
   mode: EditorMode;
   locale: Locale;
+  view: ViewSettings;
   readOnly: boolean;
   /** Webview URLs of the document's folder and its workspace folder, for relative images. */
   documentBase: string;
@@ -27,6 +36,7 @@ export type HostMessage =
   | SyncToClient
   | { type: "flush"; id: number }
   | { type: "locale"; locale: Locale }
+  | { type: "view"; view: ViewSettings }
   /** `--rst-*` variables for code, or none when the theme's file is unknown. */
   | { type: "syntax"; themeId: string; colors: Record<string, string> }
   | { type: "imageSaved"; id: number; url: string }
@@ -39,6 +49,7 @@ export type WebviewMessage =
   | { type: "ready" }
   | { type: "flushed"; id: number }
   | { type: "theme"; id: string }
+  | { type: "view"; change: ViewChange }
   | { type: "history"; command: "undo" | "redo" }
   | { type: "openLink"; href: string }
   | { type: "saveImage"; id: number; name: string; mime: string; data: Uint8Array };
@@ -46,6 +57,7 @@ export type WebviewMessage =
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const isWithin = (v: unknown, min: number, max: number): v is number => typeof v === "number" && v >= min && v <= max;
 const isText = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
 
 /** Rebuilds a message from known fields only. The webview renders untrusted documents, so nothing it sends is taken as is. */
@@ -64,6 +76,15 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | null {
       return isCount(m.id) ? { type: "flushed", id: m.id } : null;
     case "theme":
       return isText(m.id, 1024) ? { type: "theme", id: m.id } : null;
+    case "view": {
+      const { zoom, lineSpacing, lineNumberPosition } = (m.change ?? {}) as Record<string, unknown>;
+      const change: ViewChange = {};
+      if (isWithin(zoom, 0.5, 2)) change.zoom = zoom;
+      if (isWithin(lineSpacing, 0.7, 1.5)) change.lineSpacing = lineSpacing;
+      if (lineNumberPosition === "auto" || lineNumberPosition === "left" || lineNumberPosition === "right")
+        change.lineNumberPosition = lineNumberPosition;
+      return Object.keys(change).length ? { type: "view", change } : null;
+    }
     case "history":
       return m.command === "undo" || m.command === "redo" ? { type: "history", command: m.command } : null;
     case "openLink":
