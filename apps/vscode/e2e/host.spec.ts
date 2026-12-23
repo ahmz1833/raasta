@@ -81,6 +81,62 @@ test("the interface language follows its setting", async ({ launch }) => {
   await expect(view.root).toHaveAttribute("dir", "rtl");
 });
 
+test("zoom, spacing and fonts come from the settings, and the menu saves to them", async ({ launch }) => {
+  const files = { "a.md": "# عنوان\n\nSome text here\n\n- one\n- two\n", "b.md": "Other text\n" };
+  const bench = await launch({ files, settings: { "raasta.zoom": 150, "raasta.fontFamily": "Georgia" } });
+  const setting = (name: string) =>
+    bench.host((vscode, name) => vscode.workspace.getConfiguration("raasta").get<unknown>(name), name);
+  await bench.open("b.md");
+  const view = await bench.open("a.md");
+  await view.setMode("wysiwyg");
+  const text = () =>
+    view.frame
+      .locator(".ProseMirror p")
+      .first()
+      .evaluate((p) => {
+        const { fontSize, lineHeight, fontFamily } = getComputedStyle(p);
+        return {
+          size: Math.round(parseFloat(fontSize)),
+          spacing: +(parseFloat(lineHeight) / parseFloat(fontSize)).toFixed(2),
+          font: fontFamily.split(",")[0],
+        };
+      });
+  // 16px times 1.5, and the compact spacing that is the extension's default.
+  await expect.poll(text).toMatchObject({ size: 24, font: "Georgia" });
+  const compact = (await text()).spacing;
+
+  await view.caret("text");
+  await view.frame.locator(".rst-source-options-btn").dispatchEvent("click");
+  await expect(view.frame.locator('[data-view="spacing-compact"]')).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 3; i++) await view.frame.locator('[data-view="zoom-out"]').dispatchEvent("click");
+  await view.frame.locator('[data-view="spacing-relaxed"]').dispatchEvent("click");
+  await expect.poll(() => setting("zoom")).toBe(120);
+  await expect.poll(() => setting("lineSpacing")).toBe(1.2);
+  await bench.page.waitForTimeout(500);
+  // Saving must neither undo the choice nor close the menu.
+  await expect(view.frame.locator('[data-view="zoom-out"]')).toBeVisible();
+  expect(await text()).toMatchObject({ size: 19 });
+  expect((await text()).spacing).toBeGreaterThan(compact);
+
+  await configure(bench, "raasta.zoom", 100);
+  await expect.poll(text).toMatchObject({ size: 16 });
+  const other = await bench.open("b.md");
+  await expect.poll(() => other.root.evaluate((root) => root.style.getPropertyValue("--rst-line-spacing"))).toBe("1.2");
+  expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
+});
+
+test("the line number side is saved where it is already set", async ({ launch }) => {
+  const bench = await launch({
+    files: { "a.md": "text\n", ".vscode/settings.json": '{ "raasta.lineNumberPosition": "right" }' },
+  });
+  const view = await bench.open("a.md");
+  await expect(view.frame.locator(".rst-source")).toHaveAttribute("data-line-number-position", "right");
+  await view.frame.locator(".rst-source-options-btn").dispatchEvent("click");
+  await view.frame.locator(".rst-menu-item", { hasText: "Line numbers · Left" }).dispatchEvent("click");
+  await expect.poll(() => bench.read(".vscode/settings.json").toString()).toContain('"left"');
+  await expect(view.frame.locator(".rst-source")).toHaveAttribute("data-line-number-position", "left");
+});
+
 test("changes in Git open as a text diff", async ({ launch }) => {
   const git = (cwd: string, ...args: string[]) =>
     execFileSync(

@@ -9,6 +9,7 @@ import { DocumentSession } from "./document-session.js";
 import { imageFileName, markdownPath, numbered } from "./images.js";
 import { folderOf, resolveLink } from "./links.js";
 import { loadSyntaxColors } from "./theme.js";
+import { readView, saveView, VIEW_SETTINGS } from "./view-settings.js";
 
 export const VIEW_TYPE = "raasta.editor";
 
@@ -46,15 +47,20 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
         if (session) e.waitUntil(this.flush(session).then(() => []));
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (!e.affectsConfiguration("raasta.interfaceLanguage")) return;
-        const locale = interfaceLocale();
-        for (const set of this.clients.values()) for (const client of set) client.post({ type: "locale", locale });
+        if (e.affectsConfiguration("raasta.interfaceLanguage"))
+          this.broadcast({ type: "locale", locale: interfaceLocale() });
+        if (VIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
+          this.broadcast({ type: "view", view: readView() });
       }),
     ];
   }
 
   dispose(): void {
     vscode.Disposable.from(...this.subscriptions).dispose();
+  }
+
+  private broadcast(m: HostMessage): void {
+    for (const set of this.clients.values()) for (const client of set) client.post(m);
   }
 
   async resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): Promise<void> {
@@ -86,6 +92,7 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
           format: /\.mdx$/i.test(document.uri.path) ? "mdx" : "md",
           mode: MODES[vscode.workspace.getConfiguration("raasta").get<string>("startMode", "split")] ?? "split",
           locale: interfaceLocale(),
+          view: readView(),
           readOnly,
           documentBase: webview.asWebviewUri(folder).toString(),
           workspaceBase: webview.asWebviewUri(workspaceFolder ?? folder).toString(),
@@ -155,6 +162,10 @@ export class RaastaEditorProvider implements vscode.CustomTextEditorProvider, vs
         return this.flushes.get(m.id)?.();
       case "theme":
         return client.post({ type: "syntax", themeId: m.id, colors: await loadSyntaxColors(m.id) });
+      case "view":
+        return saveView(m.change).catch((error: unknown) => {
+          void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+        });
       case "history":
         return session.undoOrRedo(client, m.command);
       case "openLink":

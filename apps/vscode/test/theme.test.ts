@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseWebviewMessage } from "../src/shared/protocol.js";
 import { parseJsonc, syntaxColors } from "../src/shared/syntax-colors.js";
 
-describe("theme files", () => {
+describe("appearance", () => {
   it("reads comments and trailing commas, and leaves strings alone", () => {
     expect(parseJsonc('\uFEFF{ // note\n "a": "x // y, ]", /* b */ "c": [1, 2, /* d */ ], }')).toEqual({
       a: "x // y, ]",
@@ -37,6 +37,14 @@ describe("theme files", () => {
   });
 
   it("keeps Raasta's colors for a theme without rules", () => expect(syntaxColors([])).toEqual({}));
+
+  it("keeps only valid view changes", () => {
+    const parse = (change: unknown) => parseWebviewMessage({ type: "view", change });
+    expect(parse({ zoom: 1.2, lineSpacing: 9, fontFamily: "x" })).toEqual({ type: "view", change: { zoom: 1.2 } });
+    expect(parse({ lineNumberPosition: "left" })).toEqual({ type: "view", change: { lineNumberPosition: "left" } });
+    for (const bad of [null, {}, { zoom: "2" }, { zoom: NaN }, { lineNumberPosition: "top" }])
+      expect(parse(bad)).toBeNull();
+  });
 
   it("checks the theme message", () => {
     expect(parseWebviewMessage({ type: "theme", id: "Dark+", x: 1 })).toEqual({ type: "theme", id: "Dark+" });

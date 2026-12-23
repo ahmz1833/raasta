@@ -6,5 +6,13 @@
   "config.startMode.visual": "Edit the formatted text directly.",
   "config.startMode.source": "Edit the Markdown source.",
   "config.interfaceLanguage": "Language of Raasta's toolbar, menus and messages.",
-  "config.interfaceLanguage.auto": "Follow the language of VS Code."
+  "config.interfaceLanguage.auto": "Follow the language of VS Code.",
+  "config.zoom": "Text size of the document in percent, from 50 to 200. 100 follows the editor font size of VS Code.",
+  "config.lineSpacing": "Line height and space between blocks, from 0.7 to 1.5. The menu offers 0.8 (compact), 1 (normal) and 1.2 (relaxed).",
+  "config.fontFamily": "Fonts for the document, separated by commas. Letters that a font lacks use the default fonts. Leave empty for the default.",
+  "config.codeFontFamily": "Fonts for code and Markdown source, separated by commas. Leave empty for the editor font of VS Code.",
+  "config.lineNumberPosition": "Side of the line numbers in the Markdown source.",
+  "config.lineNumberPosition.auto": "Follow the direction of the document.",
+  "config.lineNumberPosition.left": "Always on the left.",
+  "config.lineNumberPosition.right": "Always on the right."
 }

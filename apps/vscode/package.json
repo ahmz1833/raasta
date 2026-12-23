@@ -132,6 +132,45 @@
           ],
           "default": "auto",
           "description": "%config.interfaceLanguage%"
+        },
+        "raasta.zoom": {
+          "type": "number",
+          "default": 100,
+          "minimum": 50,
+          "maximum": 200,
+          "description": "%config.zoom%"
+        },
+        "raasta.lineSpacing": {
+          "type": "number",
+          "default": 0.8,
+          "minimum": 0.7,
+          "maximum": 1.5,
+          "description": "%config.lineSpacing%"
+        },
+        "raasta.fontFamily": {
+          "type": "string",
+          "default": "",
+          "description": "%config.fontFamily%"
+        },
+        "raasta.codeFontFamily": {
+          "type": "string",
+          "default": "",
+          "description": "%config.codeFontFamily%"
+        },
+        "raasta.lineNumberPosition": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "left",
+            "right"
+          ],
+          "enumDescriptions": [
+            "%config.lineNumberPosition.auto%",
+            "%config.lineNumberPosition.left%",
+            "%config.lineNumberPosition.right%"
+          ],
+          "default": "auto",
+          "description": "%config.lineNumberPosition%"
         }
       }
     }
