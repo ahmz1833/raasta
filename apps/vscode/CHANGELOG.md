@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Lines of tables, dividers and code blocks are visible in every theme. In themes with dark panel borders they had disappeared.
+- Inline code has the code colors of the theme, as in VS Code's Markdown preview.
+
 ## [vscode-v0.1.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.1.0) — 2026-12-23
 
 First version.
