@@ -45,6 +45,9 @@
     },
     "virtualWorkspaces": true
   },
+  "activationEvents": [
+    "onWebviewPanel:raasta.diff"
+  ],
   "contributes": {
     "customEditors": [
       {
@@ -94,6 +97,18 @@
         "title": "%command.openPreview%",
         "category": "Raasta",
         "icon": "$(open-preview)"
+      },
+      {
+        "command": "raasta.showChanges",
+        "title": "%command.showChanges%",
+        "category": "Raasta",
+        "icon": "$(diff-single)"
+      },
+      {
+        "command": "raasta.showTextDiff",
+        "title": "%command.showTextDiff%",
+        "category": "Raasta",
+        "icon": "$(diff)"
       }
     ],
     "menus": {
@@ -105,7 +120,17 @@
         },
         {
           "command": "raasta.openInRaasta",
-          "when": "resourceExtname =~ /^\\.mdx?$/i && activeEditor == workbench.editors.files.textFileEditor || activeCustomEditorId == raasta.preview",
+          "when": "resourceExtname =~ /^\\.mdx?$/i && activeEditor == workbench.editors.files.textFileEditor || activeCustomEditorId == raasta.preview || activeWebviewPanelId == raasta.diff",
+          "group": "navigation"
+        },
+        {
+          "command": "raasta.showChanges",
+          "when": "isInDiffEditor && !isEmbeddedDiffEditor && resourceExtname =~ /^\\.mdx?$/i || activeCustomEditorId =~ /^raasta\\./ && scmActiveResourceHasChanges",
+          "group": "navigation"
+        },
+        {
+          "command": "raasta.showTextDiff",
+          "when": "activeWebviewPanelId == raasta.diff",
           "group": "navigation"
         }
       ],
@@ -121,6 +146,14 @@
         {
           "command": "raasta.openPreview",
           "when": "resourceExtname =~ /^\\.mdx?$/i && activeCustomEditorId != raasta.preview"
+        },
+        {
+          "command": "raasta.showChanges",
+          "when": "resourceExtname =~ /^\\.mdx?$/i"
+        },
+        {
+          "command": "raasta.showTextDiff",
+          "when": "activeWebviewPanelId == raasta.diff"
         }
       ]
     },
@@ -195,6 +228,19 @@
           ],
           "default": "auto",
           "description": "%config.lineNumberPosition%"
+        },
+        "raasta.diffLayout": {
+          "type": "string",
+          "enum": [
+            "unified",
+            "split"
+          ],
+          "enumDescriptions": [
+            "%config.diffLayout.unified%",
+            "%config.diffLayout.split%"
+          ],
+          "default": "unified",
+          "description": "%config.diffLayout%"
         }
       }
     }

@@ -35,6 +35,17 @@ Files larger than 500 KB always open in the text editor.
 
 To read a file without editing it, run **Raasta: Open Preview**, or choose **Raasta Preview** in the editor menu at the top right of the tab. The preview updates as the file changes, and links to other Markdown files open as a preview too.
 
+## Changes
+
+**Show Changes in Raasta** shows what changed as formatted text. You find the button in two places:
+
+- At the top of any text diff of a Markdown or MDX file, such as one from Source Control or Timeline.
+- At the top of a file open in Raasta, once it differs from the last commit.
+
+Old and new text appear on one page, or side by side. Press `Alt+F5` and `Shift+Alt+F5` to go through the changes. Some changes don't show on a formatted page, such as front matter. Raasta counts those and links to the text diff, and **Show Text Diff** takes you back at any time.
+
+The view is read-only. Images always come from your current files, so a replaced picture isn't marked as a change.
+
 ## Settings
 
 | Setting                     | Values                                | Meaning                                      |
@@ -45,6 +56,7 @@ To read a file without editing it, run **Raasta: Open Preview**, or choose **Raa
 | `raasta.fontFamily`         | Font names                            | Fonts for the document                       |
 | `raasta.codeFontFamily`     | Font names                            | Fonts for code and Markdown source           |
 | `raasta.lineNumberPosition` | `auto` (default), `left`, `right`     | Side of the line numbers                     |
+| `raasta.diffLayout`         | `unified` (default), `split`          | Changes on one page or side by side          |
 | `raasta.interfaceLanguage`  | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages  |
 
 You can also change zoom, line spacing and the line number side under **View options** in the toolbar. Raasta saves your choice in these settings. Persian letters that your font lacks use Vazirmatn. Don't end the list with a generic name such as `serif`, because the system may then pick another Persian font.

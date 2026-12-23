@@ -2,6 +2,8 @@
   "command.openInTextEditor": "Open in Text Editor",
   "command.openInRaasta": "Open in Raasta",
   "command.openPreview": "Open Preview",
+  "command.showChanges": "Show Changes in Raasta",
+  "command.showTextDiff": "Show Text Diff",
   "config.startMode": "Mode in which Raasta opens a file.",
   "config.startMode.split": "Source and preview side by side.",
   "config.startMode.visual": "Edit the formatted text directly.",
@@ -15,5 +17,8 @@
   "config.lineNumberPosition": "Side of the line numbers in the Markdown source.",
   "config.lineNumberPosition.auto": "Follow the direction of the document.",
   "config.lineNumberPosition.left": "Always on the left.",
-  "config.lineNumberPosition.right": "Always on the right."
+  "config.lineNumberPosition.right": "Always on the right.",
+  "config.diffLayout": "How Raasta shows the changes in a file.",
+  "config.diffLayout.unified": "Old and new text on one page.",
+  "config.diffLayout.split": "Old and new versions side by side."
 }

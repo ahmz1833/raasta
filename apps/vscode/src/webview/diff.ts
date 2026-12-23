@@ -1,0 +1,109 @@
+import { createDiff, type DiffHandle } from "@raasta/renderer";
+import type {
+  DiffContent,
+  DiffInitMessage,
+  DiffMessage,
+  DiffSource,
+  DiffTexts,
+  WebviewMessage,
+} from "../shared/protocol.js";
+import { toLf } from "../shared/text.js";
+import { applyView, preparePage, renderOptions, scrollToAnchor } from "./document.js";
+import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
+
+const vscode = acquireVsCodeApi<DiffSource>();
+const post = (message: WebviewMessage) => vscode.postMessage(message);
+const root = document.getElementById("root")!;
+
+let diff: DiffHandle | null = null;
+const notice = document.createElement("p");
+notice.className = "raasta-notice";
+notice.setAttribute("role", "status");
+
+/* A large document takes long to compare, so it is not compared again for every key. */
+let waiting: DiffTexts | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let cost = 0;
+
+function show({ original, modified }: DiffTexts): void {
+  const start = performance.now();
+  diff!.update({ original: toLf(original), modified: toLf(modified) });
+  cost = performance.now() - start;
+}
+
+function update(texts: DiffTexts): void {
+  waiting = texts;
+  clearTimeout(timer);
+  timer = setTimeout(
+    () => {
+      if (waiting) show(waiting);
+      waiting = null;
+    },
+    Math.min(cost * 2, 1500),
+  );
+}
+
+function setContent(content: DiffContent): void {
+  const problem = content.type === "problem";
+  diff!.dom.hidden = problem;
+  notice.hidden = !problem;
+  notice.textContent = problem ? content.text : "";
+  if (!problem) return update(content);
+  clearTimeout(timer);
+  waiting = null;
+}
+
+function start(init: DiffInitMessage): void {
+  vscode.setState(init.source);
+  preparePage(root, "raasta-diff", init, (href) =>
+    href.startsWith("#") ? scrollToAnchor(diff!.dom, href) : post({ type: "openLink", href }),
+  );
+  const created = createDiff(root, {
+    ...renderOptions(init),
+    layout: init.layout,
+    onLayoutChange: (layout) => post({ type: "layout", layout }),
+    onShowSource: () => post({ type: "showSource" }),
+  });
+  diff = created;
+  watchTheme(root, post, (theme) => {
+    root.style.colorScheme = theme;
+    created.setOptions({ theme });
+  });
+  root.append(notice);
+  setContent(init.content);
+  if (document.hasFocus()) created.dom.focus();
+}
+
+window.addEventListener("message", ({ data }: MessageEvent<DiffMessage>) => {
+  if (data.type === "syntax") return applySyntax(data);
+  if (data.type === "init") return diff ? undefined : start(data);
+  if (!diff) return;
+  switch (data.type) {
+    case "texts":
+    case "problem":
+      return setContent(data);
+    case "locale":
+      root.lang = data.locale;
+      return diff.setOptions({ locale: data.locale });
+    case "view":
+      return applyView(root, data.view);
+    case "layout":
+      return diff.dom.dataset.layout === data.layout ? undefined : diff.setOptions({ layout: data.layout });
+  }
+});
+
+window.addEventListener("focus", (e) => {
+  if (e.target === window && document.activeElement === document.body) diff?.dom.focus();
+});
+
+// The same keys as in VS Code's text diff.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "F5" || !e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.shiftKey) diff?.previous();
+  else diff?.next();
+});
+
+requestSyntax(post);
+post({ type: "ready" });

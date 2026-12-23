@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import type { ViewChange, ViewSettings } from "../shared/protocol.js";
+import type { DiffLayout, ViewChange, ViewSettings } from "../shared/protocol.js";
 
 export const VIEW_SETTINGS = ["zoom", "lineSpacing", "fontFamily", "codeFontFamily", "lineNumberPosition"] as const;
 
@@ -24,8 +24,11 @@ export function readView(): ViewSettings {
   };
 }
 
+export const readDiffLayout = (): DiffLayout =>
+  vscode.workspace.getConfiguration("raasta").get<unknown>("diffLayout") === "split" ? "split" : "unified";
+
 /** Save a choice from Raasta's menu where the setting already lives, or else for the user. */
-export async function saveView(change: ViewChange): Promise<void> {
+export async function saveView(change: ViewChange | { diffLayout: DiffLayout }): Promise<void> {
   const settings = vscode.workspace.getConfiguration("raasta");
   for (const [name, value] of Object.entries(change)) {
     const target =

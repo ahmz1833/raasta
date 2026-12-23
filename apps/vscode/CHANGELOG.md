@@ -3,6 +3,7 @@
 ## Unreleased
 
 - <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> no longer jump out of the text. They indent and unindent in source mode, including code blocks and lists inside quotes. Press <kbd>Esc</kbd> and then <kbd>Tab</kbd> to move to the toolbar.
+- **Show Changes in Raasta** shows what changed in a Markdown or MDX file as a formatted page, with old and new text together or side by side. Use the button at the top of a text diff, or the one in Raasta to compare a file with its last commit.
 
 ## [vscode-v0.3.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.3.0) — 2026-12-23
 

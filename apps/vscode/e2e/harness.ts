@@ -212,7 +212,7 @@ export class Workbench {
         const shown = await frame
           .evaluate(
             () =>
-              !!document.querySelector(".rst-editor, .raasta-preview") &&
+              !!document.querySelector(".rst-editor, .raasta-preview, .raasta-diff") &&
               document.visibilityState === "visible" &&
               innerWidth > 0,
           )
@@ -241,7 +241,7 @@ export class EditorView {
   ) {}
 
   get root() {
-    return this.frame.locator(".rst-editor, .raasta-preview");
+    return this.frame.locator(".rst-editor, .raasta-preview, .raasta-diff");
   }
 
   async setMode(mode: Mode): Promise<void> {
