@@ -505,8 +505,8 @@ export interface EditorEngine {
   /** 1-based source line of the top of the viewport (mode switch / scroll sync). */
   getTopLine(): number;
   scrollToLine(line: number): void;
-  /** Place the cursor at the start of a 1-based source line. */
-  setCursorLine(line: number): void;
+  /** Place the cursor at the start of a 1-based source line, scrolling to it unless `scroll` is false. */
+  setCursorLine(line: number, opts?: { scroll?: boolean }): void;
   insertText(text: string): void;
   /** Parse and insert a markdown snippet at the selection. */
   insertMarkdown(markdown: string): void;

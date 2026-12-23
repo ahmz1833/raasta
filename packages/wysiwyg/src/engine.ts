@@ -335,16 +335,20 @@ class WysiwygEngine implements EditorEngine {
     if (!el?.getBoundingClientRect) return;
     const scroller = scrollParent(this.view.dom);
     const delta = el.getBoundingClientRect().top - (scroller ? scroller.getBoundingClientRect().top : 0);
+    const { height, maxHeight } = this.options.layout;
     if (scroller) scroller.scrollTop += delta;
+    // A sized editor whose content fits has nothing to scroll; the host page is not its to move.
+    else if (height !== "auto" || maxHeight !== "none") return;
     else this.dom.ownerDocument.defaultView?.scrollBy?.(0, delta);
   }
 
-  setCursorLine(line: number): void {
+  setCursorLine(line: number, opts: { scroll?: boolean } = {}): void {
     const doc = this.view.state.doc;
     const index = blockIndexAtLine(doc, line, this.sourceMap, this.ctx.pipeline);
     const pos = this.blockPositions()[index] ?? 0;
     const selection = Selection.near(doc.resolve(Math.min(pos + 1, doc.content.size)), 1);
-    this.view.dispatch(this.view.state.tr.setSelection(selection).scrollIntoView());
+    const tr = this.view.state.tr.setSelection(selection);
+    this.view.dispatch(opts.scroll === false ? tr : tr.scrollIntoView());
   }
 
   insertText(text: string): void {

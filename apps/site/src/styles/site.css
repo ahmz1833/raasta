@@ -1351,6 +1351,10 @@
   border-block: 1px solid var(--line);
 }
 
+.bug-lab,
+.tour-grid {
+  scroll-margin-block: var(--s-4);
+}
 .bug-lab {
   border-radius: var(--r-xl);
   background: var(--card);

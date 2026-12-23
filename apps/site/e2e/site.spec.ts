@@ -272,3 +272,28 @@ test("Lab only renders visible views and resizes a long split document once on r
   await expect(page.locator("#lab-output-code")).toContainText("quickedit");
   expect(errors).toEqual([]);
 });
+
+test("choosing a demo keeps the whole widget in view below the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  for (const [tabs, widget, editor] of [
+    ["#bug-tabs [role=tab]", ".bug-lab", "#bug-editor"],
+    ["#tour-steps [role=tab]", ".tour-grid", "#tour-editor"],
+  ] as const) {
+    await page.goto("/?lang=fa");
+    await page.locator(tabs).first().scrollIntoViewIfNeeded();
+    await expect(page.locator(editor)).toHaveAttribute("data-state", "ready");
+    for (const tab of await page.locator(tabs).all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect
+        .poll(() =>
+          page.evaluate((selector) => {
+            const header = document.querySelector(".site-header")!.getBoundingClientRect().bottom;
+            const { top, bottom, height } = document.querySelector(selector)!.getBoundingClientRect();
+            return top >= header && (bottom <= innerHeight || height > innerHeight - header);
+          }, widget),
+        )
+        .toBe(true);
+    }
+  }
+});

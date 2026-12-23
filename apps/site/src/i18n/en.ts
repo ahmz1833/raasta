@@ -3,10 +3,10 @@ export const en = {
   "brand.fa": "راستا",
   "language.fa": "ا",
   "vscode.exampleTitle": "یادداشت‌های پروژه",
-  "meta.title": "Raasta — Persian-first Markdown & MDX editor",
+  "meta.title": "Raasta: Persian-first Markdown & MDX editor",
   "meta.description":
     "A framework-agnostic Markdown & MDX editor built for Persian, RTL and bidirectional text: WYSIWYG, source and split modes, safe MDX components, flawless ZWNJ.",
-  "meta.labTitle": "Raasta Lab — interactive playground",
+  "meta.labTitle": "Raasta Lab: interactive playground",
 
   "nav.skip": "Skip to content",
   "nav.home": "Raasta home",
@@ -35,7 +35,7 @@ export const en = {
   "hero.title1": "Every direction,",
   "hero.title2": "perfectly aligned.",
   "hero.lede":
-    "Raasta is a Markdown & MDX editor built Persian-first for right-to-left and bidirectional text. WYSIWYG, source and split modes, safe MDX components and flawless ZWNJ — in any framework, or none.",
+    "Raasta is a Markdown & MDX editor built Persian-first for right-to-left and bidirectional text. WYSIWYG, source and split modes, safe MDX components and flawless ZWNJ, in any framework, or none.",
   "hero.ctaLab": "Open the Lab",
   "hero.ctaGithub": "Star on GitHub",
   "hero.meaning": "raasta (راستا) is Persian for “direction” and “alignment”.",
@@ -61,7 +61,7 @@ export const en = {
   "persian.kicker": "Persian, done right",
   "persian.title": "The bugs you learned to live with. Gone.",
   "persian.lede":
-    "Each demo puts a plain browser text field next to Raasta, holding the same text. Type in both — the difference is the point.",
+    "Each demo puts a plain browser text field next to Raasta, holding the same text. Type in both: the difference is the point.",
   "persian.tabs": "Bidirectional text problems",
   "persian.tab.parens": "Punctuation flips",
   "persian.tab.cursor": "Code & URLs",
@@ -84,10 +84,10 @@ export const en = {
     "With ⟦dir=auto⟧ on the whole field, the first strong letter decides the direction of every line. Raasta resolves each block on its own.",
   "persian.zwnj.title": "Half-space is a first-class key",
   "persian.zwnj.body":
-    "Press Shift+Space in Raasta for a zero-width non-joiner (نیم‌فاصله). In a plain field it is just another space — or a page scroll. Invisible characters are shown as subtle marks.",
+    "Press Shift+Space in Raasta for a zero-width non-joiner (نیم‌فاصله). In a plain field it is just another space, or a page scroll. Invisible characters are shown as subtle marks.",
   "persian.paste.title": "Arabic letters normalized on paste",
   "persian.paste.body":
-    "Text pasted from Arabic keyboards or the web brings in ي and ك. Raasta converts them to Persian ی and ک — but never inside code, URLs or component props.",
+    "Text pasted from Arabic keyboards or the web brings in ي and ك. Raasta converts them to Persian ی and ک, but never inside code, URLs or component props.",
   "persian.prefix.title": "Lines that start with code or a link",
   "persian.prefix.body":
     "⟦dir=auto⟧ follows the first strong letter. Raasta counts the letters in the prose, skipping Markdown markers, inline code, math and URLs. A line reads right-to-left when more than 30% of those letters are right-to-left.",
@@ -123,7 +123,7 @@ export const en = {
 
   "tour.kicker": "One editor, every workflow",
   "tour.title": "Typora-class writing. Source-level control.",
-  "tour.lede": "Pick a capability — the editor on the right switches to show it.",
+  "tour.lede": "Pick a capability and the editor on the right switches to show it.",
   "tour.steps": "Capabilities",
   "tour.modes.title": "Three modes, one document",
   "tour.modes.body":
@@ -158,7 +158,7 @@ export const en = {
   "presets.title": "Five personalities. One engine.",
   "presets.lede": "Start from a preset, then override any feature, chrome or layout option. Click one to re-skin the editor.",
   "presets.cms.name": "CMS",
-  "presets.cms.body": "Full toolbar, three modes, components and assets — for article editors.",
+  "presets.cms.body": "Full toolbar, three modes, components and assets, for article editors.",
   "presets.obsidian.name": "Notes",
   "presets.obsidian.body": "No toolbar. Slash menu, bubble menu and block handles for distraction-free notes.",
   "presets.typora.name": "Focus",
@@ -215,15 +215,15 @@ export const en = {
   "arch.step1.title": "Parse",
   "arch.step1.body": "micromark + mdast with GFM, math, front matter and MDX into one canonical tree.",
   "arch.step2.title": "Edit",
-  "arch.step2.body": "ProseMirror for WYSIWYG, CodeMirror 6 for source — both speak the same command set.",
+  "arch.step2.body": "ProseMirror for WYSIWYG, CodeMirror 6 for source. Both speak the same command set.",
   "arch.step3.title": "Serialize",
   "arch.step3.body": "Only dirty blocks are re-printed; untouched blocks are copied from the original source.",
   "arch.step4.title": "Render",
-  "arch.step4.body": "Sanitized hast, KaTeX, Mermaid diagrams and allowlisted components — on the server or in the browser.",
+  "arch.step4.body": "Sanitized hast, KaTeX, Mermaid diagrams and allowlisted components, on the server or in the browser.",
   "arch.roundtrip": "Lossless block-level round-trip",
 
   "cta.title": "Take it for a spin.",
-  "cta.body": "The Lab has every preset, mode, toggle and sample document — and your draft fits in a shareable link.",
+  "cta.body": "The Lab has every preset, mode, toggle and sample document, and your draft fits in a shareable link.",
   "cta.button": "Open the Lab",
 
   "footer.tagline": "A Persian-first Markdown & MDX editor for every direction.",

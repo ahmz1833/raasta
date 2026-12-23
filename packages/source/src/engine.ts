@@ -578,15 +578,22 @@ class SourceEngine implements EditorEngine {
   }
 
   scrollToLine(line: number): void {
+    const { height, maxHeight } = this.options.layout;
+    const { scrollHeight, clientHeight } = this.view.scrollDOM;
+    // A sized editor whose content fits has nothing to scroll; CodeMirror would scroll the host page instead.
+    if ((height !== "auto" || maxHeight !== "none") && scrollHeight <= clientHeight) return;
     const doc = this.view.state.doc;
     const pos = doc.line(Math.max(1, Math.min(line, doc.lines))).from;
     this.view.dispatch({ effects: EditorView.scrollIntoView(pos, { y: "start" }) });
   }
 
-  setCursorLine(line: number): void {
+  setCursorLine(line: number, opts: { scroll?: boolean } = {}): void {
     const doc = this.view.state.doc;
     const pos = doc.line(Math.max(1, Math.min(line, doc.lines))).from;
-    this.view.dispatch({ selection: EditorSelection.cursor(pos), effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+    this.view.dispatch({
+      selection: EditorSelection.cursor(pos),
+      effects: opts.scroll === false ? [] : EditorView.scrollIntoView(pos, { y: "center" }),
+    });
   }
 
   insertText(text: string): void {
