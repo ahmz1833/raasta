@@ -188,11 +188,12 @@ export const en = {
   "fit.reset": "Reset",
   "fit.css": "Generated CSS",
 
-  "vscode.kicker": "Planned",
   "vscode.title": "Raasta for VS Code",
   "vscode.body":
-    "The same editor as a custom editor for ⟦.md⟧ and ⟦.mdx⟧ files, themed from your editor colors. The webview build already ships CSP nonces, local fonts and theme mapping.",
-  "vscode.badge": "On the roadmap",
+    "Open your ⟦.md⟧ and ⟦.mdx⟧ files in the same editor, in your VS Code colors. Undo, save and Git work as usual, and only the text you change is written.",
+  "vscode.badge": "Now available",
+  "vscode.install": "Install the extension",
+  "vscode.guide": "Extension guide",
 
   "install.kicker": "Get started",
   "install.title": "Add Raasta to your app.",

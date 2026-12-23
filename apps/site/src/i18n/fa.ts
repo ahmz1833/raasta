@@ -189,11 +189,12 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "fit.reset": "بازنشانی",
   "fit.css": "CSS ساخته‌شده",
 
-  "vscode.kicker": "در برنامه",
   "vscode.title": "راستا برای VS Code",
   "vscode.body":
-    "همین ویرایشگر به‌عنوان ویرایشگر سفارشی پرونده‌های ⟦.md⟧ و ⟦.mdx⟧، با رنگ‌های خودِ ویرایشگرتان. نسخهٔ webview از همین حالا nonce برای CSP، قلم‌های محلی و نگاشت پوسته دارد.",
-  "vscode.badge": "در نقشهٔ راه",
+    "پرونده‌های ⟦.md⟧ و ⟦.mdx⟧ را در همین ویرایشگر و با رنگ‌های VS Code خودتان باز کنید. واگرد، ذخیره و Git مثل همیشه کار می‌کنند و فقط متنی که تغییر داده‌اید نوشته می‌شود.",
+  "vscode.badge": "منتشر شد",
+  "vscode.install": "نصب افزونه",
+  "vscode.guide": "راهنمای افزونه",
 
   "install.kicker": "شروع کنید",
   "install.title": "راستا را به برنامهٔ خود اضافه کنید.",

@@ -2663,10 +2663,17 @@ input[type="range"] {
 .vscode-copy p {
   color: var(--ink-2);
 }
-.badge-planned {
+.vscode-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: center;
+  margin-block-start: var(--s-4);
+}
+.badge-status {
   padding: 0.25rem 0.7rem;
   border-radius: var(--r-pill);
-  border: 1px dashed var(--ltr);
+  border: 1px solid var(--ltr);
   color: var(--ltr-strong);
   font-weight: 600;
 }

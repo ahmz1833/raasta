@@ -19,6 +19,7 @@ body:
         - label: "@raasta/wysiwyg"
         - label: "@raasta/editor"
         - label: "@raasta/react"
+        - label: "VS Code extension"
 
   - type: input
     id: version

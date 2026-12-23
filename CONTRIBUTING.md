@@ -39,6 +39,8 @@ To run unit tests for a single package:
 pnpm exec vitest run --project <core|renderer|source|wysiwyg|editor|react>
 ```
 
+The VS Code extension lives in `apps/vscode`. Test it with `pnpm --filter ./apps/vscode test` and `pnpm --filter ./apps/vscode e2e`, and build a `.vsix` with `bash scripts/bundle-vscode.sh`.
+
 ## Architecture & Engineering Contracts
 
 Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.md). It documents the package boundaries, styling conventions (`rst-` class prefix, `@layer raasta`), DOM contract selectors, and the engine runtime contract.
@@ -55,7 +57,7 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Describe user-visible behavior clearly because the release workflow uses these titles in the changelog. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon or a `BREAKING CHANGE:` footer and document how to migrate.
 
-The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
+The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. The VS Code extension has [its own version and release](./docs/RELEASING.md#vs-code-extension). Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Pull request checklist
 

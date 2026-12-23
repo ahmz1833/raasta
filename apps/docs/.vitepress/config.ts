@@ -35,6 +35,7 @@ export default defineConfig({
           { text: "Introduction", link: "/" },
           { text: "Install", link: "/guide/install" },
           { text: "Your first editor", link: "/guide/quick-start" },
+          { text: "VS Code extension", link: "/guide/vscode" },
         ],
       },
       {

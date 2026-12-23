@@ -21,6 +21,7 @@ Your app keeps control of storage, uploads and the list of components.
 ## Where to start
 
 - **Adding Raasta to an app:** [install it](/guide/install), then [mount your first editor](/guide/quick-start).
+- **Editing files in VS Code:** install the [VS Code extension](/guide/vscode).
 - **Writing in Raasta:** read [Writing and formatting](/editor/writing) and the [keyboard shortcuts](/editor/shortcuts).
 - **Trying settings:** the <a href="../lab/" target="_self">Lab</a> lets you change presets, modes and features without writing code.
 

@@ -1,6 +1,6 @@
 # VS Code webviews and CSP
 
-Raasta runs in a VS Code webview and under a strict Content Security Policy.
+Raasta runs in a VS Code webview and under a strict Content Security Policy. This page is for building your own extension. To edit files in VS Code, install the [Raasta extension](/guide/vscode), which is also a [complete example](https://github.com/ahmz1833/raasta/tree/main/apps/vscode).
 
 ## In a webview
 

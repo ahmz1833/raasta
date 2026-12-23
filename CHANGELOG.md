@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A host can own undo and redo with the new `history` option, and `setValue(text, { revealChange: true })` moves the caret to what changed.
+- The caret stays in place in visual mode when the host changes the paragraph it is in.
+- Switching modes no longer scrolls the page around the editor.
+- `VSCODE_THEME` also covers focus, shadows, borders and line highlighting.
+
 ## [v0.6.2](https://github.com/ahmz1833/raasta/releases/tag/v0.6.2) — 2026-12-23
 
 - Browser extensions that force a text direction no longer override the direction of each paragraph, list item, table cell, code block and source line. Extensions that rewrite paragraphs in the visual editor no longer cause an endless loop or move the caret while you type.
