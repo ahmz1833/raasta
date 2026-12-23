@@ -78,7 +78,7 @@ regions as raw islands. Untouched documents never re-serialize (dirty tracking +
 | Root | `.rst-editor[data-mode][data-preset][data-dir]` (also `data-container="narrow|medium|wide"`) |
 | Toolbar | `.rst-toolbar[role=toolbar]`; buttons `button[data-command="<CommandId>"]`, `aria-pressed` for active state |
 | Toolbar overflow | `button.rst-toolbar-more` → `.rst-menu[data-menu="overflow"]` |
-| Source and split view options | `button[data-command="sourceOptions"]` → `.rst-menu[data-menu="source-options"]` |
+| View options | `button[data-command="sourceOptions"]` → `.rst-menu[data-menu="source-options"]`; zoom and spacing buttons `button[data-view="zoom-out|zoom-reset|zoom-in|spacing-compact|spacing-normal|spacing-relaxed"]` |
 | Text direction | `button[data-command="toggleDir"][data-dir][data-dir-override]` with an override of `auto`, `ltr` or `rtl` |
 | Mermaid diagram | `[data-mermaid-state="loading|ready|error"]` |
 | Mode switcher | `.rst-mode-switch button[data-mode="wysiwyg|source|split"]` (`aria-pressed`) |

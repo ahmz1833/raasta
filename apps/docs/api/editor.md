@@ -54,6 +54,7 @@ const editor = createEditor(element, options);
 | `ready`           |                             | The editor has started          |
 | `change`          | `value`, `dirty`            | The user edited the document    |
 | `modeChange`      | `mode`, `previous`          | The mode changed                |
+| `layoutChange`    | `layout`                    | The user changed View options   |
 | `modeBlocked`     | `requested`, `diagnostics`  | Errors prevented visual mode    |
 | `diagnostics`     | `diagnostics`               | The list of problems changed    |
 | `selectionChange` | the [selection](#selection) | The caret or selection moved    |

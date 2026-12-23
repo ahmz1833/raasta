@@ -16,11 +16,15 @@ Click a formula, diagram or HTML block to edit its source, and press <kbd>Escape
 
 ## Source
 
-Source mode adds line numbers, problem markers, completion for code languages and callouts, and find and replace with <kbd>Ctrl</kbd>+<kbd>F</kbd>. The **Source view options** button in the toolbar controls line numbers, line highlighting, wrapping and the monospace font.
+Source mode adds line numbers, problem markers, completion for code languages and callouts, and find and replace with <kbd>Ctrl</kbd>+<kbd>F</kbd>. **View options** in the toolbar controls line numbers, line highlighting, wrapping and the monospace font.
 
 ## Split
 
 The two panes scroll together. Select or double-click text in the preview to jump to its source. When the editor is narrower than 720 pixels, the panes become tabs. Change that width with [`layout.splitCollapseWidthPx`](/config/options#layout).
+
+## Zoom and line spacing
+
+**View options** in the toolbar also has the zoom and the line spacing, in every mode. They change how the text looks in the editor, not the document. The toolbar keeps its size.
 
 ## When visual mode is refused
 

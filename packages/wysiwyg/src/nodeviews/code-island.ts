@@ -45,7 +45,7 @@ const caret = "var(--rst-fg, #1f2328)";
 const islandTheme = CMView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
-    fontFamily: "var(--rst-font-mono, ui-monospace, Menlo, Consolas, monospace)",
+    fontFamily: "var(--_mono)",
     lineHeight: "1.6",
   },
   ".cm-content": { padding: "0.875rem 0", caretColor: caret },

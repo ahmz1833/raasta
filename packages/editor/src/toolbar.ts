@@ -4,6 +4,7 @@ import {
   localize,
   type CommandId,
   type EditorMode,
+  type LayoutConfig,
   type ResolvedEditorOptions,
   type SelectionInfo,
   type ToolbarItemSpec,
@@ -13,6 +14,11 @@ import { formatShortcut, h, icon } from "./dom.js";
 import { directionIcon, FLIP_IN_RTL, ICONS } from "./icons.js";
 import { openMenu, type MenuEntry, type OpenMenu } from "./menu.js";
 
+/** Layout options that only change how the document looks. */
+export type ViewLayout = Partial<Pick<LayoutConfig, "zoom" | "lineSpacing" | "fontFamily" | "codeFontFamily">>;
+
+const LINE_SPACINGS = [["compact", 0.8], ["normal", 1], ["relaxed", 1.2]] as const;
+
 export interface ToolbarHost {
   doc: Document;
   layer: HTMLElement;
@@ -21,6 +27,7 @@ export interface ToolbarHost {
   getMode(): EditorMode;
   setMode(mode: EditorMode): void;
   setLineNumberPosition(position: ResolvedEditorOptions["layout"]["lineNumberPosition"]): void;
+  setView(layout: ViewLayout): void;
   /** Runs a built-in command or chrome action; `anchor` positions dialogs/menus. */
   run(id: string, anchor?: HTMLElement): void;
   runHeading(level: 0 | 1 | 2 | 3 | 4 | 5 | 6): void;
@@ -159,7 +166,6 @@ export class Toolbar {
         "aria-label": t("toolbar.sourceOptions"),
         title: t("toolbar.sourceOptions"),
         tabindex: -1,
-        hidden: !(host.getMode() === "source" || host.getMode() === "split"),
       },
       icon(doc, ICONS.sourceOptions),
       icon(doc, ICONS.chevronDown),
@@ -321,7 +327,51 @@ export class Toolbar {
     });
   }
 
+  private viewEntries(): MenuEntry[] {
+    const { t } = this.host;
+    const layout = () => this.host.options().layout;
+    const { locale } = this.host.options();
+    const percent = new Intl.NumberFormat(locale === "fa" ? "fa-IR" : locale, { style: "percent" });
+    const step = (by: number) => Math.round(layout().zoom * 10 + by) / 10;
+    return [
+      {
+        group: t("view.zoom"),
+        items: [
+          {
+            label: t("view.zoomOut"),
+            attrs: { "data-view": "zoom-out" },
+            state: () => ({ text: "−", disabled: layout().zoom <= 0.5 }),
+            run: () => this.host.setView({ zoom: step(-1) }),
+          },
+          {
+            label: t("view.zoomReset"),
+            attrs: { "data-view": "zoom-reset" },
+            state: () => ({ text: percent.format(layout().zoom) }),
+            run: () => this.host.setView({ zoom: 1 }),
+          },
+          {
+            label: t("view.zoomIn"),
+            attrs: { "data-view": "zoom-in" },
+            state: () => ({ text: "+", disabled: layout().zoom >= 2 }),
+            run: () => this.host.setView({ zoom: step(1) }),
+          },
+        ],
+      },
+      {
+        group: t("view.lineSpacing"),
+        items: LINE_SPACINGS.map(([name, lineSpacing]) => ({
+          label: t(`view.lineSpacing.${name}`),
+          attrs: { "data-view": `spacing-${name}` },
+          state: () => ({ text: t(`view.lineSpacing.${name}`), pressed: layout().lineSpacing === lineSpacing }),
+          run: () => this.host.setView({ lineSpacing }),
+        })),
+      },
+    ];
+  }
+
   sourceOptionEntries(): MenuEntry[] {
+    const view = this.viewEntries();
+    if (this.host.getMode() === "wysiwyg") return view;
     const st = this.lastState;
     const entries: MenuEntry[] = SOURCE_OPTION_COMMANDS.map((id) => {
       const pressed = st ? st.active(id) : false;
@@ -346,7 +396,7 @@ export class Toolbar {
         run: () => this.host.setLineNumberPosition(position),
       });
     }
-    return entries;
+    return [...view, { separator: true }, ...entries];
   }
 
   private toggleSourceOptionsMenu() {
@@ -397,6 +447,10 @@ export class Toolbar {
       label: this.host.t("toolbar.more"),
       onClose: () => (this.menu = null),
     });
+  }
+
+  refreshMenu() {
+    this.menu?.refresh();
   }
 
   closeMenu() {
@@ -512,13 +566,7 @@ export class Toolbar {
         }
       }
     }
-    const showSourceOptions = state.mode === "source" || state.mode === "split";
-    if (this.sourceOptionsBtn.hidden !== !showSourceOptions) {
-      this.sourceOptionsBtn.hidden = !showSourceOptions;
-    }
-    if (!showSourceOptions && this.menu?.el.dataset.menu === "source-options") {
-      this.closeMenu();
-    }
+    if (state.mode === "wysiwyg" && this.menu?.el.querySelector('[data-command="toggleLineNumbers"]')) this.closeMenu();
     if (this.modeSwitch)
       for (const b of this.modeSwitch.querySelectorAll<HTMLElement>("button[data-mode]"))
         b.setAttribute("aria-pressed", String(b.dataset.mode === state.mode));
@@ -542,8 +590,7 @@ export class Toolbar {
     };
     const gap = parseFloat(getComputedStyle(this.itemsEl).columnGap) || 0;
     const widths = this.items.map(({ el }) => marginBox(el));
-    const pinned = !this.sourceOptionsBtn.hidden || this.modeSwitch;
-    const endGap = pinned ? parseFloat(getComputedStyle(this.endEl).columnGap) || 0 : 0;
+    const endGap = parseFloat(getComputedStyle(this.endEl).columnGap) || 0;
     let available = this.itemsEl.getBoundingClientRect().width;
     if (!this.moreBtn.hidden) available += marginBox(this.moreBtn) + endGap;
     if (computeOverflow(widths, available, 0, gap) === widths.length) return { widths, available, more: 0, gap };

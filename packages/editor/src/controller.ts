@@ -39,7 +39,7 @@ import { createPlainEngine } from "./plain-engine.js";
 import { SplitView } from "./split.js";
 import { StatusBar } from "./statusbar.js";
 import { injectStyles } from "./styles.js";
-import { Toolbar } from "./toolbar.js";
+import { Toolbar, type ViewLayout } from "./toolbar.js";
 
 /** @internal Integration / testing hooks. Not part of the public API. */
 export interface InternalEditorOptions {
@@ -81,6 +81,8 @@ const SOURCE_VIEW_TOGGLES: Array<[CommandId, keyof FeatureFlags]> = [
   ["toggleWordWrap", "sourceWordWrap"],
   ["toggleMonospace", "sourceMonospace"],
 ];
+
+const VIEW_KEYS = new Set(["zoom", "lineSpacing", "fontFamily", "codeFontFamily"]);
 
 const READONLY_ALLOWED = new Set<CommandId>([
   "toggleInvisibles",
@@ -193,6 +195,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     }
   }
 
+  const ownFonts = new Set<string>();
   function applyRootAttrs() {
     root.className = ["rst-editor", o.className].filter(Boolean).join(" ");
     root.lang = o.locale;
@@ -213,6 +216,36 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     s.setProperty("--rst-max-height", o.layout.maxHeight);
     s.setProperty("--rst-height", o.layout.height);
     s.setProperty("--rst-content-max-width", o.layout.contentMaxWidth);
+    s.setProperty("--rst-zoom", String(o.layout.zoom));
+    s.setProperty("--rst-line-spacing", String(o.layout.lineSpacing));
+    // Left alone while the option is unused, so that a host can set the variable itself.
+    for (const [name, font] of [["--rst-content-font", o.layout.fontFamily], ["--rst-content-font-mono", o.layout.codeFontFamily]] as const) {
+      if (font) s.setProperty(name, font);
+      else if (ownFonts.has(name)) s.removeProperty(name);
+      if (font) ownFonts.add(name);
+      else ownFonts.delete(name);
+    }
+  }
+
+  /** Restyles the document in place. The toolbar stays, so its menu can remain open. */
+  function setView(layout: ViewLayout) {
+    pull();
+    // An editor that grows with its text is scrolled by the host page, which stays as it is.
+    const sized = root.dataset.sized === "true";
+    const scroller = engine?.kind === "wysiwyg" ? engine.dom : null;
+    const ratio = scroller ? scroller.scrollTop / scroller.scrollHeight : 0;
+    const top = engine?.kind === "source" && sized ? engine.getTopLine() : 1;
+    input = mergeOptions(input, { layout });
+    o = resolveOptions({ ...input, value, mode });
+    applyRootAttrs();
+    if (scroller) {
+      if (sized) scroller.scrollTop = ratio * scroller.scrollHeight;
+    } else {
+      // CodeMirror caches line heights, and measures them again on an update.
+      engine?.updateOptions(o);
+      if (top > 1) engine?.scrollToLine(top);
+    }
+    toolbar?.refreshMenu();
   }
 
   function resolveEffectiveTheme(theme: ThemeName): "light" | "dark" {
@@ -280,6 +313,11 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         setLineNumberPosition: (lineNumberPosition) => {
           controller.updateOptions({ layout: { lineNumberPosition } });
           engine?.focus();
+          emit("layoutChange", { layout: { lineNumberPosition } });
+        },
+        setView: (layout) => {
+          setView(layout);
+          emit("layoutChange", { layout });
         },
         run: runItem,
         runHeading,
@@ -944,6 +982,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     getOptions: () => o,
     updateOptions(partial) {
       if (destroyed) return;
+      if (partial.layout && Object.keys(partial).length === 1 && Object.keys(partial.layout).every((k) => VIEW_KEYS.has(k))) {
+        setView(partial.layout);
+        return;
+      }
       pull();
       const hadFocus = !!(engine?.hasFocus() || (doc.activeElement && engineHost.contains(doc.activeElement)));
       const pos = capture();

@@ -1,7 +1,16 @@
 import { h, icon } from "./dom.js";
 
+export interface MenuGroupItem {
+  label: string;
+  attrs: Record<string, string>;
+  state(): { text: string; pressed?: boolean; disabled?: boolean };
+  run(): void;
+}
+
 export type MenuEntry =
   | { separator: true }
+  /** Buttons on one line that leave the menu open. */
+  | { separator?: false; group: string; items: MenuGroupItem[] }
   | {
       separator?: false;
       label: string;
@@ -17,6 +26,8 @@ export type MenuEntry =
 export interface OpenMenu {
   el: HTMLElement;
   close(restoreFocus?: boolean): void;
+  /** Re-reads the state of grouped buttons. */
+  refresh(): void;
 }
 
 /** Places a popup under `anchor`, aligned to its inline-start edge, clamped inside `layer`. */
@@ -45,10 +56,39 @@ export function openMenu(
   const doc = layer.ownerDocument;
   const el = h(doc, "div", { class: "rst-menu", role: "menu", "data-menu": kind, "aria-label": opts.label });
   const buttons: HTMLButtonElement[] = [];
+  const updaters: Array<() => void> = [];
+  const refresh = () => updaters.forEach((update) => update());
   for (const entry of entries) {
     if (entry.separator) {
       if (el.lastElementChild && !el.lastElementChild.matches("[role=separator]"))
         el.append(h(doc, "div", { class: "rst-menu-sep", role: "separator" }));
+      continue;
+    }
+    if ("group" in entry) {
+      const row = h(doc, "div", { class: "rst-menu-row", role: "group", "aria-label": entry.group });
+      row.append(h(doc, "span", { class: "rst-menu-label", "aria-hidden": "true" }, entry.group));
+      for (const item of entry.items) {
+        const btn = h(doc, "button", {
+          type: "button", class: "rst-menu-item", role: "menuitem", tabindex: -1,
+          "aria-label": item.label, title: item.label, ...item.attrs,
+        });
+        updaters.push(() => {
+          const { text, pressed, disabled } = item.state();
+          btn.textContent = text;
+          if (pressed !== undefined) btn.setAttribute("aria-pressed", String(pressed));
+          // A native `disabled` would drop the keyboard focus out of the menu.
+          btn.setAttribute("aria-disabled", String(!!disabled));
+        });
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
+        btn.addEventListener("click", () => {
+          if (item.state().disabled) return;
+          item.run();
+          refresh();
+        });
+        buttons.push(btn);
+        row.append(btn);
+      }
+      el.append(row);
       continue;
     }
     const btn = h(
@@ -115,10 +155,11 @@ export function openMenu(
     }
   });
 
+  refresh();
   layer.append(el);
   positionPopup(el, anchor, layer, opts.rtl);
   anchor.setAttribute("aria-expanded", "true");
   doc.addEventListener("pointerdown", onDocDown, true);
   (buttons.find((b) => !b.disabled) ?? el).focus();
-  return { el, close };
+  return { el, close, refresh };
 }

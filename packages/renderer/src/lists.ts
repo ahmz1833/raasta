@@ -4,6 +4,11 @@ export function orderedMarkerDigits(start: number, count: number): string | unde
   return width > 2 ? String(Math.min(width, 10)) : undefined;
 }
 
+/** Block margins that follow the `lineSpacing` option, shared by the visual editor and the preview. */
+export function blockSpacing(...margins: string[]): string {
+  return margins.map((m) => `calc(${m} * var(--rst-line-spacing, 1))`).join(" ");
+}
+
 export function listMarkerCss(scope: string): string {
   // Set the marker on the item itself so a host reset on ul/ol cannot hide it by inheritance.
   const widths = Array.from({ length: 8 }, (_, i) => {

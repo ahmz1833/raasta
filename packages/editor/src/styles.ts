@@ -187,7 +187,6 @@ ${LIGHT}
   color: var(--rst-accent);
 }
 .rst-source-options-btn { gap: 2px; }
-.rst-source-options-btn[hidden] { display: none; }
 .rst-toolbar-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--rst-border); flex: none; }
 .rst-mode-switch {
   display: inline-flex;
@@ -265,6 +264,10 @@ ${LIGHT}
 .rst-menu-h2 .rst-menu-label { font-size: 1.2em; font-weight: 700; }
 .rst-menu-h3 .rst-menu-label { font-size: 1.08em; font-weight: 600; }
 .rst-menu-h4 .rst-menu-label, .rst-menu-h5 .rst-menu-label, .rst-menu-h6 .rst-menu-label { font-weight: 600; }
+.rst-menu-row { display: flex; align-items: center; gap: 2px; min-height: 32px; padding-block: 2px; padding-inline: 8px 4px; }
+.rst-menu-row .rst-menu-label { margin-inline-end: 12px; }
+.rst-menu-row .rst-menu-item { width: auto; min-width: 32px; justify-content: center; }
+.rst-menu-item[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 .rst-menu-sep { height: 1px; margin: 4px 6px; background: var(--rst-border); }
 .rst-dialog {
   position: absolute;
@@ -425,7 +428,6 @@ ${LIGHT}
 .rst-engine-host > * { flex: 1 1 auto; min-height: 0; }
 .rst-editor[data-sized="true"] .rst-engine-host > * { overflow: auto; }
 .rst-editor[data-sized="true"] .rst-engine-host .cm-editor { height: 100%; }
-.rst-engine-host .ProseMirror,
 .rst-engine-host .cm-content { font-family: inherit; }
 .rst-engine-host .ProseMirror {
   max-width: var(--rst-content-max-width);

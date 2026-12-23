@@ -105,16 +105,29 @@ createEditor(host, { chrome: { statusBar: { mode: false, zwnjIndicator: false } 
 
 ## Layout
 
-| Option                 | Default   | Meaning                                                        |
-| ---------------------- | --------- | -------------------------------------------------------------- |
-| `minHeight`            | `"16rem"` | Smallest height                                                |
-| `maxHeight`            | `"none"`  | Largest height before the editor scrolls                       |
-| `height`               | `"auto"`  | A fixed height. The editor then scrolls inside                 |
-| `contentMaxWidth`      | `"52rem"` | Width of the text column                                       |
-| `splitRatio`           | `0.5`     | Share of the source pane in split mode, from 0 to 1            |
-| `splitCollapseWidthPx` | `720`     | Below this width, split mode uses tabs                         |
-| `toolbarOverflow`      | `"menu"`  | When the toolbar is too long: `"menu"`, `"wrap"` or `"scroll"` |
-| `lineNumberPosition`   | `"auto"`  | `"left"`, `"right"`, or `"auto"` to follow the text            |
+| Option                 | Default   | Meaning                                                         |
+| ---------------------- | --------- | --------------------------------------------------------------- |
+| `minHeight`            | `"16rem"` | Smallest height                                                 |
+| `maxHeight`            | `"none"`  | Largest height before the editor scrolls                        |
+| `height`               | `"auto"`  | A fixed height. The editor then scrolls inside                  |
+| `contentMaxWidth`      | `"52rem"` | Width of the text column                                        |
+| `splitRatio`           | `0.5`     | Share of the source pane in split mode, from 0 to 1             |
+| `splitCollapseWidthPx` | `720`     | Below this width, split mode uses tabs                          |
+| `toolbarOverflow`      | `"menu"`  | When the toolbar is too long: `"menu"`, `"wrap"` or `"scroll"`  |
+| `lineNumberPosition`   | `"auto"`  | `"left"`, `"right"`, or `"auto"` to follow the text             |
+| `zoom`                 | `1`       | Text size, from 0.5 to 2 times `--rst-font-size`                |
+| `lineSpacing`          | `1`       | Multiplies line height and the space between blocks, 0.7 to 1.5 |
+| `fontFamily`           | `""`      | Font of the document. See [Fonts](/config/theming#fonts)        |
+| `codeFontFamily`       | `""`      | Font of code and monospace source                               |
+
+People can change `zoom`, `lineSpacing` and `lineNumberPosition` in the **View options** menu. Listen to `layoutChange` to remember their choice:
+
+```ts
+editor.on("layoutChange", ({ layout }) => {
+  const saved = JSON.parse(localStorage.getItem("editor-layout") ?? "{}");
+  localStorage.setItem("editor-layout", JSON.stringify({ ...saved, ...layout }));
+});
+```
 
 ## Change options later
 

@@ -1,6 +1,6 @@
 import { codeTokenCss } from "@raasta/core/code";
 import { codeCopyCss } from "./code-copy.js";
-import { listMarkerCss } from "./lists.js";
+import { blockSpacing, listMarkerCss } from "./lists.js";
 import { KATEX_CSS_TEMPLATE, KATEX_VERSION } from "./katex-css.js";
 import { KATEX_FONT_URLS } from "./katex-fonts.js";
 
@@ -34,20 +34,23 @@ const CONTENT_CSS = /* css */ `
   --_accent: var(--rst-accent, #0b7285);
   --_code-bg: var(--rst-code-bg, rgba(127, 127, 127, 0.12));
   --_radius: var(--rst-radius, 8px);
+  --_sans: var(--rst-font-sans, "Vazirmatn", "Vazir", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif);
+  --_code: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  --_mono: var(--rst-content-font-mono, var(--_code)), var(--_code);
   color: var(--_fg);
-  font-family: var(--rst-font-sans, "Vazirmatn", "Vazir", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif);
-  font-size: var(--rst-font-size, 1rem);
-  line-height: var(--rst-line-height, 1.9);
+  font-family: var(--rst-content-font, var(--_sans)), var(--_sans);
+  font-size: calc(var(--rst-font-size, 1rem) * var(--rst-zoom, 1));
+  line-height: calc(var(--rst-line-height, 1.9) * var(--rst-line-spacing, 1));
   overflow-wrap: break-word;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   max-width: var(--rst-content-max-width, none);
   margin-inline: auto;
 }
-.rst-content p { margin-block: 0.95em 0.85em; }
-.rst-content dl, .rst-content figure, .rst-content details { margin-block: 1.25em 1em; }
+.rst-content p { margin-block: ${blockSpacing("0.95em", "0.85em")}; }
+.rst-content dl, .rst-content figure, .rst-content details { margin-block: ${blockSpacing("1.25em", "1em")}; }
 .rst-content .rst-code-block, .rst-content pre, .rst-content table, .rst-content .rst-table-frame, .rst-content .rst-math-display,
-.rst-content .rst-component, .rst-content .rst-mermaid { margin-block: 1.5em 1.15em; }
+.rst-content .rst-component, .rst-content .rst-mermaid { margin-block: ${blockSpacing("1.5em", "1.15em")}; }
 .rst-content [dir] { unicode-bidi: isolate; }
 /* In a layer, !important also beats the unlayered !important rules of browser extensions that force a direction. */
 .rst-content [dir="rtl"] { direction: rtl !important; }
@@ -67,12 +70,12 @@ const CONTENT_CSS = /* css */ `
   letter-spacing: 0;
   scroll-margin-block-start: 1rem;
 }
-.rst-content h1 { font-size: 1.9em; font-weight: 800; margin-block: 2.1em 0.9em; }
-.rst-content h2 { font-size: 1.5em; padding-block-end: 0.25em; border-block-end: 1px solid var(--_border); margin-block: 1.9em 0.8em; }
-.rst-content h3 { font-size: 1.25em; margin-block: 1.65em 0.7em; }
-.rst-content h4 { font-size: 1.1em; margin-block: 1.45em 0.6em; }
-.rst-content h5 { font-size: 1em; margin-block: 1.3em 0.55em; }
-.rst-content h6 { font-size: 0.92em; color: var(--_muted); margin-block: 1.3em 0.55em; }
+.rst-content h1 { font-size: 1.9em; font-weight: 800; margin-block: ${blockSpacing("2.1em", "0.9em")}; }
+.rst-content h2 { font-size: 1.5em; padding-block-end: 0.25em; border-block-end: 1px solid var(--_border); margin-block: ${blockSpacing("1.9em", "0.8em")}; }
+.rst-content h3 { font-size: 1.25em; margin-block: ${blockSpacing("1.65em", "0.7em")}; }
+.rst-content h4 { font-size: 1.1em; margin-block: ${blockSpacing("1.45em", "0.6em")}; }
+.rst-content h5 { font-size: 1em; margin-block: ${blockSpacing("1.3em", "0.55em")}; }
+.rst-content h6 { font-size: 0.92em; color: var(--_muted); margin-block: ${blockSpacing("1.3em", "0.55em")}; }
 .rst-content :is(h1, h2, h3, h4, h5, h6)[dir="ltr"] { letter-spacing: -0.01em; }
 
 /* inline */
@@ -84,12 +87,12 @@ const CONTENT_CSS = /* css */ `
 .rst-content del, .rst-content s { text-decoration-thickness: 0.08em; color: var(--_muted); }
 .rst-content mark { background: color-mix(in srgb, var(--rst-warning, #f59f00) 30%, transparent); color: inherit; padding-inline: 0.15em; border-radius: 3px; }
 .rst-content kbd {
-  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-family: var(--_mono);
   font-size: 0.8em; padding: 0.1em 0.4em; border: 1px solid var(--_border);
   border-block-end-width: 2px; border-radius: 4px; background: var(--_surface);
 }
 .rst-content code {
-  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-family: var(--_mono);
   font-size: 0.86em;
   background: var(--_code-bg);
   padding: 0.12em 0.38em;
@@ -103,17 +106,17 @@ const CONTENT_CSS = /* css */ `
 .rst-content sup, .rst-content sub { line-height: 0; }
 .rst-content img { max-width: 100%; height: auto; border-radius: var(--_radius); vertical-align: middle; }
 .rst-content p > img:only-child { display: block; margin-inline: auto; }
-.rst-content hr { border: 0; height: 1px; background: var(--_border); margin-block: 2.1em 1.8em; }
+.rst-content hr { border: 0; height: 1px; background: var(--_border); margin-block: ${blockSpacing("2.1em", "1.8em")}; }
 
 /* lists */
-.rst-content ul, .rst-content ol { padding-inline: 0; margin-block: 1.1em 0.95em; }
+.rst-content ul, .rst-content ol { padding-inline: 0; margin-block: ${blockSpacing("1.1em", "0.95em")}; }
 ${listMarkerCss(".rst-content")}
 .rst-content li { margin-block: 0; }
-.rst-content li + li { margin-block-start: 0.45em; }
-.rst-content li > p { margin-block: 0.45em 0.35em; }
+.rst-content li + li { margin-block-start: ${blockSpacing("0.45em")}; }
+.rst-content li > p { margin-block: ${blockSpacing("0.45em", "0.35em")}; }
 .rst-content li > :first-child { margin-block-start: 0; }
 .rst-content li > :last-child { margin-block-end: 0; }
-.rst-content ul ul, .rst-content ol ol, .rst-content ul ol, .rst-content ol ul { margin-block: 0.45em 0.25em; }
+.rst-content ul ul, .rst-content ol ol, .rst-content ul ol, .rst-content ol ul { margin-block: ${blockSpacing("0.45em", "0.25em")}; }
 .rst-content .task-list-item { position: relative; list-style: none; }
 .rst-content .task-list-item input[type="checkbox"] {
   position: absolute; inset-inline-end: calc(100% + 0.45em); inset-block-start: 0.5lh;
@@ -122,7 +125,7 @@ ${listMarkerCss(".rst-content")}
 
 /* blockquote */
 .rst-content blockquote {
-  margin-block: 1.35em 1.1em;
+  margin-block: ${blockSpacing("1.35em", "1.1em")};
   margin-inline: 0;
   padding: 0.2em 1em;
   border-inline-start: 4px solid var(--_border);
@@ -134,7 +137,7 @@ ${listMarkerCss(".rst-content")}
 /* callouts */
 .rst-content .rst-callout {
   --_c: var(--rst-accent, #1c7ed6);
-  margin-block: 1.4em 1.1em;
+  margin-block: ${blockSpacing("1.4em", "1.1em")};
   border: 1px solid color-mix(in srgb, var(--_c) 35%, transparent);
   border-inline-start: 4px solid var(--_c);
   background: color-mix(in srgb, var(--_c) 8%, transparent);
@@ -213,7 +216,7 @@ ${listMarkerCss(".rst-content")}
 ${codeCopyCss(".rst-content")}
 .rst-content .rst-code-block > pre { margin: 0; background: none; border: 0; border-radius: 0; }
 .rst-content pre {
-  font-family: var(--rst-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, monospace);
+  font-family: var(--_mono);
   font-size: 0.875em;
   line-height: 1.6;
   padding: 0.875rem 1rem;
@@ -285,7 +288,7 @@ ${codeTokenCss(".rst-content pre code")}
 .rst-content .katex { font-size: 1.12em; direction: ltr; unicode-bidi: isolate; }
 .rst-content .katex-display > .katex { font-size: 1.18em; }
 .rst-content .katex .katex-mathml { position: absolute; clip: rect(1px, 1px, 1px, 1px); }
-.rst-content .katex-error, .rst-content .rst-math-error { color: var(--rst-danger, #e03131); font-family: var(--rst-font-mono, ui-monospace, monospace); font-size: 0.86em; }
+.rst-content .katex-error, .rst-content .rst-math-error { color: var(--rst-danger, #e03131); font-family: var(--_mono); font-size: 0.86em; }
 
 /* mermaid */
 .rst-content .rst-mermaid {
@@ -352,18 +355,18 @@ ${codeTokenCss(".rst-content pre code")}
   border: 1px dashed var(--_border);
   border-radius: var(--_radius);
   padding: 0.5em 0.8em;
-  margin-block: 1.35em 1.1em;
+  margin-block: ${blockSpacing("1.35em", "1.1em")};
 }
 .rst-content span.rst-component-unknown { display: inline; padding: 0.05em 0.3em; margin: 0; }
 .rst-content .rst-component-unknown-label {
-  display: block; font-family: var(--rst-font-mono, ui-monospace, monospace); font-size: 0.75em; color: var(--_muted); margin-block-end: 0.25em;
+  display: block; font-family: var(--_mono); font-size: 0.75em; color: var(--_muted); margin-block-end: 0.25em;
 }
 .rst-content span.rst-component-unknown > .rst-component-unknown-label { display: inline; margin-inline-end: 0.35em; }
 .rst-content .rst-expression { color: var(--_muted); background: transparent; border: 1px dashed var(--_border); }
-.rst-content .rst-expression-block { margin-block: 1.25em 1em; }
+.rst-content .rst-expression-block { margin-block: ${blockSpacing("1.25em", "1em")}; }
 
 /* footnotes */
-.rst-content .footnotes { margin-block-start: 2.5em; padding-block-start: 1em; border-block-start: 1px solid var(--_border); font-size: 0.9em; color: var(--_muted); }
+.rst-content .footnotes { margin-block-start: ${blockSpacing("2.5em")}; padding-block-start: 1em; border-block-start: 1px solid var(--_border); font-size: 0.9em; color: var(--_muted); }
 .rst-content .footnotes h2 { font-size: 1em; border: 0; margin-block: 0 0.5em; }
 .rst-content .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .rst-content details > summary { cursor: pointer; }

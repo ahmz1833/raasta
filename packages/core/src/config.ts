@@ -84,6 +84,10 @@ export function languageDirection(language: string, fallback: "en" | "fa") {
   return LOCALE_DIR[fallback];
 }
 
+function clampFactor(value: number, min: number, max: number): number {
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : 1;
+}
+
 export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptions {
   const layers = resolvePreset(options.preset);
   const top = layers[layers.length - 1]!;
@@ -106,6 +110,8 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
 
   const chromeIn: ChromeConfig = mergeLayers(DEFAULT_CHROME, [...layers.map((l) => l.chrome), options.chrome]);
   const layout: LayoutConfig = mergeLayers(DEFAULT_LAYOUT, [...layers.map((l) => l.layout), options.layout]);
+  layout.zoom = clampFactor(layout.zoom, 0.5, 2);
+  layout.lineSpacing = clampFactor(layout.lineSpacing, 0.7, 1.5);
 
   const presetMode = [...layers].reverse().find((l) => l.mode)?.mode;
   let mode: EditorMode = options.mode ?? presetMode ?? features.modes[0]!;

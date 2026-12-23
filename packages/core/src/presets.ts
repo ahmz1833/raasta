@@ -58,6 +58,10 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
   contentMaxWidth: "52rem",
   splitRatio: 0.5,
   lineNumberPosition: "auto",
+  zoom: 1,
+  lineSpacing: 1,
+  fontFamily: "",
+  codeFontFamily: "",
 };
 
 export const TOOLBAR_FULL: ToolbarItemId[] = [

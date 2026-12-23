@@ -4,8 +4,11 @@ import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 
-const sans = "var(--rst-font-sans, system-ui, -apple-system, 'Segoe UI', Vazirmatn, Tahoma, sans-serif)";
-const mono = "var(--rst-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)";
+const themeSans = "var(--rst-font-sans, system-ui, -apple-system, 'Segoe UI', Vazirmatn, Tahoma, sans-serif)";
+const themeMono = "var(--rst-font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)";
+// The theme's fonts stay behind the chosen one, which may have no Persian letters.
+const sans = `var(--rst-content-font, ${themeSans}), ${themeSans}`;
+const mono = `var(--rst-content-font-mono, ${themeMono}), ${themeMono}`;
 const muted = "var(--rst-fg-muted, #6b7280)";
 const accent = "var(--rst-accent, #2563eb)";
 
@@ -13,14 +16,14 @@ export const sourceTheme = EditorView.theme({
   "&": {
     color: "var(--rst-fg, #111827)",
     backgroundColor: "var(--rst-bg, #fff)",
-    fontSize: "var(--rst-font-size, 1rem)",
+    fontSize: "calc(var(--rst-font-size, 1rem) * var(--rst-zoom, 1))",
     height: "100%",
   },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": {
     direction: "var(--_rst-gutter-dir, inherit)",
     fontFamily: sans,
-    lineHeight: "var(--rst-line-height, 1.75)",
+    lineHeight: "calc(var(--rst-line-height, 1.75) * var(--rst-line-spacing, 1))",
   },
   "&.rst-source-mono .cm-scroller": { fontFamily: mono },
   ".cm-content": {

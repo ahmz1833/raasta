@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MdxComponentSpec } from "@raasta/core";
 import { createPipeline } from "@raasta/core";
-import { katexCss, KATEX_FONTS_CDN, rendererCss, renderToDom, renderToHtml, toHast } from "./index.js";
+import { blockSpacing, katexCss, KATEX_FONTS_CDN, rendererCss, renderToDom, renderToHtml, toHast } from "./index.js";
 
 /** Collapse KaTeX markup so snapshots stay readable and stable across KaTeX patch releases. */
 function stripKatex(html: string): string {
@@ -403,9 +403,9 @@ describe("css", () => {
     expect(rendererCss).not.toMatch(/@media[^{]*(width|height)/);
     expect(rendererCss).toContain("@media (prefers-reduced-motion: no-preference)");
     // Editorial spacing (top > bottom) and Mermaid styles
-    expect(rendererCss).toContain("margin-block: 2.1em 0.9em");
-    expect(rendererCss).toContain("margin-block: 0.95em 0.85em");
-    expect(rendererCss).toContain("margin-block: 1.5em 1.15em");
+    expect(rendererCss).toContain(`margin-block: ${blockSpacing("2.1em", "0.9em")}`);
+    expect(rendererCss).toContain(`margin-block: ${blockSpacing("0.95em", "0.85em")}`);
+    expect(rendererCss).toContain(`margin-block: ${blockSpacing("1.5em", "1.15em")}`);
     expect(rendererCss).toContain(".rst-mermaid");
     expect(rendererCss).toContain(".rst-mermaid-loading");
     expect(rendererCss).toContain(".rst-mermaid-error");
