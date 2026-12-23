@@ -7,7 +7,7 @@
 
 **Raasta is a framework-independent Markdown and MDX editor for English, Persian and multilingual documents.** Embed it in a CMS form, a documentation portal or a writing app. Your application owns the text, storage and component registry.
 
-[Quick start](#quick-start) · [Try the Lab](https://ahmz1833.github.io/raasta/lab/) · [Open the QA Workbench](https://ahmz1833.github.io/raasta/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
+[Quick start](#quick-start) · [Documentation](https://ahmz1833.github.io/raasta/docs/) · [Try the Lab](https://ahmz1833.github.io/raasta/lab/) · [Open the QA Workbench](https://ahmz1833.github.io/raasta/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/split-dark.png">
@@ -58,7 +58,7 @@ const editor = createEditor(document.getElementById("editor")!, {
 
 To switch modes, call `const result = editor.setMode("wysiwyg")` and check `result.ok`. Use `onChange(value, editor)` to synchronize a draft, `editor.getValue()` to read the source and `editor.markClean()` after a successful save. For a new document, call `editor.setValue(text, { markClean: true })`. Call `editor.destroy()` when the host unmounts.
 
-[Web Component, React, SSR, CSS and CSP examples](./docs/INTEGRATION.md) · [TypeScript API](./packages/core/src/types.ts) · [Default settings](./packages/core/src/presets.ts)
+[Integration guides](https://ahmz1833.github.io/raasta/docs/integrate/javascript) · [All options](https://ahmz1833.github.io/raasta/docs/config/options) · [API reference](https://ahmz1833.github.io/raasta/docs/api/editor)
 
 ## Languages and direction
 

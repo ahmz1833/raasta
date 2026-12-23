@@ -1,4 +1,5 @@
 node_modules
+apps/docs/.vitepress/cache
 dist
 *.tsbuildinfo
 test-results

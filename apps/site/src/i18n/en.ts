@@ -15,6 +15,7 @@ export const en = {
   "nav.presets": "Presets",
   "nav.install": "Install",
   "nav.architecture": "Architecture",
+  "nav.docs": "Docs",
   "nav.lab": "Lab",
   "nav.github": "GitHub",
   "nav.menu": "Menu",

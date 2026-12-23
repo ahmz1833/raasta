@@ -1,0 +1,69 @@
+# Renderer
+
+From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) for examples. The input is a source string or an mdast tree.
+
+| Function                                  | Description                                                    |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `renderToHtml(input, options?)`           | An HTML string. Needs no browser                               |
+| `renderToDom(input, options?, document?)` | A `DocumentFragment` with diagrams and components              |
+| `toHast(input, options?)`                 | The sanitized [hast](https://github.com/syntax-tree/hast) tree |
+| `createPreview(element, options?)`        | A preview you can update                                       |
+
+## Options
+
+| Option              | Default           | Description                                                                                          |
+| ------------------- | ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `format`            | `"mdx"`           | `"md"` or `"mdx"`                                                                                    |
+| `components`        | none              | [MDX components](/integrate/components)                                                              |
+| `locale`            | `"en"`            | Language of built-in text, such as callout titles                                                    |
+| `contentLanguage`   | same as `locale`  | Language of the document                                                                             |
+| `dir`               | from the language | Direction of blocks without letters                                                                  |
+| `math`              | `true`            | Draw formulas                                                                                        |
+| `mermaid`           | `true`            | Draw diagrams, in the browser                                                                        |
+| `rawHtml`           | `true`            | Keep sanitized HTML                                                                                  |
+| `justifyParagraphs` | `false`           | Justify paragraphs                                                                                   |
+| `theme`             | `"light"`         | Colors of diagrams, `"light"` or `"dark"`                                                            |
+| `resolveUrl`        | none              | Rewrite image addresses. It must not be async for `renderToHtml`                                     |
+| `sanitize`          | none              | Allow more HTML, as a [hast-util-sanitize](https://github.com/syntax-tree/hast-util-sanitize) schema |
+| `wrapper`           | `true`            | Wrap the result in `<div class="rst-content">`, which the stylesheet needs                           |
+| `sourceLines`       | `false`           | Add source line numbers as data attributes                                                           |
+| `target`            | `"render"`        | `"editor"` also shows unknown components and disallowed content                                      |
+| `styleNonce`        | none              | Nonce for diagram styles                                                                             |
+| `pipeline`          | none              | A [pipeline](/api/core#parsing) or its options. A ready pipeline replaces `format`                   |
+
+## Preview
+
+| Member                      | Description                                                       |
+| --------------------------- | ----------------------------------------------------------------- |
+| `dom`                       | The preview element                                               |
+| `update(source)`            | Show new text                                                     |
+| `flush()`                   | Apply a waiting update now                                        |
+| `setOptions(options)`       | Change the options                                                |
+| `scrollToLine(line, edge?)` | Scroll to a source line                                           |
+| `getTopLine()`              | The source line at the top                                        |
+| `onScroll(callback)`        | Called with the top line on scroll                                |
+| `onSourceSelect(callback)`  | Called when the reader selects text, with its place in the source |
+| `destroy()`                 | Remove the preview                                                |
+
+`onScroll` and `onSourceSelect` return a function that stops listening.
+
+## Styles
+
+| Export                         | Description                                                   |
+| ------------------------------ | ------------------------------------------------------------- |
+| `rendererCss`                  | The stylesheet as a string, including KaTeX                   |
+| `buildRendererCss(fontUrl?)`   | The same, with another font location, or `false` for no fonts |
+| `katexCss(fontUrl?)`           | Only the KaTeX part                                           |
+| `KATEX_FONTS_CDN`              | A public address for the fonts, if you want one               |
+| `codeCopyCss`, `listMarkerCss` | Parts used by the editor                                      |
+
+## Smaller pieces
+
+| Export                                         | Description                                                                  |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `renderMermaidSvg(code, options?)`             | Draw a diagram as raw SVG text. Sanitize it before use                       |
+| `sanitizeMermaidSvg(svg, document, nonce?)`    | Make that SVG safe to insert                                                 |
+| `mountMermaidDiagram(element, code, options?)` | Both steps, with loading and error messages. Returns a function that cancels |
+| `createCodeCopyButton`                         | The copy button of code blocks                                               |
+| `orderedMarkerDigits`                          | Used to align list numbers                                                   |
+| `isSafeUrl(url, kind?)`                        | Whether the renderer would keep an address                                   |

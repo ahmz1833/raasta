@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "pnpm --filter @raasta/workbench dev",
     "site:dev": "pnpm --filter @raasta/site dev",
+    "docs:dev": "pnpm --filter @raasta/docs dev",
     "site:build": "pnpm --filter @raasta/site build",
     "build": "pnpm -r --filter './packages/*' build && node scripts/package-notices.mjs",
     "typecheck": "tsc -b --emitDeclarationOnly --declarationMap false",
