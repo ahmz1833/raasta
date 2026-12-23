@@ -197,13 +197,32 @@ export class TreeDiff {
     let [i, j] = [0, 0];
     const text = (line: ElementContent[]) => line.map(textOf).join("");
     for (const [toA, toB] of [...align(x.map(text), y.map(text)), [x.length, y.length] as const]) {
-      for (; i < toA; i++) if (side !== "new") push(x[i]!, "removed");
-      for (; j < toB; j++) if (side !== "old") push(y[j]!, "added");
-      if (i < x.length && j < y.length) push(side === "old" ? x[i]! : y[j]!);
-      i++;
-      j++;
+      const [before, after] = [x.slice(i, toA), y.slice(j, toB)];
+      const pairs = this.pairLines(before, after);
+      if (side !== "new")
+        before.forEach((line, n) => {
+          const other = pairs.find(([k]) => k === n);
+          push(other ? this.inline(line, after[other[1]]!, "old", false) : line, "removed");
+        });
+      if (side !== "old")
+        after.forEach((line, n) => {
+          const other = pairs.find(([, k]) => k === n);
+          push(other ? this.inline(before[other[0]]!, line, "new", false) : line, "added");
+        });
+      if (toA < x.length && toB < y.length) push(side === "old" ? x[toA]! : y[toB]!);
+      [i, j] = [toA + 1, toB + 1];
     }
     return [{ ...(side === "old" ? codeA : codeB), children: out }];
+  }
+
+  /** Lines that are edits of each other, whose changed words are worth pointing out. */
+  private pairLines(a: ElementContent[][], b: ElementContent[][]): Array<[number, number]> {
+    const wrap = (line: ElementContent[]): Element => ({ type: "element", tagName: "code", properties: {}, children: line });
+    const [x, y] = [a.map(wrap), b.map(wrap)];
+    return pairSimilar(x.length, y.length, (i, j) => {
+      const similarity = this.similarity(x[i]!, y[j]!);
+      return similarity >= 0.4 ? similarity : 0;
+    });
   }
 
   /* ---------------------------------------------------------------- words */
@@ -223,22 +242,31 @@ export class TreeDiff {
     return out;
   }
 
-  private inline(a: ElementContent[], b: ElementContent[], side: DiffSide): ElementContent[] {
+  private inline(a: ElementContent[], b: ElementContent[], side: DiffSide, explain = true): ElementContent[] {
     const [x, y] = [this.tokens(a), this.tokens(b)];
     const out = new InlineBuilder((el) => this.shell(el));
+    let linkChanged = false;
+    const endLink = () => {
+      if (linkChanged) out.note(this.t("diff.address"));
+      linkChanged = false;
+    };
     for (const step of steps(x, y)) {
       if (step.type === "change") {
-        const note = this.invisible(step.old, step.new);
+        if (![...step.old, ...step.new].some((t) => t.marks.some((el) => el.tagName === "a"))) endLink();
+        const note = explain ? this.invisible(step.old, step.new) : null;
         if (side !== "new") for (const t of step.old) out.add(t, "removed");
         if (side !== "old") for (const t of step.new) out.add(t, "added");
         if (note) out.note(note);
         continue;
       }
       const [from, to] = [step.old, step.new];
+      if (!to.marks.some((el) => el.tagName === "a")) endLink();
+      linkChanged ||= explain && this.linkChanged(from, to);
       const names = [this.markNames(from), this.markNames(to)] as const;
-      const same = names[0].join() === names[1].join();
+      const same = !explain || names[0].join() === names[1].join();
       out.add(side === "old" ? from : to, same ? undefined : "format", same ? undefined : this.describeMarks(from, to));
     }
+    endLink();
     return out.children;
   }
 
@@ -269,6 +297,11 @@ export class TreeDiff {
     if (from != null && to != null && from !== to) return this.change(String(from), String(to));
     const list = (t: Token) => t.marks.map((el) => this.inlineName(el)).join(" + ") || this.t("diff.plain");
     return this.change(list(a), list(b));
+  }
+
+  private linkChanged(a: Token, b: Token): boolean {
+    const href = (t: Token) => t.marks.find((el) => el.tagName === "a")?.properties.href;
+    return href(a) != null && href(b) != null && href(a) !== href(b);
   }
 
   private inlineName(el: Element): string {

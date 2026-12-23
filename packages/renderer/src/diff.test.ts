@@ -11,6 +11,8 @@ function version(root: ParentNode, side: "old" | "new"): string {
   const gone = side === "old" ? "added" : "removed";
   copy.querySelectorAll(`[data-rst-diff="${gone}"], [data-rst-diff-line="${gone}"], [data-rst-diff-label], .rst-diff-heads`).forEach((el) => el.remove());
   copy.querySelectorAll("[data-rst-diff-line], ins[data-rst-diff], del[data-rst-diff], span[data-rst-diff], .rst-diff-row, .rst-diff-cell").forEach((el) => el.replaceWith(...el.childNodes));
+  // Neighbouring tokens of one color may become one element.
+  for (const el of copy.querySelectorAll("pre code")) el.textContent = el.textContent;
   for (const el of copy.querySelectorAll("*")) for (const a of [...el.attributes]) if (/^data-(rst-diff|source)|^(dir|id|title)$/.test(a.name)) el.removeAttribute(a.name);
   return copy.innerHTML.replace(/>\s+</g, "><").replace(/<\/?(?:ul|ol|li|p|div|blockquote)[^>]*>/g, "|").replace(/\s*\|[\s|]*/g, "|");
 }
@@ -98,6 +100,12 @@ describe("diff", () => {
     expect(diff("## Title", "### Title").querySelector("h3")!.textContent).toBe("TitleHeading 2 → Heading 3");
   });
 
+  it("marks the changed words of a code line", () => {
+    const el = diff("```js\nconst a = 1;\nrun(a);\n```", "```js\nconst a = 2;\nrun(a);\n```");
+    expect([...el.querySelectorAll("[data-rst-diff-line]")].map((l) => l.getAttribute("data-rst-diff-line"))).toEqual(["removed", "added", "same"]);
+    expect([marks(el, "removed"), marks(el, "added")]).toEqual([["1"], ["2"]]);
+  });
+
   it("shows a paragraph that changes direction as two", () => {
     const el = diff("The most important word is سلام", "در این متن فارسی مهم‌ترین کلمه، یعنی word, is سلام");
     expect(marks(el, "removed")).toEqual(["The most important word is سلام"]);
@@ -134,6 +142,21 @@ describe("createDiff", () => {
     const view = mount("one two three\n\nsame\n\nremoved text", "one 2 three\n\nsame\n\ncompletely other");
     expect(view.summary).toEqual({ changes: 2, hidden: 0 });
     expect([view.next(), view.next(), view.next(), view.previous()]).toEqual([1, 2, 1, 2]);
+  });
+
+  it("has a bar that follows the reader", () => {
+    const layouts: string[] = [];
+    let source = 0;
+    const view = mount("---\na: 1\n---\n\none two", "---\na: 2\n---\n\none 2", { onLayoutChange: (l) => layouts.push(l), onShowSource: () => source++ });
+    const bar = view.dom.querySelector(".rst-diff-bar")!;
+    expect(bar.querySelector(".rst-diff-count")!.textContent).toBe("1 change");
+    view.next();
+    expect(bar.querySelector(".rst-diff-count")!.textContent).toBe("Change 1 of 1");
+    bar.querySelector<HTMLElement>("button.rst-diff-hidden")!.click();
+    bar.querySelector<HTMLElement>(".rst-diff-layouts [aria-pressed='false']")!.click();
+    expect([source, layouts, view.dom.dataset.layout]).toEqual([1, ["split"], "split"]);
+    view.setOptions({ toolbar: false });
+    expect(view.dom.querySelector<HTMLElement>(".rst-diff-bar")!.hidden).toBe(true);
   });
 
   it("reports changes that the page does not show", () => {

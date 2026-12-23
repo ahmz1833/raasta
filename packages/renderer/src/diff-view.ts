@@ -1,5 +1,6 @@
 import type { Element, ElementContent, Root as HastRoot } from "hast";
 import type { Root } from "mdast";
+import { languageDirection } from "@raasta/core";
 import { toHtml } from "hast-util-to-html";
 import { align } from "./diff-align.js";
 import { TreeDiff, type DiffRow } from "./diff.js";
@@ -17,6 +18,12 @@ export interface DiffOptions extends RenderOptions {
   layout?: "unified" | "split";
   /** Unchanged blocks to keep around each change. The rest is folded. `false` shows everything. Default 2. */
   context?: number | false;
+  /** A bar with the number of changes, buttons to visit them and a layout switch. Default true. */
+  toolbar?: boolean;
+  /** The reader chose a layout in the toolbar. */
+  onLayoutChange?(layout: "unified" | "split"): void;
+  /** Show the source. With it, the notice about changes that the page does not show becomes a button. */
+  onShowSource?(): void;
 }
 
 export interface DiffSummary {
@@ -132,10 +139,67 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   dom.tabIndex = 0;
   const content = doc.createElement("div");
   content.className = "rst-content";
-  dom.append(content);
+  const bar = doc.createElement("div");
+  bar.className = "rst-diff-bar";
+  dom.append(bar, content);
   container.append(dom);
 
   const layout = () => opts.layout ?? "unified";
+  const t = (key: string, count?: number) =>
+    ctx.messages[key]!.replace("{count}", () => new Intl.NumberFormat(ctx.locale).format(count ?? 0));
+
+  function button(text: string, label: string, onClick: () => void): HTMLButtonElement {
+    const el = doc.createElement("button");
+    el.type = "button";
+    el.textContent = text;
+    if (label) el.title = el.ariaLabel = label;
+    el.addEventListener("click", onClick);
+    return el;
+  }
+
+  function renderBar(): void {
+    bar.hidden = opts.toolbar === false;
+    if (bar.hidden) return;
+    bar.lang = ctx.locale;
+    bar.dir = languageDirection(ctx.locale, ctx.locale);
+    const { changes, hidden } = summary;
+    const count = doc.createElement("span");
+    count.className = "rst-diff-count";
+    count.setAttribute("role", "status");
+    const total = t(changes === 1 ? "diff.oneChange" : "diff.changes", changes);
+    const number = (n: number) => new Intl.NumberFormat(ctx.locale).format(n);
+    count.textContent = current < 0 || !changes ? total : t("diff.position").replace("{index}", number(current + 1)).replace("{total}", number(changes));
+    const parts: HTMLElement[] = [count];
+    if (hidden) {
+      const { onShowSource } = opts;
+      const notice = onShowSource ? button(t("diff.hidden", hidden), "", () => onShowSource()) : doc.createElement("span");
+      notice.textContent = t("diff.hidden", hidden);
+      notice.className = "rst-diff-hidden";
+      parts.push(notice);
+    }
+    const steps = doc.createElement("span");
+    steps.className = "rst-diff-steps";
+    steps.append(button("↑", t("diff.previous"), () => visit(-1)), button("↓", t("diff.next"), () => visit(1)));
+    for (const el of steps.children) (el as HTMLButtonElement).disabled = !changes;
+    const layouts = doc.createElement("span");
+    layouts.className = "rst-diff-layouts";
+    for (const name of ["unified", "split"] as const) {
+      const el = button(t(`diff.${name}`), "", () => {
+        if (layout() === name) return;
+        opts = { ...opts, layout: name };
+        render();
+        bar.querySelector<HTMLElement>(".rst-diff-layouts [aria-pressed='true']")?.focus();
+        opts.onLayoutChange?.(name);
+      });
+      el.ariaPressed = String(layout() === name);
+      layouts.append(el);
+    }
+    parts.push(steps, layouts);
+    // Keep the focus of a reader who steps through the changes with the keyboard.
+    const focused = [...bar.querySelectorAll("button")].indexOf(doc.activeElement as HTMLButtonElement);
+    bar.replaceChildren(...parts);
+    if (focused >= 0) bar.querySelectorAll("button")[focused]?.focus();
+  }
 
   function build(trees: Element[]): DocumentFragment {
     const fragment = hastToFragment({ type: "root", children: trees }, doc);
@@ -145,16 +209,12 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   }
 
   function fold(rows: DiffRow[]): HTMLElement {
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.className = "rst-diff-fold";
-    const count = new Intl.NumberFormat(ctx.locale).format(rows.length);
-    button.textContent = ctx.messages["diff.unchanged"]!.replace("{count}", count);
-    button.addEventListener("click", () => {
+    const el = button(t("diff.unchanged", rows.length), "", () => {
       opened.add(result!.diff.key(rows[0]!.new!));
-      button.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
+      el.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
     });
-    return button;
+    el.className = "rst-diff-fold";
+    return el;
   }
 
   function render(): void {
@@ -196,6 +256,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     content.replaceChildren(out);
     dom.scrollTop = top;
     summary = { changes: stops().length, hidden };
+    renderBar();
   }
 
   /** A removed block and the one that replaces it are one stop. */
@@ -215,6 +276,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     el.setAttribute("data-current", "");
     const offset = el.getBoundingClientRect().top - dom.getBoundingClientRect().top;
     dom.scrollTop += offset - dom.clientHeight / 4;
+    renderBar();
     return current + 1;
   }
 
