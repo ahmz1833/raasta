@@ -2,8 +2,33 @@
 
 ## Unreleased
 
+## [vscode-v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.0) — 2026-12-23
+
 - <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> no longer jump out of the text. They indent and unindent in source mode, including code blocks and lists inside quotes. Press <kbd>Esc</kbd> and then <kbd>Tab</kbd> to move to the toolbar.
 - **Show Changes in Raasta** shows what changed in a Markdown or MDX file as a formatted page, with old and new text together or side by side. Use the button at the top of a text diff, or the one in Raasta to compare a file with its last commit.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- show the changes in a file as formatted text ([90cc105](https://github.com/ahmz1833/raasta/commit/90cc105d858a79394488363fde01da6017d76b27))
+- show the changes in a file as formatted text ([79ce9cd](https://github.com/ahmz1833/raasta/commit/79ce9cd87d836f4f39ad881eff2200ade53a17c7))
+
+### Fixes
+
+- say when changes can't be compared ([f19bacd](https://github.com/ahmz1833/raasta/commit/f19bacdf68a3a517b25ddacd60cdb6bdfc62efa4))
+- keep Tab and Shift+Tab in the text in VS Code ([ee6ae0e](https://github.com/ahmz1833/raasta/commit/ee6ae0e77fb2c34388ef7507712cab32eb25c911))
+- keep Tab and Shift+Tab in the text ([ece7bec](https://github.com/ahmz1833/raasta/commit/ece7beca5c637fa9763495c7cd8005a231de155a))
+
+### Other changes
+
+- use the editor's Persian terms ([b16f02b](https://github.com/ahmz1833/raasta/commit/b16f02bd3e812738af42749fb67509ca405f70ba))
+- Update the bundled Raasta library (0.9.0) ([b7dd4a5](https://github.com/ahmz1833/raasta/commit/b7dd4a5f4df435d9eb76f4616f8aeccd592b6cdf))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/vscode-v0.3.0...vscode-v0.4.0)
+
+</details>
 
 ## [vscode-v0.3.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.3.0) — 2026-12-23
 
