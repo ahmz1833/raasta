@@ -95,7 +95,7 @@ function start(init: InitMessage): void {
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
     chrome: { toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen") },
     // Valid in the user's own files. Raasta keeps such code as text and never runs it.
-    features: { allowEsm: true, allowExpressions: true },
+    features: { allowEsm: true, allowExpressions: true, tabIndents: true },
     history: { undo: () => history("undo"), redo: () => history("redo") },
     onOpenLink: openLink,
     onChange: () => sync?.capture(),

@@ -57,13 +57,14 @@ Pass these to `createEditor`, to the React component as props, or to the Web Com
 
 ### Editing
 
-| Feature             | Default | Meaning                                                                        |
-| ------------------- | ------- | ------------------------------------------------------------------------------ |
-| `inputRules`        | `true`  | Convert [typed Markdown](/editor/writing#markdown-you-can-type) in visual mode |
-| `smartPairs`        | `true`  | Close brackets and quotes, and wrap a selection with them                      |
-| `spellcheck`        | `false` | The browser's spell checker                                                    |
-| `scrollSync`        | `true`  | Scroll both split panes together                                               |
-| `justifyParagraphs` | `false` | Justify paragraphs in visual mode and the preview                              |
+| Feature             | Default | Meaning                                                                               |
+| ------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `inputRules`        | `true`  | Convert [typed Markdown](/editor/writing#markdown-you-can-type) in visual mode        |
+| `smartPairs`        | `true`  | Close brackets and quotes, and wrap a selection with them                             |
+| `tabIndents`        | `false` | Keep [Tab in the text](/editor/writing#tab-key) instead of moving to the next control |
+| `spellcheck`        | `false` | The browser's spell checker                                                           |
+| `scrollSync`        | `true`  | Scroll both split panes together                                                      |
+| `justifyParagraphs` | `false` | Justify paragraphs in visual mode and the preview                                     |
 
 ### Persian
 

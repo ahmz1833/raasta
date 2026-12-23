@@ -3,6 +3,7 @@ import {
   defaultKeymap,
   history,
   historyKeymap,
+  indentLess,
   indentMore,
   redo,
   redoDepth,
@@ -48,7 +49,7 @@ import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
 import { linkClickExtension } from "./links.js";
 import { DiagnosticsCache, forceLinting, lintExtension, syncLintDiagnostics } from "./lint.js";
-import { isBlank, parsePrefix, selectedLines } from "./markup.js";
+import { isBlank, parsePrefix, selectedLines, type LinePrefix } from "./markup.js";
 import { pasteExtension } from "./paste.js";
 import { selectionInfo } from "./selection.js";
 import { enclosing, inVerbatimContext, treeUpTo } from "./syntax.js";
@@ -133,55 +134,107 @@ function lineSeparatorFor(value: string): string | undefined {
   return /\r(?!\n)|(?<!\r)\n/.test(value) ? undefined : "\r\n";
 }
 
+/** Where a line's own text starts, after any quote markers, and how far it is indented there. */
+function itemPosition(text: string): { prefix: LinePrefix; quote: string; start: number; indent: number } {
+  const prefix = parsePrefix(text);
+  const quoted = prefix.quote !== "";
+  return {
+    prefix,
+    quote: prefix.quote.replace(/[ \t]/g, ""),
+    start: quoted ? prefix.indent.length + prefix.quote.length : 0,
+    indent: quoted ? prefix.inner.length : prefix.indent.length,
+  };
+}
+
 /** Tab/Shift-Tab on list items nest/unnest them by the parent marker width. */
 function indentList(dir: 1 | -1): Command {
   return (view) => {
     const { state } = view;
-    const lines = selectedLines(state).filter((l) => !isBlank(l.text));
+    const lines = selectedLines(state).filter((l) => !isBlank(l.text.slice(itemPosition(l.text).start)));
     if (!lines.length || !lines.every((l) => parsePrefix(l.text).list)) return false;
     if (state.readOnly) return true;
     const changes: ChangeSpec[] = [];
     for (const line of lines) {
-      const p = parsePrefix(line.text);
-      const indent = p.indent.length;
+      const { prefix: p, quote, start, indent } = itemPosition(line.text);
+      const from = line.from + start;
       let width = p.list.length;
-      if (dir > 0) {
-        for (let n = line.number - 1; n >= 1; n--) {
-          const q = parsePrefix(state.doc.line(n).text);
-          if (!q.list) {
-            if (isBlank(state.doc.line(n).text)) continue;
-            break;
-          }
-          if (q.indent.length === indent) {
-            width = q.list.length;
-            break;
-          }
-          if (q.indent.length < indent) break;
+      let remove = Math.min(indent, 2);
+      for (let n = line.number - 1; n >= 1; n--) {
+        const text = state.doc.line(n).text;
+        const q = itemPosition(text);
+        if (q.quote !== quote) {
+          if (dir < 0 && q.quote.startsWith(quote)) continue;
+          break;
         }
-        changes.push({ from: line.from, insert: " ".repeat(width) });
-      } else {
-        if (!indent) continue;
-        let remove = Math.min(indent, 2);
-        for (let n = line.number - 1; n >= 1; n--) {
-          const q = parsePrefix(state.doc.line(n).text);
-          if (q.list && q.indent.length < indent) {
-            remove = indent - q.indent.length;
-            break;
-          }
+        if (!q.prefix.list) {
+          if (dir < 0 || isBlank(text.slice(q.start))) continue;
+          break;
         }
-        changes.push({ from: line.from, to: line.from + Math.min(remove, indent) });
+        if (dir > 0 && q.indent === indent) {
+          width = q.prefix.list.length;
+          break;
+        }
+        if (q.indent < indent) {
+          remove = indent - q.indent;
+          break;
+        }
       }
+      // The first space after `>` belongs to the quote, not to the item.
+      if (dir > 0) changes.push({ from, insert: " ".repeat(p.quote.endsWith(">") ? width + 1 : width) });
+      else if (indent) changes.push({ from, to: from + remove });
     }
     if (changes.length) view.dispatch({ changes, userEvent: dir > 0 ? "indent" : "delete.dedent" });
     return true;
   };
 }
 
-const codeIndent: Command = (view) => {
+/** Indents whole lines, after the markers when they are in a quote. */
+function shiftLines(dir: 1 | -1): Command {
+  return (view) => {
+    const { state } = view;
+    const { from, to, head } = state.selection.main;
+    if (!enclosing(treeUpTo(state, to), from, to, "Blockquote")) return (dir > 0 ? indentMore : indentLess)(view);
+    if (state.readOnly) return false;
+    const unit = state.facet(indentUnit);
+    const changes: ChangeSpec[] = [];
+    for (const line of selectedLines(state)) {
+      const { prefix, start } = itemPosition(line.text);
+      const at = line.from + start;
+      if (dir > 0) changes.push({ from: at, insert: prefix.quote.endsWith(">") ? ` ${unit}` : unit });
+      else {
+        const extra = /^(?:\t| *)/.exec(line.text.slice(start))![0];
+        const size = Math.min(extra.length, unit.length);
+        if (size) changes.push({ from: at, to: at + size });
+      }
+    }
+    if (changes.length) {
+      const set = state.changes(changes);
+      view.dispatch({
+        changes: set,
+        // A caret right after the markers stays with the text it was in front of.
+        selection: from === to ? EditorSelection.cursor(set.mapPos(head, 1)) : undefined,
+        userEvent: dir > 0 ? "indent" : "delete.dedent",
+      });
+    }
+    return true;
+  };
+}
+
+function shiftCode(dir: 1 | -1): Command {
+  return (view) => {
+    const { state } = view;
+    const head = state.selection.main.head;
+    return enclosing(treeUpTo(state, head), head, head, "FencedCode") ? shiftLines(dir)(view) : false;
+  };
+}
+
+/** Tab inside plain text: at the caret, or on every line of a selection. */
+const indentText: Command = (view) => {
   const { state } = view;
-  const head = state.selection.main.head;
-  if (!enclosing(treeUpTo(state, head), head, head, "FencedCode")) return false;
-  return indentMore(view);
+  if (state.readOnly) return false;
+  if (!state.selection.main.empty) return shiftLines(1)(view);
+  view.dispatch(state.replaceSelection(state.facet(indentUnit)), { scrollIntoView: true, userEvent: "input" });
+  return true;
 };
 
 class SourceEngine implements EditorEngine {
@@ -367,8 +420,11 @@ class SourceEngine implements EditorEngine {
         keymap.of([
           { key: "Enter", run: insertNewlineContinueMarkup },
           { key: "Backspace", run: deleteMarkupBackward },
-          { key: "Tab", run: (v) => indentList(1)(v) || codeIndent(v) },
-          { key: "Shift-Tab", run: indentList(-1) },
+          { key: "Tab", run: (v) => shiftCode(1)(v) || indentList(1)(v) || (this.features.tabIndents && indentText(v)) },
+          {
+            key: "Shift-Tab",
+            run: (v) => shiftCode(-1)(v) || indentList(-1)(v) || (this.features.tabIndents && shiftLines(-1)(v)),
+          },
         ]),
       ),
       keymap.of([...completionKeymap, ...searchKeymap, ...historyKeymap, ...lintKeymap, ...defaultKeymap]),

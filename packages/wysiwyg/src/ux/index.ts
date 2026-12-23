@@ -8,7 +8,7 @@ import { createBlockHandlesPlugin } from "./block-handles.js";
 import { createBubbleMenuPlugin } from "./bubble-menu.js";
 import { canRunCommand, getSelectionState, runCommand } from "./commands.js";
 import { createInputRulesPlugin } from "./inputrules.js";
-import { buildKeymap } from "./keymap.js";
+import { buildKeymap, createTabEscapePlugin } from "./keymap.js";
 import { createLinkPopoverPlugin } from "./link-popover.js";
 import type { UxRuntime } from "./runtime.js";
 import { createSlashMenuPlugin } from "./slash-menu.js";
@@ -41,6 +41,7 @@ export function createRuntime(ctx: WysiwygPluginContext): UxRuntime {
 export function createUxPlugins(ctx: WysiwygPluginContext): Plugin[] {
   const runtime = createRuntime(ctx);
   return [
+    createTabEscapePlugin(),
     createSlashMenuPlugin(ctx, runtime),
     createLinkPopoverPlugin(ctx, runtime),
     createBubbleMenuPlugin(ctx, runtime),

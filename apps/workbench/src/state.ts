@@ -61,6 +61,7 @@ export const BOOLEAN_FEATURES = [
   "allowExpressions",
   "inputRules",
   "smartPairs",
+  "tabIndents",
   "zwnjShortcuts",
   "showInvisibles",
   "normalizePersianOnPaste",

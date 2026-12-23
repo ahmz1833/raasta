@@ -1,4 +1,4 @@
-import { Selection, TextSelection, type Command } from "prosemirror-state";
+import { Plugin, Selection, TextSelection, type Command } from "prosemirror-state";
 import { chainCommands, exitCode, lift } from "prosemirror-commands";
 import { undoInputRule } from "prosemirror-inputrules";
 import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-list";
@@ -59,6 +59,23 @@ function inList(state: import("prosemirror-state").EditorState): boolean {
   return false;
 }
 
+/** Escape, then Tab within two seconds, moves focus out of the text, as it does in source mode. */
+export function createTabEscapePlugin(): Plugin {
+  let until = 0;
+  return new Plugin({
+    props: {
+      handleDOMEvents: {
+        keydown: (_view, event) => {
+          if (event.key === "Escape") until = Date.now() + 2000;
+          else if (event.key === "Tab") return Date.now() < until;
+          else if (event.key !== "Shift") until = 0;
+          return false;
+        },
+      },
+    },
+  });
+}
+
 export function buildKeymap(ctx: WysiwygPluginContext, runtime: UxRuntime): Record<string, Command> {
   const keys: Record<string, Command> = {};
   const bind = (key: string, cmd: Command) => {
@@ -102,12 +119,12 @@ export function buildKeymap(ctx: WysiwygPluginContext, runtime: UxRuntime): Reco
   bind("Mod-Enter", exitCode);
 
   bind("Tab", (state, dispatch) => {
-    if (!inList(state)) return false;
+    if (!inList(state)) return features(ctx).tabIndents;
     sinkListItem(types(state.schema).list_item)(state, dispatch);
     return true;
   });
   bind("Shift-Tab", (state, dispatch) => {
-    if (!inList(state)) return false;
+    if (!inList(state)) return features(ctx).tabIndents;
     liftListItem(types(state.schema).list_item)(state, dispatch);
     return true;
   });

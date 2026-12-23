@@ -36,6 +36,12 @@ Set [`features.inputRules`](/config/options#features) to `false` to turn these c
 
 <kbd>Enter</kbd> adds an item, and <kbd>Enter</kbd> on an empty item leaves the list. <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> change the level. Click a checkbox to tick a task.
 
+## The Tab key {#tab-key}
+
+Outside lists, tables and code, <kbd>Tab</kbd> moves to the next control on the page, as it does in any web form. In an app where people mostly write, set [`features.tabIndents`](/config/options#features) to `true`. <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> then indent text in source mode, and do nothing to a paragraph in visual mode.
+
+To leave the text with the keyboard, press <kbd>Esc</kbd> and then <kbd>Tab</kbd>. This works with either setting.
+
 ## Tables
 
 <kbd>Tab</kbd> and <kbd>Shift</kbd>+<kbd>Tab</kbd> move between cells, and <kbd>Enter</kbd> moves to the cell below. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> leaves the table. With the caret in a table, a small toolbar adds, moves, aligns and deletes rows and columns.

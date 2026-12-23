@@ -260,6 +260,11 @@ export interface FeatureFlags {
   inputRules: boolean;
   /** Auto-close brackets, quotes, `**`, `` ` ``, `$`, «». */
   smartPairs: boolean;
+  /**
+   * Keep Tab and Shift-Tab in the text: they indent in source mode and never move focus.
+   * Escape and then Tab leaves the editor.
+   */
+  tabIndents: boolean;
   zwnjShortcuts: boolean;
   showInvisibles: boolean;
   /** Defaults to true for Persian content. */
