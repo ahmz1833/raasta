@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.
+
 ## [v0.9.0](https://github.com/ahmz1833/raasta/releases/tag/v0.9.0) — 2026-12-23
 
 - Changes between two documents: `createDiff` shows them as formatted text, on one page or side by side, and `renderDiffToHtml` does the same without a browser. Removed words never disturb the order of mixed Persian and English text.

@@ -31,9 +31,9 @@ const DOC = [
 ].join("\n");
 
 async function lineDirections(page: Page): Promise<Array<{ text: string; dir: string }>> {
-  return page.locator(SEL.sourceLine).evaluateAll((lines) =>
-    lines.map((l) => ({ text: l.textContent ?? "", dir: getComputedStyle(l).direction })),
-  );
+  return page
+    .locator(SEL.sourceLine)
+    .evaluateAll((lines) => lines.map((l) => ({ text: l.textContent ?? "", dir: getComputedStyle(l).direction })));
 }
 
 test.describe("source mode line direction", () => {
@@ -92,3 +92,60 @@ test.describe("source mode line direction", () => {
     expect(dirs.find((d) => d.text.startsWith("## New English"))?.dir).toBe("ltr");
   });
 });
+
+const WRAPPED = "این یک جملهٔ بلند with some English words و باز فارسی 123 است که `code سلام` دارد. ".repeat(2).trim();
+
+for (const { name, text, picks } of [
+  { name: "ending in English", text: "سلام چطوری in yek", picks: ["چطوری in y", "yek", "سلام چطوری in yek"] },
+  { name: "starting with English", text: "Hello سلام 123 دنیا world", picks: ["Hello", "llo سلام 12", "دنیا wor"] },
+  { name: "with inline code", text: "متن `code سلام` پایان", picks: ["متن `co", "de سل", "سلام` پا"] },
+  { name: "that wraps", text: WRAPPED, picks: ["بلند with so", "English words و باز فارسی 123 است که `co", WRAPPED] },
+])
+  test(`the highlight covers exactly the selected text in a line ${name}`, async ({ page }) => {
+    await openWorkbench(page, { mode: "source", width: 420 });
+    await loadText(page, text);
+    await page.locator(SEL.source).focus();
+    for (const pick of picks) {
+      const from = text.indexOf(pick);
+      await page.evaluate(
+        ([selector, from, to]) => {
+          const line = document.querySelector(selector)!;
+          const at = (offset: number): [Node, number] => {
+            const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (offset <= node.textContent!.length) return [node, offset];
+              offset -= node.textContent!.length;
+            }
+            throw new Error("The line is too short");
+          };
+          getSelection()!.setBaseAndExtent(...at(to), ...at(from));
+        },
+        [SEL.sourceLine, from, from + pick.length] as const,
+      );
+      // Wide enough characters only: ZWNJ and spaces at a wrap have no width.
+      const highlighted = () =>
+        page.evaluate(
+          ([selector, from, to]) => {
+            const boxes = [...document.querySelectorAll(".rst-source .cm-selectionLayer > *")].map((e) =>
+              e.getBoundingClientRect(),
+            );
+            const walker = document.createTreeWalker(document.querySelector(selector)!, NodeFilter.SHOW_TEXT);
+            const wrong: string[] = [];
+            let index = 0;
+            for (let node = walker.nextNode(); node; node = walker.nextNode())
+              for (let i = 0; i < node.textContent!.length; i++, index++) {
+                const range = document.createRange();
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                const { left, right, top, bottom, width } = range.getBoundingClientRect();
+                const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+                const on = boxes.some((b) => b.left < x && x < b.right && b.top < y && y < b.bottom);
+                if (width > 2 && on !== (index >= from && index < to)) wrong.push(`${index}:${node.textContent![i]}`);
+              }
+            return wrong;
+          },
+          [SEL.sourceLine, from, from + pick.length] as const,
+        );
+      await expect.poll(highlighted, { message: pick }).toEqual([]);
+    }
+  });
