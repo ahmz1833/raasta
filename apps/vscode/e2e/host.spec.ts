@@ -30,7 +30,7 @@ const colors = (view: Awaited<ReturnType<Workbench["open"]>>) =>
       kind: root.dataset.theme,
       background: getComputedStyle(root).backgroundColor === computed("var(--vscode-editor-background)"),
       link: color(".rst-content a") === computed("var(--vscode-textLink-foreground)"),
-      inlineCode: color(".rst-content p code") === computed("var(--vscode-editor-foreground)"),
+      inlineCode: color(".rst-content p code") === computed("var(--vscode-textPreformat-foreground)"),
       keyword: color(".rst-content .tok-keyword"),
     };
   });
@@ -45,6 +45,32 @@ test("the editor follows the VS Code theme while open", async ({ launch }) => {
   await configure(bench, "workbench.colorTheme", "Default High Contrast Light");
   await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "light", keyword: "rgb(181, 32, 13)" });
   expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
+});
+
+test("lines stay visible in a theme that hides its panel borders", async ({ launch }) => {
+  const hidden = { "editor.background": "#1b1b1b", "panel.border": "#1b1b1b" };
+  const bench = await launch({
+    files: { "a.md": "a\n\n---\n\nb\n" },
+    settings: { "workbench.colorCustomizations": hidden },
+  });
+  const view = await bench.open("a.md");
+  const contrast = () =>
+    view.frame.locator(".rst-content hr").evaluate((hr) => {
+      const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const luminance = () => {
+        const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((v) => (v / 255) ** 2.2);
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+      };
+      const paint = (color: string) => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return luminance();
+      };
+      const background = paint(getComputedStyle(hr.closest(".rst-editor")!).backgroundColor);
+      return paint(getComputedStyle(hr).backgroundColor) / background;
+    });
+  // VS Code's own preview reaches about 1.6.
+  await expect.poll(contrast).toBeGreaterThan(1.4);
 });
 
 test("the interface language follows its setting", async ({ launch }) => {

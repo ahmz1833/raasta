@@ -14,9 +14,13 @@ body {
   box-shadow: none;
 }
 
-/* VS Code styles bare elements in webviews, and in High Contrast Light its code color is white. */
+/* VS Code colors bare elements in webviews. Its code color only suits its own code background. */
 .rst-editor :is(code, kbd) {
   color: inherit;
+}
+.rst-editor :is(.rst-content, .ProseMirror) :not(pre) > code {
+  color: var(--vscode-textPreformat-foreground);
+  background: var(--vscode-textPreformat-background);
 }
 .rst-editor blockquote {
   background: none;
