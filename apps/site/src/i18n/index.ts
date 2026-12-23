@@ -46,6 +46,10 @@ export function applyStatic(root: ParentNode = document): void {
       if (attr && key) el.setAttribute(attr, plain(t(key as MessageKey)));
     }
   }
+  for (const link of $$('a[href^="docs/"]', root)) {
+    const page = link.getAttribute("href")!.replace(/^docs\/(fa\/)?/, "");
+    link.setAttribute("href", `docs/${current === "fa" ? "fa/" : ""}${page}`);
+  }
 }
 
 function applyDocument(): void {

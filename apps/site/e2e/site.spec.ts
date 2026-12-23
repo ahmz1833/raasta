@@ -31,6 +31,7 @@ test.describe("Raasta public site", () => {
     await page.locator('[data-action="lang"]').first().click();
     await expect(page.locator("html")).toHaveAttribute("lang", "fa");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator('a[href="docs/fa/guide/install"]')).toHaveCount(1);
     await expect(page.locator("#hero-title")).toContainText("هر جهتی");
 
     // Toggle back to English

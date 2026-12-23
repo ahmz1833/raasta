@@ -1,4 +1,6 @@
 import { defineConfig, postcssIsolateStyles } from "vitepress";
+import postcssRTLCSS from "postcss-rtlcss";
+import { fa, faSearch } from "./fa";
 
 /** `/docs/` under the same base as the landing page. */
 const base = `${process.env.SITE_BASE ?? "/"}docs/`;
@@ -15,7 +17,18 @@ export default defineConfig({
   lastUpdated: true,
   head: [["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }]],
   // Keep VitePress's element styles out of the live editors, which sit in `.vp-raw`.
-  vite: { css: { postcss: { plugins: [postcssIsolateStyles({ includeFiles: [/vp-doc\.css/, /base\.css/] })] } } },
+  vite: {
+    css: {
+      postcss: {
+        plugins: [
+          postcssIsolateStyles({ includeFiles: [/vp-doc\.css/, /base\.css/] }),
+          // Mirrors VitePress's own styles. `:where` keeps their specificity.
+          postcssRTLCSS({ ltrPrefix: ':where([dir="ltr"])', rtlPrefix: ':where([dir="rtl"])' }),
+        ],
+      },
+    },
+  },
+  locales: { root: { label: "English", lang: "en" }, fa },
   themeConfig: {
     logo: "/favicon.svg",
     siteTitle: "Raasta",
@@ -23,7 +36,7 @@ export default defineConfig({
       { text: "Home", link: SITE, target: "_self", noIcon: true },
       { text: "Lab", link: `${SITE}lab/`, target: "_self", noIcon: true },
     ],
-    search: { provider: "local" },
+    search: { provider: "local", options: { locales: { fa: { translations: faSearch } } } },
     outline: [2, 3],
     socialLinks: [{ icon: "github", link: REPO }],
     editLink: { pattern: `${REPO}/edit/main/apps/docs/:path`, text: "Edit this page on GitHub" },

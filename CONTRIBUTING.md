@@ -48,7 +48,8 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 ## Code Rules
 
 - **English-only code and comments**: All code, identifiers, comments, logs, commit messages, and documentation must be written in English.
-- **Persian text scope**: Persian text is allowed **only** in i18n dictionaries (`packages/core/src/i18n/fa.ts`) and test fixtures (`fixtures/`). Keep English and Persian i18n keys in parity.
+- **Persian text scope**: Persian text is allowed **only** in i18n dictionaries (`packages/core/src/i18n/fa.ts`), test fixtures (`fixtures/`) and the Persian documentation (`apps/docs/fa/`). Keep English and Persian i18n keys in parity.
+- **Documentation in both languages**: When you change a page in `apps/docs`, change its Persian version in `apps/docs/fa` too. The tests compare their sections, code samples and links.
 - **Comments explain _why_, never _what_**: Keep comments rare and focused on invariants, browser quirks, or non-obvious rationale rather than restating the code.
 - **Strict ESM TypeScript**: All packages are strict TypeScript ESM modules. Keep framework dependencies confined to `@raasta/react`.
 - **Security hygiene**: Never use `eval`, `new Function`, unsanitized `innerHTML`, or inline event handler attributes.

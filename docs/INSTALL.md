@@ -32,7 +32,7 @@ overrides:
 
 ## Start using Raasta
 
-- [Mount an editor](https://github.com/ahmz1833/raasta#quick-start) in a browser app. Styles load automatically.
+- [Mount an editor](https://raastaeditor.ir/docs/guide/quick-start) in a browser app. Styles load automatically.
 - [Connect a form, React app, or server renderer](https://raastaeditor.ir/docs/integrate/javascript). These examples use the public package exports.
 - [Try the Lab](https://raastaeditor.ir/lab/) to explore modes, presets and direction settings.
 
