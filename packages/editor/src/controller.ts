@@ -575,8 +575,9 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     selection = null;
     if (pos && engine) {
       try {
-        engine.setCursorLine(pos.cursor);
-        engine.scrollToLine(pos.top);
+        engine.setCursorLine(pos.cursor, { scroll: false });
+        // At the first line there is nothing to restore, and scrolling to it would move the host page.
+        if (pos.top > 1) engine.scrollToLine(pos.top);
         if (pos.focused) engine.focus();
       } catch {
         /* position restore is best-effort */

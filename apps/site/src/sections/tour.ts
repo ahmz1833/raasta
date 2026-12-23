@@ -187,6 +187,7 @@ export function initTour(): void {
     stage.style.viewTransitionName = "tour-stage";
     void transition("tab", updateDom).finally(() => {
       stage.style.viewTransitionName = "";
+      stage.parentElement?.scrollIntoView({ block: "nearest" });
     });
   };
 

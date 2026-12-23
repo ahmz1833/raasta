@@ -83,10 +83,15 @@ function initBugLab(): void {
     if (editor) applyCaseToEditor(editor, id);
   };
 
+  const pickBug = (id: BugId, focusTab = false) => {
+    selectBug(id, focusTab);
+    void nextFrame().then(() => tablist.parentElement?.scrollIntoView({ block: "nearest" }));
+  };
+
   for (const tab of tabs) {
     tab.addEventListener("click", () => {
       const id = tab.dataset.bug as BugId | undefined;
-      if (id && BUG_CASES[id]) selectBug(id);
+      if (id && BUG_CASES[id]) pickBug(id);
     });
     tab.addEventListener("keydown", (e) => {
       const idx = tabs.indexOf(tab);
@@ -101,7 +106,7 @@ function initBugLab(): void {
       if (nextIdx >= 0) {
         e.preventDefault();
         const nextId = tabs[nextIdx]!.dataset.bug as BugId;
-        selectBug(nextId, true);
+        pickBug(nextId, true);
       }
     });
   }

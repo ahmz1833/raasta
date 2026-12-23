@@ -10,7 +10,7 @@ interface KeyBeat {
 }
 
 export const AUTOTYPE_BEATS: KeyBeat[] = [
-  { key: "Shift+Space", labelKey: "hero.keyZwnj", snippet: "\n\n**می‌توانید** همین‌جا بنویسید — " },
+  { key: "Shift+Space", labelKey: "hero.keyZwnj", snippet: "\n\n**می‌توانید** همین‌جا بنویسید: " },
   { key: "`code`", labelKey: "hero.keyBold", snippet: "کد `align()` " },
   { key: "> ", labelKey: "hero.keyQuote", snippet: "و نیم‌فاصله‌ها سر جایشان می‌مانند." },
 ];

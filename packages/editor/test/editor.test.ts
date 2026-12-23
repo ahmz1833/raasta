@@ -208,6 +208,12 @@ describe("modes", () => {
     expect(calls).toContainEqual(["scrollToLine", 5]);
   });
 
+  it("does not scroll the host page when the first line is on top", () => {
+    const ed = create({ value: "a\n\nb" });
+    ed.setMode("source");
+    expect(engines.last().calls.some((c) => c[0] === "scrollToLine")).toBe(false);
+  });
+
   it("requestMode from the engine toggles and respects allowed modes", () => {
     const ed = create({ preset: "obsidian" });
     engines.last().ctx.requestMode("source");
