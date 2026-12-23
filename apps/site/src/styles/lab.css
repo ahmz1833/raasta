@@ -504,7 +504,7 @@
   transform: translateX(100%);
   transition: transform var(--dur-3) var(--ease-out);
 }
-:root[dir="rtl"] .lab-drawer {
+:root[dir="rtl"] .lab-drawer:not([data-open="true"]) {
   transform: translateX(-100%);
 }
 .lab-drawer[data-open="true"] {

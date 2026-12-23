@@ -157,6 +157,15 @@ test.describe("Raasta public site", () => {
   });
 });
 
+test("the Lab settings panel slides on screen in Persian", async ({ page }) => {
+  await page.goto("/lab/?lang=fa");
+  await expect(page.locator("#lab-editor")).toHaveAttribute("data-state", "ready");
+  await page.locator("#lab-settings-btn").click();
+  await expect(page.locator("#lab-drawer")).toBeInViewport({ ratio: 1 });
+  await page.locator("#lab-drawer-close").click();
+  await expect(page.locator("#lab-drawer")).not.toBeInViewport();
+});
+
 test("long inline code stays inside the Lab editor and preview", async ({ page }) => {
   await page.setViewportSize({ width: 1250, height: 900 });
   const token = "unbroken_identifier".repeat(24);
