@@ -13,7 +13,7 @@ import { readView, saveView, VIEW_SETTINGS } from "./view-settings.js";
 export const VIEW_TYPE = "raasta.editor";
 
 /** Matches `maxFileSize` in package.json, which VS Code only honors since 1.150. */
-const LARGE_FILE_BYTES = 512_000;
+export const LARGE_FILE_BYTES = 512_000;
 /** VS Code gives all save participants together about 1.5 s. */
 const FLUSH_TIMEOUT_MS = 800;
 

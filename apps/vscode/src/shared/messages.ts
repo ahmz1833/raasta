@@ -9,6 +9,11 @@ const en = {
   imageFailed: "The image could not be saved: {0}",
   largeFile: "{0} is large, so editing in Raasta may be slow.",
   openInTextEditor: "Open in Text Editor",
+  changesTitle: "{0} (Changes)",
+  changesNone: "Open a Markdown or MDX file or its text diff first.",
+  changesNoGit: "{0} is not in a Git repository, so there is nothing to compare it with.",
+  changesNew: "{0} is not in the last commit, so there is nothing to compare it with.",
+  changesLarge: "{0} is too large to compare in Raasta. Use the text diff.",
 };
 
 const fa: typeof en = {
@@ -20,6 +25,11 @@ const fa: typeof en = {
   imageFailed: "تصویر ذخیره نشد: {0}",
   largeFile: "{0} حجیم است و ویرایش آن در راستا ممکن است کند باشد.",
   openInTextEditor: "باز کردن در ویرایشگر متن",
+  changesTitle: "{0} (تغییرات)",
+  changesNone: "ابتدا یک فایل Markdown یا MDX یا مقایسهٔ متنی آن را باز کنید.",
+  changesNoGit: "{0} در مخزن گیت نیست و نسخه‌ای برای مقایسه ندارد.",
+  changesNew: "{0} در آخرین کامیت نیست و نسخه‌ای برای مقایسه ندارد.",
+  changesLarge: "{0} برای مقایسه در راستا بیش از حد حجیم است. از مقایسهٔ متنی استفاده کنید.",
 };
 
 export function message(locale: Locale, key: keyof typeof en, ...values: string[]): string {

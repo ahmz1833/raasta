@@ -15,13 +15,18 @@ body {
 }
 
 /* The editor brings its own frame. The preview has only the document, as wide as in the editor. */
-.raasta-preview {
+.raasta-preview,
+.raasta-diff {
   --rst-content-max-width: 52rem;
   height: 100vh;
   background: var(--rst-bg);
 }
-.raasta-preview,
-.raasta-preview * {
+.raasta-diff {
+  --rst-diff-added: var(--vscode-editorGutter-addedBackground);
+  --rst-diff-removed: var(--vscode-editorGutter-deletedBackground);
+}
+:is(.raasta-preview, .raasta-diff),
+:is(.raasta-preview, .raasta-diff) * {
   box-sizing: border-box;
 }
 .raasta-preview > .rst-preview {
@@ -29,7 +34,11 @@ body {
   padding: 1.5rem 2rem;
   outline: none;
 }
-.raasta-preview ::selection {
+.raasta-diff > .rst-diff {
+  height: 100%;
+  outline: none;
+}
+:is(.raasta-preview, .raasta-diff) ::selection {
   background: var(--rst-selection);
 }
 
@@ -46,6 +55,6 @@ body {
 }
 
 /* High contrast selections are solid and expect inverted text, which would hide it here. */
-.vscode-high-contrast :is(.rst-editor, .raasta-preview) {
+.vscode-high-contrast :is(.rst-editor, .raasta-preview, .raasta-diff) {
   --rst-selection: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent) !important;
 }

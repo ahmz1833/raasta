@@ -34,6 +34,30 @@ export interface PreviewInitMessage extends PageBases {
   view: ViewSettings;
 }
 
+export type DiffLayout = "unified" | "split";
+
+/** Both versions of a document, for the page that shows its changes. */
+export interface DiffTexts {
+  original: string;
+  modified: string;
+}
+
+export interface DiffInitMessage extends PageBases, DiffTexts {
+  type: "init";
+  /** Kept in the page's state, which VS Code gives back after a restart. */
+  source: DiffSource;
+  format: "md" | "mdx";
+  locale: Locale;
+  view: ViewSettings;
+  layout: DiffLayout;
+}
+
+/** Addresses of the two compared documents. */
+export interface DiffSource {
+  original: string;
+  modified: string;
+}
+
 /** Messages of the sync protocol, from the document to one editor. */
 export type SyncToClient =
   | { type: "update"; version: number; changes: unknown; own: boolean; reveal: boolean }
@@ -54,6 +78,9 @@ type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: Vi
 
 export type PreviewMessage = PreviewInitMessage | LookMessage | { type: "text"; text: string };
 
+export type DiffMessage =
+  DiffInitMessage | LookMessage | ({ type: "texts" } & DiffTexts) | { type: "layout"; layout: DiffLayout };
+
 export type HostMessage =
   | InitMessage
   | SyncToClient
@@ -72,6 +99,8 @@ export type WebviewMessage =
   | { type: "view"; change: ViewChange }
   | { type: "history"; command: "undo" | "redo" }
   | { type: "openLink"; href: string }
+  | { type: "layout"; layout: DiffLayout }
+  | { type: "showSource" }
   | { type: "saveImage"; id: number; name: string; mime: string; data: Uint8Array };
 
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -87,7 +116,10 @@ export function parseWebviewMessage(raw: unknown): WebviewMessage | null {
   switch (m.type) {
     case "ready":
     case "resync":
+    case "showSource":
       return { type: m.type };
+    case "layout":
+      return m.layout === "unified" || m.layout === "split" ? { type: "layout", layout: m.layout } : null;
     case "push":
       return isCount(m.id) && isCount(m.version) && Array.isArray(m.changes)
         ? { type: "push", id: m.id, version: m.version, changes: m.changes }
