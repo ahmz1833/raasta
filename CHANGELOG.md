@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+## [v0.9.1](https://github.com/ahmz1833/raasta/releases/tag/v0.9.1) — 2026-12-23
+
 - Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.
+
+<details>
+<summary>Commit history</summary>
+
+### Fixes
+
+- highlight all of a mixed-direction selection in wrapped lines ([511c87e](https://github.com/ahmz1833/raasta/commit/511c87e6035bb09b69b37146046b81a32adf215e))
+- highlight all of a mixed-direction selection in wrapped lines ([79a8d69](https://github.com/ahmz1833/raasta/commit/79a8d69d7e4150dd3a51f599fb4aeb105cb35fab))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.9.0...v0.9.1)
+
+</details>
 
 ## [v0.9.0](https://github.com/ahmz1833/raasta/releases/tag/v0.9.0) — 2026-12-23
 
