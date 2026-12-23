@@ -16,6 +16,7 @@ export const fa: Partial<Record<MessageKey, string>> = {
   "nav.presets": "پیش‌تنظیم‌ها",
   "nav.install": "نصب",
   "nav.architecture": "معماری",
+  "nav.docs": "مستندات",
   "nav.lab": "آزمایشگاه",
   "nav.github": "گیت‌هاب",
   "nav.menu": "منو",

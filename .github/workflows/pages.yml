@@ -48,10 +48,12 @@ jobs:
         run: |
           SITE_BASE="${BASE_PATH%/}/" pnpm --filter @raasta/site build
           pnpm --filter @raasta/workbench build --base "${BASE_PATH%/}/workbench/"
+          SITE_BASE="${BASE_PATH%/}/" pnpm --filter @raasta/docs build
           rm -rf dist-pages
-          mkdir -p dist-pages/workbench
+          mkdir -p dist-pages/workbench dist-pages/docs
           cp -r apps/site/dist/. dist-pages/
           cp -r apps/workbench/dist/. dist-pages/workbench/
+          cp -r apps/docs/.vitepress/dist/. dist-pages/docs/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

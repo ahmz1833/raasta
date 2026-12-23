@@ -6,3 +6,6 @@ allowBuilds:
 overrides:
   # The math parser still requests a KaTeX version affected by GHSA-238p-pmpm-9mq7.
   "micromark-extension-math>katex": "^0.19.1"
+  # VitePress 1 still requests Vite 5, whose development server has open advisories.
+  "vitepress>vite": "^6.4.4"
+  "@vitejs/plugin-vue@5>vite": "^6.4.4"

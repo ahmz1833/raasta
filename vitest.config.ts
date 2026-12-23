@@ -21,6 +21,7 @@ export default defineConfig({
       pkg("wysiwyg", "jsdom"),
       pkg("editor", "jsdom"),
       pkg("react", "jsdom"),
+      { test: { name: "docs", root: "apps/docs", include: ["*.test.ts"] } },
     ],
   },
 });

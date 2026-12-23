@@ -1,0 +1,59 @@
+# VS Code webviews and CSP
+
+Raasta runs in a VS Code webview and under a strict Content Security Policy.
+
+## In a webview
+
+```ts
+import { applyTheme, createEditor, themeFromCssVariables, VSCODE_THEME } from "@raasta/editor";
+
+declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
+const vscode = acquireVsCodeApi();
+const isDark = () => document.body.classList.contains("vscode-dark");
+
+const editor = createEditor(document.getElementById("root")!, {
+  format: "md",
+  theme: isDark() ? "dark" : "light",
+  styleNonce: document.querySelector<HTMLMetaElement>('meta[name="style-nonce"]')?.content,
+  onChange: (value) => vscode.postMessage({ type: "edit", value }),
+  onOpenLink: (href) => vscode.postMessage({ type: "openLink", href }),
+});
+
+applyTheme(editor.root, themeFromCssVariables(VSCODE_THEME));
+```
+
+This expects your extension to write the nonce into a `<meta name="style-nonce">` tag. `VSCODE_THEME` maps VS Code's colors onto Raasta's, so the editor follows the user's theme.
+
+When the file changes outside the editor, load it without marking it as edited:
+
+```ts
+window.addEventListener("message", (event) => {
+  if (event.data.type === "externalEdit") editor.setValue(event.data.text, { markClean: true });
+});
+```
+
+In the extension, check an address before opening it. It comes from the document.
+
+## Content Security Policy
+
+| Directive             | Why                                                                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `style-src 'nonce-…'` | Pass the same nonce as `styleNonce`. It is used for Mermaid diagrams, for source mode, and in browsers without constructable stylesheets |
+| `font-src`            | Math fonts. Allow the place your bundler puts them                                                                                       |
+| `img-src`             | Wherever your images are stored                                                                                                          |
+
+Raasta never runs code from a document.
+
+## Math fonts
+
+The fonts come with the package, and nothing is fetched from another server. If your bundler can't serve them, copy KaTeX's `dist/fonts` folder and point `katexFontsUrl` to it. `katexFontsUrl: false` leaves them out.
+
+## Other apps' colors
+
+`themeFromCssVariables` works with any set of CSS variables:
+
+```ts
+import { applyTheme, themeFromCssVariables } from "@raasta/editor";
+
+applyTheme(editor.root, themeFromCssVariables({ bg: "--app-background", fg: "--app-text" }));
+```

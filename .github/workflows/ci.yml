@@ -117,6 +117,9 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Build the documentation
+        run: pnpm --filter @raasta/docs build
+
       - name: Verify the release bundle and npm manifests
         run: |
           version="$(node -p 'require("./packages/core/package.json").version')"
