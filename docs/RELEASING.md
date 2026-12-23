@@ -17,7 +17,7 @@ The preview reads local history and makes no edits. `pnpm release` dispatches th
 
 ## Version policy
 
-The planner reads commits since the highest reachable stable `vX.Y.Z` tag. It checks that the public package versions match that tag. Before the first release it uses the existing package version and all commits. No new changes means no new version or tag.
+The planner reads commits since the highest reachable stable `vX.Y.Z` tag. It leaves out commits that belong only to the [VS Code extension](#vs-code-extension). It checks that the public package versions match that tag. Before the first release it uses the existing package version and all commits. No new changes means no new version or tag.
 
 | Signal in Git history                                                                | Increment | Example starting at 1.4.8 |
 | ------------------------------------------------------------------------------------ | --------- | ------------------------- |
@@ -70,3 +70,29 @@ node scripts/publish-npm.mjs "$version" "$assets"
 ```
 
 For a local packaging check on Linux with Bash, jq, zip and GNU coreutils, run `pnpm build` followed by `bash scripts/bundle-release.sh "$(node -p 'require("./packages/core/package.json").version')"`. Check the artifacts under `dist/release/`. This step does not push or publish anything.
+
+## VS Code extension
+
+The extension in `apps/vscode` has its own version, `apps/vscode/CHANGELOG.md` and `vscode-vX.Y.Z` tags. Preview and start its release from main.
+
+```sh
+node scripts/release.mjs --target=vscode
+gh workflow run vscode-release.yml --ref main
+```
+
+A commit counts for the extension only when it changes nothing outside `apps/vscode` and the lockfile, or when it has the scope `vscode` and leaves `packages/` alone. Everything else counts for the library, and a commit that changes both the extension and other files counts for both. Keep library changes in commits of their own, and merge a pull request that has both without squashing. A changed library since the last extension release is a patch release of the extension, because the extension contains a copy of it. The first release uses the version already in the manifest.
+
+The [workflow](https://github.com/ahmz1833/raasta/actions/workflows/vscode-release.yml) runs the shared CI, which tests the packaged extension in the oldest supported and the current VS Code. It then builds the `.vsix` from the packed npm packages, pushes the version commit and tag, and publishes a GitHub release that does not replace the library's as the latest one. Finally it sends that same file to both stores. If a store fails, rerun its job in the original run. A version that a store already has is skipped.
+
+### Store configuration
+
+Both stores accept a GitHub Actions run as the publisher, so no long-lived token is stored.
+
+1. In GitHub **Settings → Environments**, create `vscode` and restrict it to the `main` branch.
+2. On the [Marketplace publisher page](https://marketplace.visualstudio.com/manage/publishers/ahmz1833), open **Trusted Publishing → Create**. Use owner `ahmz1833`, repository `raasta`, workflow `vscode-release.yml` and environment `vscode`. Then run `gh variable set VSCE_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
+3. For Open VSX, [create an Eclipse account](https://accounts.eclipse.org/user/register) with your GitHub username in its profile. Sign in to [open-vsx.org](https://open-vsx.org) with GitHub, connect the Eclipse account in your profile and accept the Publisher Agreement.
+4. Create a [token](https://open-vsx.org/user-settings/tokens), then the namespace with `pnpm --filter ./apps/vscode exec ovsx create-namespace ahmz1833`, which asks for the token. [Claim the namespace](https://github.com/EclipseFdn/open-vsx.org/issues/new/choose) to become its verified owner.
+5. Open VSX accepts a trusted publisher only for an extension that exists. For the first version, store the token with `gh secret set OVSX_PAT --env vscode --repo ahmz1833/raasta` and run `gh variable set OVSX_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
+6. After the first version is public and the namespace is yours, add the trusted publisher under **Settings → Trusted Publishers** with the same values as in step 2. Then delete the secret and the token.
+
+For a local package, run `bash scripts/bundle-vscode.sh`. The `.vsix` is written to `dist/vscode/`.
