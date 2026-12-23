@@ -42,8 +42,12 @@ export interface DiffTexts {
   modified: string;
 }
 
-export interface DiffInitMessage extends PageBases, DiffTexts {
+/** What the page shows: a comparison, or why there is none. */
+export type DiffContent = ({ type: "texts" } & DiffTexts) | { type: "problem"; text: string };
+
+export interface DiffInitMessage extends PageBases {
   type: "init";
+  content: DiffContent;
   /** Kept in the page's state, which VS Code gives back after a restart. */
   source: DiffSource;
   format: "md" | "mdx";
@@ -78,8 +82,7 @@ type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: Vi
 
 export type PreviewMessage = PreviewInitMessage | LookMessage | { type: "text"; text: string };
 
-export type DiffMessage =
-  DiffInitMessage | LookMessage | ({ type: "texts" } & DiffTexts) | { type: "layout"; layout: DiffLayout };
+export type DiffMessage = DiffInitMessage | LookMessage | DiffContent | { type: "layout"; layout: DiffLayout };
 
 export type HostMessage =
   | InitMessage

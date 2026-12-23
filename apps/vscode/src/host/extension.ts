@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { DIFF_TYPE, RaastaDiffs } from "./diff-panel.js";
+import { DIFF_TYPE, isMarkdown, RaastaDiffs } from "./diff-panel.js";
 import { RaastaEditorProvider, VIEW_TYPE } from "./editor-provider.js";
 import { PREVIEW_TYPE, RaastaPreviewProvider } from "./preview-provider.js";
 
@@ -42,7 +42,8 @@ export function activate(context: vscode.ExtensionContext): void {
       openWith(provider, "default", uri),
     ),
     vscode.commands.registerCommand("raasta.openInRaasta", (uri?: vscode.Uri) =>
-      openWith(provider, VIEW_TYPE, diffs.activeFile() ?? uri),
+      // The button of a Changes tab passes the address of its page, not of a file.
+      openWith(provider, VIEW_TYPE, uri && isMarkdown(uri) ? uri : (diffs.activeFile() ?? uri)),
     ),
     vscode.commands.registerCommand("raasta.openPreview", (uri?: vscode.Uri) => openWith(provider, PREVIEW_TYPE, uri)),
   );

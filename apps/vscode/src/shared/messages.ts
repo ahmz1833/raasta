@@ -14,6 +14,7 @@ const en = {
   changesNoGit: "{0} is not in a Git repository, so there is nothing to compare it with.",
   changesNew: "{0} is not in the last commit, so there is nothing to compare it with.",
   changesLarge: "{0} is too large to compare in Raasta. Use the text diff.",
+  changesUnreadable: "{0} can't be compared because one of the two versions can't be opened.",
 };
 
 const fa: typeof en = {
@@ -30,6 +31,7 @@ const fa: typeof en = {
   changesNoGit: "{0} در مخزن گیت نیست و نسخه‌ای برای مقایسه ندارد.",
   changesNew: "{0} در آخرین کامیت نیست و نسخه‌ای برای مقایسه ندارد.",
   changesLarge: "{0} برای مقایسه در راستا بیش از حد حجیم است. از مقایسهٔ متنی استفاده کنید.",
+  changesUnreadable: "{0} را نمی‌توان مقایسه کرد، چون یکی از دو نسخه باز نمی‌شود.",
 };
 
 export function message(locale: Locale, key: keyof typeof en, ...values: string[]): string {

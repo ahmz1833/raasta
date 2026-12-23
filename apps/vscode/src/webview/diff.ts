@@ -1,5 +1,12 @@
 import { createDiff, type DiffHandle } from "@raasta/renderer";
-import type { DiffInitMessage, DiffMessage, DiffSource, DiffTexts, WebviewMessage } from "../shared/protocol.js";
+import type {
+  DiffContent,
+  DiffInitMessage,
+  DiffMessage,
+  DiffSource,
+  DiffTexts,
+  WebviewMessage,
+} from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
 import { applyView, preparePage, renderOptions, scrollToAnchor } from "./document.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
@@ -9,6 +16,9 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let diff: DiffHandle | null = null;
+const notice = document.createElement("p");
+notice.className = "raasta-notice";
+notice.setAttribute("role", "status");
 
 /* A large document takes long to compare, so it is not compared again for every key. */
 let waiting: DiffTexts | null = null;
@@ -33,6 +43,16 @@ function update(texts: DiffTexts): void {
   );
 }
 
+function setContent(content: DiffContent): void {
+  const problem = content.type === "problem";
+  diff!.dom.hidden = problem;
+  notice.hidden = !problem;
+  notice.textContent = problem ? content.text : "";
+  if (!problem) return update(content);
+  clearTimeout(timer);
+  waiting = null;
+}
+
 function start(init: DiffInitMessage): void {
   vscode.setState(init.source);
   preparePage(root, "raasta-diff", init, (href) =>
@@ -49,7 +69,8 @@ function start(init: DiffInitMessage): void {
     root.style.colorScheme = theme;
     created.setOptions({ theme });
   });
-  show(init);
+  root.append(notice);
+  setContent(init.content);
   if (document.hasFocus()) created.dom.focus();
 }
 
@@ -59,7 +80,8 @@ window.addEventListener("message", ({ data }: MessageEvent<DiffMessage>) => {
   if (!diff) return;
   switch (data.type) {
     case "texts":
-      return update(data);
+    case "problem":
+      return setContent(data);
     case "locale":
       root.lang = data.locale;
       return diff.setOptions({ locale: data.locale });

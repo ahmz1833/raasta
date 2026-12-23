@@ -38,6 +38,15 @@ body {
   height: 100%;
   outline: none;
 }
+.raasta-notice {
+  margin: 0;
+  padding: 3rem 2rem;
+  text-align: center;
+  color: var(--rst-muted);
+}
+.raasta-diff > [hidden] {
+  display: none;
+}
 :is(.raasta-preview, .raasta-diff) ::selection {
   background: var(--rst-selection);
 }

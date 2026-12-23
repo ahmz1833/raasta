@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { message } from "../shared/messages.js";
-import { parseWebviewMessage, type DiffMessage, type DiffTexts } from "../shared/protocol.js";
+import { parseWebviewMessage, type DiffContent, type DiffMessage } from "../shared/protocol.js";
 import { LARGE_FILE_BYTES } from "./editor-provider.js";
 import { headOf, onRepositoryChange, workingFile } from "./git.js";
 import { formatOf, interfaceLocale, nameOf, openLink, pageHtml, preparePage } from "./page.js";
@@ -16,7 +16,7 @@ interface Pair {
   modified: vscode.Uri;
 }
 
-const isMarkdown = (uri: vscode.Uri) => /\.mdx?$/i.test(uri.path);
+export const isMarkdown = (uri: vscode.Uri) => /\.mdx?$/i.test(uri.path);
 const keyOf = (pair: Pair) => `${pair.original.toString()}\n${pair.modified.toString()}`;
 const warn = (key: Parameters<typeof message>[1], ...values: string[]) =>
   void vscode.window.showWarningMessage(message(interfaceLocale(), key, ...values));
@@ -41,15 +41,8 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
     if (!pair || !isMarkdown(pair.modified)) return warn("changesNone");
     for (const [panel, open] of this.panels) if (keyOf(open) === keyOf(pair)) return panel.reveal();
     await this.settle(pair.modified);
-    let texts: DiffTexts;
-    try {
-      texts = await read(pair);
-    } catch (error) {
-      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
-      return;
-    }
-    if (Buffer.byteLength(texts.original) + Buffer.byteLength(texts.modified) > 2 * LARGE_FILE_BYTES)
-      return warn("changesLarge", nameOf(pair.modified));
+    const content = await read(pair);
+    if (content.type === "problem") return void vscode.window.showWarningMessage(content.text);
     const title = message(interfaceLocale(), "changesTitle", nameOf(pair.modified));
     const options = { retainContextWhenHidden: true, enableFindWidget: true };
     this.fill(vscode.window.createWebviewPanel(DIFF_TYPE, title, vscode.ViewColumn.Active, options), pair);
@@ -94,11 +87,9 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
     const refresh = () => {
       update ??= setTimeout(async () => {
         update = undefined;
-        try {
-          post({ type: "texts", ...(await read(pair)) });
-        } catch {
-          // A deleted file keeps its last comparison on screen.
-        }
+        const content = await read(pair);
+        // A deleted file keeps its last comparison on screen.
+        if (content.type === "texts" || content.reason === "changesLarge") post(content);
       }, UPDATE_DELAY_MS);
     };
     const isOurs = (uri: vscode.Uri) =>
@@ -113,8 +104,7 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
           case "ready":
             return post({
               type: "init",
-              // After a restart, the file or its repository may be gone.
-              ...(await read(pair).catch(() => ({ original: "", modified: "" }))),
+              content: await read(pair),
               source: { original: pair.original.toString(), modified: pair.modified.toString() },
               format: formatOf(pair.modified),
               locale: interfaceLocale(),
@@ -163,7 +153,19 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
   }
 }
 
-async function read({ original, modified }: Pair): Promise<DiffTexts> {
-  const [a, b] = await Promise.all([original, modified].map((uri) => vscode.workspace.openTextDocument(uri)));
-  return { original: a!.getText(), modified: b!.getText() };
+type Problem = "changesLarge" | "changesUnreadable";
+
+/** Both versions, or why they can't be compared. After a restart, the file or its repository may be gone. */
+async function read({ original, modified }: Pair): Promise<DiffContent & { reason?: Problem }> {
+  const problem = (reason: Problem) => {
+    return { type: "problem", text: message(interfaceLocale(), reason, nameOf(modified)), reason } as const;
+  };
+  try {
+    const documents = await Promise.all([original, modified].map((uri) => vscode.workspace.openTextDocument(uri)));
+    const [a, b] = documents.map((d) => d.getText()) as [string, string];
+    if (Buffer.byteLength(a) + Buffer.byteLength(b) > 2 * LARGE_FILE_BYTES) return problem("changesLarge");
+    return { type: "texts", original: a, modified: b };
+  } catch {
+    return problem("changesUnreadable");
+  }
 }
