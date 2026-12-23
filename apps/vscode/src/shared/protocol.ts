@@ -8,7 +8,13 @@ export type ViewSettings = Pick<
 /** What the user can change in Raasta's own menu. */
 export type ViewChange = Partial<Pick<ViewSettings, "zoom" | "lineSpacing" | "lineNumberPosition">>;
 
-export interface InitMessage {
+/** Webview URLs of the document's folder and its workspace folder, for relative images. */
+export interface PageBases {
+  documentBase: string;
+  workspaceBase: string;
+}
+
+export interface InitMessage extends PageBases {
   type: "init";
   text: string;
   version: number;
@@ -17,9 +23,15 @@ export interface InitMessage {
   locale: Locale;
   view: ViewSettings;
   readOnly: boolean;
-  /** Webview URLs of the document's folder and its workspace folder, for relative images. */
-  documentBase: string;
-  workspaceBase: string;
+}
+
+/** Everything the read-only preview needs. It gets the whole text again after each change. */
+export interface PreviewInitMessage extends PageBases {
+  type: "init";
+  text: string;
+  format: "md" | "mdx";
+  locale: Locale;
+  view: ViewSettings;
 }
 
 /** Messages of the sync protocol, from the document to one editor. */
@@ -31,14 +43,22 @@ export type SyncToClient =
   /** `applied` is the client's last push contained in `text`; `discard` drops its unsent edits. */
   | { type: "resync"; version: number; text: string; applied: number; discard: boolean };
 
+/** `--rst-*` variables for code, or none when the theme's file is unknown. */
+export interface SyntaxMessage {
+  type: "syntax";
+  themeId: string;
+  colors: Record<string, string>;
+}
+
+type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: ViewSettings } | SyntaxMessage;
+
+export type PreviewMessage = PreviewInitMessage | LookMessage | { type: "text"; text: string };
+
 export type HostMessage =
   | InitMessage
   | SyncToClient
+  | LookMessage
   | { type: "flush"; id: number }
-  | { type: "locale"; locale: Locale }
-  | { type: "view"; view: ViewSettings }
-  /** `--rst-*` variables for code, or none when the theme's file is unknown. */
-  | { type: "syntax"; themeId: string; colors: Record<string, string> }
   | { type: "imageSaved"; id: number; url: string }
   | { type: "imageFailed"; id: number; message: string };
 

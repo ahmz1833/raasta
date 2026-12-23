@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { RaastaEditorProvider, VIEW_TYPE } from "./editor-provider.js";
+import { PREVIEW_TYPE, RaastaPreviewProvider } from "./preview-provider.js";
 
 const activeTab = () => vscode.window.tabGroups.activeTabGroup.activeTab;
 
@@ -21,16 +22,19 @@ async function openWith(provider: RaastaEditorProvider, viewType: string, uri = 
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new RaastaEditorProvider(context.extensionUri);
+  const options = {
+    supportsMultipleEditorsPerDocument: true,
+    // Rebuilding a hidden tab takes several hundred milliseconds and loses the scroll position.
+    webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true },
+  };
   context.subscriptions.push(
     provider,
-    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
-      supportsMultipleEditorsPerDocument: true,
-      // Rebuilding a hidden tab takes several hundred milliseconds and loses the scroll position.
-      webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true },
-    }),
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, options),
+    vscode.window.registerCustomEditorProvider(PREVIEW_TYPE, new RaastaPreviewProvider(context.extensionUri), options),
     vscode.commands.registerCommand("raasta.openInTextEditor", (uri?: vscode.Uri) =>
       openWith(provider, "default", uri),
     ),
     vscode.commands.registerCommand("raasta.openInRaasta", (uri?: vscode.Uri) => openWith(provider, VIEW_TYPE, uri)),
+    vscode.commands.registerCommand("raasta.openPreview", (uri?: vscode.Uri) => openWith(provider, PREVIEW_TYPE, uri)),
   );
 }

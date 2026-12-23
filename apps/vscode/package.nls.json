@@ -1,6 +1,7 @@
 {
   "command.openInTextEditor": "Open in Text Editor",
   "command.openInRaasta": "Open in Raasta",
+  "command.openPreview": "Open Preview",
   "config.startMode": "Mode in which Raasta opens a file.",
   "config.startMode.split": "Source and preview side by side.",
   "config.startMode.visual": "Edit the formatted text directly.",

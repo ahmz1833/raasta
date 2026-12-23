@@ -285,6 +285,9 @@ importers:
       '@raasta/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@raasta/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@types/vscode':
         specifier: 1.125.0
         version: 1.125.0

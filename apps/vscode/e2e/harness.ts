@@ -201,7 +201,7 @@ export class Workbench {
     return this.view();
   }
 
-  /** The Raasta editor in an editor group (1-based). */
+  /** The Raasta editor or preview in an editor group (1-based). */
   async view(group = 1): Promise<EditorView> {
     let found: Frame | undefined;
     await expect(async () => {
@@ -211,7 +211,10 @@ export class Workbench {
           continue;
         const shown = await frame
           .evaluate(
-            () => !!document.querySelector(".rst-editor") && document.visibilityState === "visible" && innerWidth > 0,
+            () =>
+              !!document.querySelector(".rst-editor, .raasta-preview") &&
+              document.visibilityState === "visible" &&
+              innerWidth > 0,
           )
           .catch(() => false);
         // VS Code keeps hidden webviews in place with `visibility: hidden`.
@@ -238,7 +241,7 @@ export class EditorView {
   ) {}
 
   get root() {
-    return this.frame.locator(".rst-editor");
+    return this.frame.locator(".rst-editor, .raasta-preview");
   }
 
   async setMode(mode: Mode): Promise<void> {

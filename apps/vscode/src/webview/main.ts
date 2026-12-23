@@ -1,10 +1,7 @@
 import {
-  applyTheme,
   createEditor,
   extractHeadings,
-  themeFromCssVariables,
   TOOLBAR_FULL,
-  VSCODE_THEME,
   type AssetRef,
   type EditorController,
   type EditorMode,
@@ -13,7 +10,8 @@ import type { HostMessage, InitMessage, ViewChange, ViewSettings, WebviewMessage
 import { MAX_IMAGE_BYTES } from "../shared/protocol.js";
 import { SyncClient } from "../shared/sync-client.js";
 import { toLf } from "../shared/text.js";
-import { headingSlug, imageUrl } from "./paths.js";
+import { headingSlug, imageUrl, linkAnchor } from "./paths.js";
+import { applySyntax, requestSyntax, themeKind, watchTheme } from "./theme.js";
 
 interface ViewState {
   mode: EditorMode;
@@ -41,49 +39,6 @@ async function saveImage(file: File, signal: AbortSignal): Promise<AssetRef> {
     uploads.set(id, { resolve, reject });
     post({ type: "saveImage", id, name: file.name, mime: file.type, data });
   });
-}
-
-/* ------------------------------------------------------------------- theme */
-
-const themeKind = () => {
-  const { classList } = document.body;
-  return classList.contains("vscode-light") || classList.contains("vscode-high-contrast-light") ? "light" : "dark";
-};
-
-const THEME: Record<string, string> = {
-  ...VSCODE_THEME,
-  // Prose needs to be a little larger than code. This keeps Raasta's 16px at VS Code's default of 14px.
-  "font-size": "calc(var(--vscode-editor-font-size, 14px) * 1.143)",
-  "ui-font-size": "--vscode-font-size",
-  // The bundled Vazirmatn covers Arabic script only, so Latin text gets VS Code's font.
-  "font-sans": '"Vazirmatn", var(--vscode-font-family)',
-};
-
-let syntax: Record<string, string> = {};
-
-function applySyntax(colors: Record<string, string>): void {
-  if (!editor) return void (syntax = colors);
-  for (const name of Object.keys(syntax)) if (!(name in colors)) editor.root.style.removeProperty(name);
-  syntax = colors;
-  applyTheme(editor.root, colors);
-}
-
-const themeId = () => document.body.dataset.vscodeThemeId ?? "";
-const requestSyntax = () => post({ type: "theme", id: themeId() });
-
-/** Most colors follow through CSS variables. The light/dark choice and the colors of code need help. */
-function watchTheme(): void {
-  let kind: "light" | "dark" = themeKind();
-  let id = themeId();
-  new MutationObserver(() => {
-    if (themeId() !== id) {
-      id = themeId();
-      requestSyntax();
-    }
-    if (themeKind() === kind) return;
-    kind = themeKind();
-    editor?.updateOptions({ theme: kind });
-  }).observe(document.body, { attributes: true, attributeFilter: ["class", "data-vscode-theme-id"] });
 }
 
 /* -------------------------------------------------------------------- view */
@@ -117,13 +72,8 @@ function applyView(view: ViewSettings): void {
 
 function openLink(href: string): void {
   if (!href.startsWith("#")) return post({ type: "openLink", href });
-  let anchor = href.slice(1);
-  try {
-    anchor = decodeURIComponent(anchor);
-  } catch {
-    /* Compare it as written. */
-  }
-  const heading = extractHeadings(editor!.getValue()).find((h) => headingSlug(h.text) === anchor.toLowerCase());
+  const anchor = linkAnchor(href);
+  const heading = extractHeadings(editor!.getValue()).find((h) => headingSlug(h.text) === anchor);
   if (!heading) return;
   editor!.getEngine()?.setCursorLine(heading.line);
   editor!.getEngine()?.scrollToLine(heading.line);
@@ -156,9 +106,7 @@ function start(init: InitMessage): void {
     },
   });
   editor = created;
-  applyTheme(created.root, themeFromCssVariables(THEME));
-  applySyntax(syntax);
-  watchTheme();
+  watchTheme(created.root, post, (theme) => created.updateOptions({ theme }));
   sync = new SyncClient(init.text, init.version, {
     read: () => toLf(created.getValue()),
     write: (text, reveal) => created.setValue(text, { markClean: true, revealChange: reveal }),
@@ -205,7 +153,7 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
     case "locale":
       return editor?.updateOptions({ locale: data.locale });
     case "syntax":
-      return data.themeId === themeId() ? applySyntax(data.colors) : undefined;
+      return applySyntax(data);
     case "view":
       return editor ? applyView(data.view) : undefined;
     case "imageSaved":
@@ -264,5 +212,5 @@ document.addEventListener("keydown", (e) => {
   else if (mod && !["Control", "Meta", "Shift", "Alt"].includes(e.key)) sync?.flush();
 });
 
-requestSyntax();
+requestSyntax(post);
 post({ type: "ready" });

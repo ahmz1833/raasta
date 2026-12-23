@@ -60,6 +60,20 @@
         ],
         "priority": "default",
         "maxFileSize": 512000
+      },
+      {
+        "viewType": "raasta.preview",
+        "displayName": "Raasta Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          },
+          {
+            "filenamePattern": "*.mdx"
+          }
+        ],
+        "priority": "option",
+        "maxFileSize": 512000
       }
     ],
     "commands": [
@@ -74,29 +88,39 @@
         "title": "%command.openInRaasta%",
         "category": "Raasta",
         "icon": "$(book)"
+      },
+      {
+        "command": "raasta.openPreview",
+        "title": "%command.openPreview%",
+        "category": "Raasta",
+        "icon": "$(open-preview)"
       }
     ],
     "menus": {
       "editor/title": [
         {
           "command": "raasta.openInTextEditor",
-          "when": "activeCustomEditorId == raasta.editor",
+          "when": "activeCustomEditorId =~ /^raasta\\./",
           "group": "navigation"
         },
         {
           "command": "raasta.openInRaasta",
-          "when": "resourceExtname =~ /^\\.mdx?$/i && activeEditor == workbench.editors.files.textFileEditor",
+          "when": "resourceExtname =~ /^\\.mdx?$/i && activeEditor == workbench.editors.files.textFileEditor || activeCustomEditorId == raasta.preview",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
           "command": "raasta.openInTextEditor",
-          "when": "activeCustomEditorId == raasta.editor"
+          "when": "activeCustomEditorId =~ /^raasta\\./"
         },
         {
           "command": "raasta.openInRaasta",
           "when": "resourceExtname =~ /^\\.mdx?$/i && activeCustomEditorId != raasta.editor"
+        },
+        {
+          "command": "raasta.openPreview",
+          "when": "resourceExtname =~ /^\\.mdx?$/i && activeCustomEditorId != raasta.preview"
         }
       ]
     },
@@ -186,6 +210,7 @@
     "@codemirror/state": "^6.7.6",
     "@fontsource-variable/vazirmatn": "^5.3.1",
     "@raasta/editor": "workspace:*",
+    "@raasta/renderer": "workspace:*",
     "@types/vscode": "1.125.0",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
