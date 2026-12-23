@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+## [vscode-v0.4.1](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.1) — 2026-12-23
+
 - Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.
+
+<details>
+<summary>Commit history</summary>
+
+### Other changes
+
+- describe the selection highlight fix ([c4dce0c](https://github.com/ahmz1833/raasta/commit/c4dce0c986c64450b51b6511a5333d8e5783d016))
+- Update the bundled Raasta library (0.9.1) ([21b0897](https://github.com/ahmz1833/raasta/commit/21b08972cacd87157efe4563936a230cb47bdca4))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/vscode-v0.4.0...vscode-v0.4.1)
+
+</details>
 
 ## [vscode-v0.4.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.0) — 2026-12-23
 
