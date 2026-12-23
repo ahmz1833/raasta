@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Changes between two documents: `createDiff` shows them as formatted text, on one page or side by side, and `renderDiffToHtml` does the same without a browser. Removed words never disturb the order of mixed Persian and English text.
+- Tab key: with `features.tabIndents`, Tab stays in the text instead of moving to the next control on the page. It is off by default.
 
 ## [v0.8.0](https://github.com/ahmz1833/raasta/releases/tag/v0.8.0) — 2026-12-23
 
