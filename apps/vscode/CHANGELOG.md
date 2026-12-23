@@ -2,10 +2,33 @@
 
 ## Unreleased
 
+## [vscode-v0.2.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.2.0) — 2026-12-23
+
 - Zoom, line spacing, fonts and the side of the line numbers are settings. The first two and the last can also be changed under View options in the toolbar.
 - Lines are closer together by default. Set `raasta.lineSpacing` to `1` for the previous spacing.
 - Lines of tables, dividers and code blocks are visible in every theme. In themes with dark panel borders they had disappeared.
 - Inline code has the code colors of the theme, as in VS Code's Markdown preview.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- add settings for zoom, line spacing and fonts ([78cd22e](https://github.com/ahmz1833/raasta/commit/78cd22ef8d9a36de65c4717457d73353fca640b4))
+- add settings for zoom, line spacing and fonts ([e6c22a8](https://github.com/ahmz1833/raasta/commit/e6c22a8b493c98b1974eb9859c22be332abe17f0))
+
+### Fixes
+
+- keep lines and inline code visible in every theme ([681d45d](https://github.com/ahmz1833/raasta/commit/681d45dca7e430386de4704b4d6b242fe17efd51))
+- give inline code the theme's code colors ([89f6101](https://github.com/ahmz1833/raasta/commit/89f610123e71190059a5b9e32bd88cfe7ef28e6c))
+
+### Other changes
+
+- Update the bundled Raasta library (0.8.0) ([b9a51c9](https://github.com/ahmz1833/raasta/commit/b9a51c93e0209d4b9ff615622332868bafa1ade8))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/vscode-v0.1.0...vscode-v0.2.0)
+
+</details>
 
 ## [vscode-v0.1.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.1.0) — 2026-12-23
 
