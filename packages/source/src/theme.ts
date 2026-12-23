@@ -58,6 +58,8 @@ export const sourceTheme = EditorView.theme({
   '&[data-bidi-flag="left"] .cm-cursor-primary::after': { left: "-5px" },
   '&[data-bidi-dir="ltr"] .cm-cursor-primary::after': { clipPath: "polygon(100% 50%, 0 0, 0 100%)" },
   '&[data-bidi-dir="rtl"] .cm-cursor-primary::after': { clipPath: "polygon(0 50%, 100% 0, 100% 100%)" },
+  // CodeMirror cuts off mixed-direction selections in wrapped lines; `selectionLayer` draws them instead.
+  ".cm-selectionLayer:not(.rst-selection-layer) .cm-selectionBackground": { display: "none" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--rst-selection, rgba(37, 99, 235, 0.22))",
   },

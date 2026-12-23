@@ -39,6 +39,7 @@ import {
   type VisualCaretStop,
 } from "@raasta/core";
 import { VERBATIM_BLOCKS } from "./language.js";
+import { layerOrigin, selectionLayer } from "./selection-layer.js";
 
 export type LineKind = "prose" | "code" | "table" | "heading";
 
@@ -490,14 +491,12 @@ const edgeCaretLayer = layer({
     const at = mainEdge(view.state);
     const rect = at && edgeStopCoords(view, at.line, at.edge);
     if (!rect) return [];
-    const { scrollDOM, scaleX, scaleY } = view;
-    const box = scrollDOM.getBoundingClientRect();
-    const originX = view.textDirection === Direction.LTR ? box.left : box.right - scrollDOM.clientWidth * scaleX;
+    const origin = layerOrigin(view);
     return [
       new RectangleMarker(
         "cm-cursor cm-cursor-primary",
-        rect.left - originX + scrollDOM.scrollLeft * scaleX,
-        rect.top - box.top + scrollDOM.scrollTop * scaleY,
+        rect.left - origin.left,
+        rect.top - origin.top,
         null,
         rect.bottom - rect.top,
       ),
@@ -694,6 +693,7 @@ export function bidiExtension(): Extension {
     EditorView.outerDecorations.of(isolates),
     EditorView.bidiIsolatedRanges.of(isolates),
     edgeCaretLayer,
+    selectionLayer,
     Prec.highest(
       EditorView.domEventHandlers({
         keydown: (event, view) => blocksRepeat(view, event),
