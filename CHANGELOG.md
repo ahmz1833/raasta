@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Find and replace: a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all. Open it with Ctrl+F or Ctrl+H, or with `editor.openFind()`. Persian and Arabic forms of ی and ک match each other.
+- An app with its own find box can turn this one off with `features.findReplace: false`. Ctrl+F then goes to the browser or the app.
+
 ## [v0.9.1](https://github.com/ahmz1833/raasta/releases/tag/v0.9.1) — 2026-12-23
 
 - Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.

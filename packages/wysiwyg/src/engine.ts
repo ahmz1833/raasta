@@ -31,6 +31,7 @@ import {
 } from "./bridge/index.js";
 import { historyCommand } from "./history.js";
 import { componentFocusPlugin, createNodeViews, islandArrowPlugin, openEditorFor } from "./nodeviews/index.js";
+import { WysiwygFind } from "./plugins/find.js";
 import { markdownSlice, pastePlugin } from "./plugins/paste.js";
 import { placeholderPlugin } from "./plugins/placeholder.js";
 import { uploadPlugin } from "./plugins/upload.js";
@@ -96,6 +97,7 @@ class WysiwygEngine implements EditorEngine {
   readonly kind = "wysiwyg" as const;
   readonly dom: HTMLElement;
   readonly view: EditorView;
+  readonly find = new WysiwygFind(() => this.view);
   private options: ResolvedEditorOptions;
   private sourceMap: BridgeSourceMap;
   private cache: { doc: PMNode; value: string } | null = null;
@@ -216,6 +218,7 @@ class WysiwygEngine implements EditorEngine {
       ...ux.createUxPlugins(this.pctx),
       placeholderPlugin(this.pctx),
       this.linkClickPlugin(),
+      this.find.plugin(),
       // After UX plugins so their bindings (if any) win without double handling.
       this.engineKeymap(),
       keymap(baseKeymap),

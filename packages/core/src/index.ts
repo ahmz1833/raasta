@@ -13,6 +13,14 @@ export {
   fa,
   type MessageKey,
 } from "./i18n/index.js";
+export {
+  createFindMatcher,
+  findMatchIndex,
+  stepFindMatch,
+  MAX_FIND_MATCHES,
+  type FindMatch,
+  type FindMatcher,
+} from "./find.js";
 export { COMMAND_KEYS, HEADING_KEY_PREFIX, MODE_KEYS } from "./keymap.js";
 export {
   strongDirection,

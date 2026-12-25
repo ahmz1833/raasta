@@ -108,3 +108,13 @@ YAML between two `---` lines at the very start of a document is kept as front ma
 ## Pasting
 
 Text from Word, Google Docs and web pages keeps its structure, such as headings, lists, tables and links, and loses its fonts and colors. Pasted Markdown is recognized and formatted.
+
+## Find and replace {#find-and-replace}
+
+<kbd>Ctrl</kbd>+<kbd>F</kbd> opens the find box in every mode, and <kbd>Ctrl</kbd>+<kbd>H</kbd> opens it with the replace row (<kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>F</kbd> on macOS). Selected text is searched right away. <kbd>Enter</kbd> and <kbd>Shift</kbd>+<kbd>Enter</kbd> go to the next and the previous match, and <kbd>Esc</kbd> returns to the text with the match selected.
+
+The three buttons in the box match case, match whole words, and use a regular expression. In a regular expression, the replacement can contain `$1` for the first group and `$&` for the whole match. A half-space does not end a word. The Persian and Arabic forms of ی and ک match each other unless you match case.
+
+Visual mode searches the text and the code, math and HTML blocks. Link addresses, inline math, image descriptions, callout titles and component settings are found in source mode.
+
+Set [`features.findReplace`](/config/options#features) to `false` to turn the box off. <kbd>Ctrl</kbd>+<kbd>F</kbd> then goes to the browser or your app.

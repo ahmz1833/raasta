@@ -45,6 +45,8 @@ createEditor(document.getElementById("root")!, {
 editor.setValue(textAfterUndo, { markClean: true, revealChange: true });
 ```
 
+VS Code's own find box opens in a webview when its panel has `enableFindWidget: true`, and it cannot replace. Use only one of the two: leave that option out, or set `features.findReplace` to `false`.
+
 In the extension, check an address before opening it. It comes from the document.
 
 ## Content Security Policy

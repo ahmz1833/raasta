@@ -106,6 +106,7 @@ export function createStubEditor(target: HTMLElement, initial: EditorOptions = {
       set.add(handler as (p: unknown) => void);
       return () => set.delete(handler as (p: unknown) => void);
     },
+    openFind: () => false,
     getEngine: () => null,
     destroy() {
       emit("destroy", undefined);

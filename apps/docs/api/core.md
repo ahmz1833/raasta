@@ -100,6 +100,10 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | `openLinkSafely(href, hook, window)`                                                 | Open a link, unless it is unsafe                        |
 | `URL_ATTRIBUTES`                                                                     | Attribute names that hold addresses                     |
 
+## Find
+
+`createFindMatcher(query)` returns the function that both modes use to [find text](/editor/writing#find-and-replace), or `null` for a broken pattern. `stepFindMatch` and `findMatchIndex` move through its results. The editor highlights up to `MAX_FIND_MATCHES`.
+
 ## Code colors
 
 `@raasta/core/code` exports what the editor and renderer use to color code: `highlightFence`, `fenceLanguage`, `FENCE_LANGUAGES`, `codeTokenCss` and `syntaxColor`.

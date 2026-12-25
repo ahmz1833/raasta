@@ -45,6 +45,7 @@ These work in both visual and source mode. Inside a code block in visual mode, <
 | -------------------------------- | --------------------------------------------- |
 | Switch between visual and source | <kbd>Ctrl</kbd>+<kbd>/</kbd>                  |
 | Split                            | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>   |
-| Find and replace (source mode)   | <kbd>Ctrl</kbd>+<kbd>F</kbd>                  |
+| Find                             | <kbd>Ctrl</kbd>+<kbd>F</kbd>                  |
+| Replace                          | <kbd>Ctrl</kbd>+<kbd>H</kbd>                  |
 | Leave full screen                | <kbd>Escape</kbd>                             |
 | Show shortcuts                   | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>/</kbd> |

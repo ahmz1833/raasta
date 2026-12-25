@@ -1,5 +1,13 @@
-import { EditorState as CMState, Compartment, type Extension } from "@codemirror/state";
-import { EditorView as CMView, keymap as cmKeymap, placeholder as cmPlaceholder, type ViewUpdate, type KeyBinding } from "@codemirror/view";
+import { EditorState as CMState, Compartment, StateEffect, StateField, type Extension } from "@codemirror/state";
+import {
+  Decoration as CMDecoration,
+  EditorView as CMView,
+  keymap as cmKeymap,
+  placeholder as cmPlaceholder,
+  type DecorationSet as CMDecorationSet,
+  type KeyBinding,
+  type ViewUpdate,
+} from "@codemirror/view";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { syntaxHighlighting, bracketMatching } from "@codemirror/language";
 import { classHighlighter } from "@lezer/highlight";
@@ -12,7 +20,7 @@ import { exitCode } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import type { Node as PMNode } from "prosemirror-model";
 import { Plugin, Selection, TextSelection, type Command } from "prosemirror-state";
-import type { EditorView, NodeView } from "prosemirror-view";
+import type { Decoration, DecorationSource, EditorView, NodeView } from "prosemirror-view";
 import { historyCommand } from "../history.js";
 import type { WysiwygPluginContext } from "../ux/contract.js";
 import { N } from "../schema-types.js";
@@ -52,6 +60,50 @@ const islandTheme = CMView.theme({
   ".cm-line": { padding: "0 1rem", direction: "ltr", textAlign: "left", unicodeBidi: "isolate" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: caret, borderRightColor: caret, borderInlineStartColor: caret },
 });
+
+interface FindRange {
+  from: number;
+  to: number;
+  current: boolean;
+}
+
+const setFindRanges = StateEffect.define<FindRange[]>();
+
+/** Find results come from the outer editor, whose decorations cannot reach the text in here. */
+const findHighlights = StateField.define<CMDecorationSet>({
+  create: () => CMDecoration.none,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (!effect.is(setFindRanges)) continue;
+      return CMDecoration.set(
+        effect.value.map((r) =>
+          CMDecoration.mark({ class: r.current ? "rst-find-match rst-find-current" : "rst-find-match" }).range(r.from, r.to),
+        ),
+      );
+    }
+    return value.map(tr.changes);
+  },
+  provide: (field) => CMView.decorations.from(field),
+});
+
+function findRanges(source: DecorationSource): FindRange[] {
+  const found: Decoration[] = [];
+  source.forEachSet((set) => found.push(...set.find(undefined, undefined, (spec) => !!spec.find)));
+  const current = found.find((d) => d.spec.find === "current");
+  return found
+    .filter((d) => d !== current)
+    .map(({ from, to }) => ({ from, to, current: from === current?.from && to === current.to }))
+    .sort((a, b) => a.from - b.from);
+}
+
+/** Scrolls to an offset in the block's text. CodeMirror may not have drawn that line yet. */
+export function revealInIsland(dom: Node | null, offset: number): boolean {
+  const editor = dom instanceof HTMLElement && dom.matches(".rst-island") ? dom.querySelector<HTMLElement>(".cm-editor") : null;
+  const cm = editor && CMView.findFromDOM(editor);
+  if (!cm) return false;
+  cm.dispatch({ effects: CMView.scrollIntoView(Math.min(offset, cm.state.doc.length), { y: "nearest", yMargin: 140 }) });
+  return true;
+}
 
 function languageFor(node: PMNode): Extension {
   const kind = ISLAND_KIND[node.type.name];
@@ -94,12 +146,14 @@ export class CodeIslandView implements NodeView {
   private colorScheme?: MediaQueryList;
   private langInput: HTMLInputElement | null = null;
   private badge: HTMLElement | null = null;
+  private found: FindRange[] = [];
 
   constructor(
     private node: PMNode,
     private view: EditorView,
     private getPos: () => number | undefined,
     private pctx: WysiwygPluginContext,
+    innerDecorations?: DecorationSource,
   ) {
     this.kind = ISLAND_KIND[node.type.name] ?? "code";
     const t = pctx.engine.t;
@@ -120,6 +174,7 @@ export class CodeIslandView implements NodeView {
           this.cspNonce.of(nonce ? CMView.cspNonce.of(nonce) : []),
           cmKeymap.of([...this.islandKeys(), ...(this.kind === "code" ? [indentWithTab] : []), ...defaultKeymap]),
           islandTheme,
+          findHighlights,
           syntaxHighlighting(classHighlighter),
           bracketMatching(),
           this.language.of(languageFor(node)),
@@ -144,10 +199,29 @@ export class CodeIslandView implements NodeView {
       this.body,
     );
     this.dom.addEventListener("focusout", (event) => {
-      if (this.preview && !this.dom.contains(event.relatedTarget as Node | null)) this.setEditing(false);
+      if (this.preview && !this.dom.contains(event.relatedTarget as Node | null)) this.setEditing(this.hasCurrentMatch());
     });
     if (this.kind === "raw") this.dom.dataset.format = node.attrs.format;
     this.renderPreview();
+    if (innerDecorations) this.syncFind(innerDecorations);
+  }
+
+  private hasCurrentMatch(): boolean {
+    return this.found.some((r) => r.current);
+  }
+
+  private syncFind(source: DecorationSource) {
+    const next = findRanges(source);
+    const prev = this.found;
+    if (next.length === prev.length && next.every((r, i) => r.from === prev[i]!.from && r.to === prev[i]!.to && r.current === prev[i]!.current)) return;
+    const wasOpen = this.hasCurrentMatch();
+    this.found = next;
+    this.cm.dispatch({ effects: setFindRanges.of(next) });
+    this.dom.toggleAttribute("data-find-match", next.length > 0);
+    // A preview does not show the text that was found, so open its source while it is the current match.
+    if (this.preview && wasOpen !== this.hasCurrentMatch()) {
+      this.setEditing(!wasOpen || this.dom.matches(":focus-within"));
+    }
   }
 
   private label(): string {
@@ -276,7 +350,7 @@ export class CodeIslandView implements NodeView {
         }
       });
     }
-    this.setEditing(this.dom.matches(":focus-within"));
+    this.setEditing(this.dom.matches(":focus-within") || this.hasCurrentMatch());
     return preview;
   }
 
@@ -345,6 +419,7 @@ export class CodeIslandView implements NodeView {
 
   private forwardUpdate(update: ViewUpdate) {
     if (this.updating || !this.cm.hasFocus) return;
+    if (!update.docChanged && !update.selectionSet && !update.focusChanged) return;
     let offset = islandPos(this.getPos) + 1;
     const { main } = update.state.selection;
     const selFrom = offset + main.from;
@@ -456,7 +531,7 @@ export class CodeIslandView implements NodeView {
     return this.escape(-1, false);
   }
 
-  update(node: PMNode): boolean {
+  update(node: PMNode, _decorations: readonly Decoration[], innerDecorations: DecorationSource): boolean {
     if (node.type !== this.node.type) return false;
     const prev = this.node;
     this.node = node;
@@ -477,6 +552,12 @@ export class CodeIslandView implements NodeView {
       this.renderPreview();
     }
     if (this.updating) return true;
+    this.syncText(newText);
+    this.syncFind(innerDecorations);
+    return true;
+  }
+
+  private syncText(newText: string) {
     const curText = this.cm.state.doc.toString();
     if (newText !== curText) {
       let start = 0;
@@ -491,7 +572,6 @@ export class CodeIslandView implements NodeView {
       this.cm.dispatch({ changes: { from: start, to: curEnd, insert: newText.slice(start, newEnd) } });
       this.updating = false;
     }
-    return true;
   }
 
   stopEvent(): boolean {

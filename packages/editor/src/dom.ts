@@ -86,7 +86,9 @@ export function matchKey(e: KeyboardEvent, binding: string): boolean {
   if (mods.has("Shift") !== e.shiftKey) return false;
   if (mods.has("Alt") !== e.altKey) return false;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === key.toLowerCase()) return true;
+  if (k === key || k === key.toLowerCase()) return true;
+  // A Persian layout sends its own letter for the key, and Option on macOS sends a symbol.
+  if (/^[a-z]$/.test(key) && k.length === 1 && k > "\x7f") return e.code === `Key${key.toUpperCase()}`;
   // Shifted punctuation (`?` for `/`) depends on the layout; fall back to the physical key.
   return key === "/" && e.code === "Slash";
 }
