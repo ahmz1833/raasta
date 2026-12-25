@@ -2,10 +2,35 @@
 
 ## Unreleased
 
+## [v0.10.0](https://github.com/ahmz1833/raasta/releases/tag/v0.10.0) — 2026-12-25
+
 - Find and replace: a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all. Open it with Ctrl+F or Ctrl+H, or with `editor.openFind()`. Persian and Arabic forms of ی and ک match each other.
 - An app with its own find box can turn this one off with `features.findReplace: false`. Ctrl+F then goes to the browser or the app.
 - Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
 - Theming: `--rst-bar-bg` colors the toolbar and status bar, and `--rst-gutter-bg` the line numbers. Without them, both use `--rst-surface` as before. `VSCODE_THEME` sets them to VS Code's editor and line number backgrounds.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- find and replace box for every mode ([e62a9d8](https://github.com/ahmz1833/raasta/commit/e62a9d8110c32802fa29e994a8ff6bf959254cf8))
+- find and replace box for every mode ([97c46bf](https://github.com/ahmz1833/raasta/commit/97c46bf87c84755cf9809ed2f8eb283a9c88cc66))
+
+### Fixes
+
+- escape selected text when it fills a pattern search ([3cc7524](https://github.com/ahmz1833/raasta/commit/3cc7524b7c6f2012e904bf83bb3d10a8ad39746b))
+- keep replaced line breaks out of headings and mark capped counts ([caec75d](https://github.com/ahmz1833/raasta/commit/caec75d2034493a20628598111dd7854acbcbee9))
+- match the bars and line numbers to the VS Code theme ([a0c3472](https://github.com/ahmz1833/raasta/commit/a0c3472a8dc2bc7c79de25ae9e8f2be52896810a))
+- show the selection on a line with a solid background ([fbee8b3](https://github.com/ahmz1833/raasta/commit/fbee8b34d304f50256a4d9a4c8bf95869014d230))
+- give the bars and line numbers their own VS Code colors ([9aa9f99](https://github.com/ahmz1833/raasta/commit/9aa9f99015ed7806bb69111d402c9655f2702bd2))
+- show the selection on a line with a solid background ([138e7ac](https://github.com/ahmz1833/raasta/commit/138e7ac21d6575398347caad125ffc82c1d16630))
+- show the GPL-3.0 licence on the share image ([43ffc2a](https://github.com/ahmz1833/raasta/commit/43ffc2adfec49ed3b33e3c69741f3d910bda99f5))
+- show the GPL-3.0 licence on the share image ([5236813](https://github.com/ahmz1833/raasta/commit/5236813a8baee55b4e3ca24853edf3db47d82ca4))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/v0.9.1...v0.10.0)
+
+</details>
 
 ## [v0.9.1](https://github.com/ahmz1833/raasta/releases/tag/v0.9.1) — 2026-12-23
 

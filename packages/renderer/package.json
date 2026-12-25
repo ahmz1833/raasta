@@ -1,6 +1,6 @@
 {
   "name": "@raasta/renderer",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Safe MDX renderer (sanitized HTML/DOM, KaTeX, component registry) for Raasta",
   "license": "GPL-3.0-only",
   "author": "Raasta contributors",
