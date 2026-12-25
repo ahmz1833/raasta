@@ -229,13 +229,14 @@ export function componentDialog(
 
 /* ------------------------------------------------------------------ */
 
-export function helpDialog(layer: HTMLElement, t: T, onClose?: () => void): DialogHandle {
+export function helpDialog(layer: HTMLElement, t: T, onClose?: () => void, findKeys?: { find: string; replace: string }): DialogHandle {
   const doc = layer.ownerDocument;
   const rows: Array<[string, string[]]> = [];
   for (const [cmd, keys] of Object.entries(COMMAND_KEYS)) if (keys?.length) rows.push([t(`cmd.${cmd}`), keys]);
   for (let l = 1; l <= 6; l++) rows.push([t(`cmd.heading${l}`), [`${HEADING_KEY_PREFIX}${l}`]]);
   for (const [key, mode] of Object.entries(MODE_KEYS))
     rows.push([mode === "toggle-source" ? `${t("mode.wysiwyg")} ⇄ ${t("mode.source")}` : t(`mode.${mode}`), [key]]);
+  if (findKeys) rows.push([t("find.find"), [findKeys.find]], [t("find.replace"), [findKeys.replace]]);
   rows.push([t("cmd.help"), ["Mod-Shift-/"]]);
   const table = h(
     doc,

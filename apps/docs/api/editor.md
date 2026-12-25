@@ -31,12 +31,13 @@ const editor = createEditor(element, options);
 
 ## Commands and selection
 
-| Method                 | Description                                                     |
-| ---------------------- | --------------------------------------------------------------- |
-| `exec(command, args?)` | Run a [command](/api/commands). Returns whether it did anything |
-| `can(command)`         | Whether it is available now                                     |
-| `getSelectionInfo()`   | The [selection](#selection)                                     |
-| `focus()`              | Move the caret into the editor                                  |
+| Method                 | Description                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `exec(command, args?)` | Run a [command](/api/commands). Returns whether it did anything                                                             |
+| `can(command)`         | Whether it is available now                                                                                                 |
+| `getSelectionInfo()`   | The [selection](#selection)                                                                                                 |
+| `focus()`              | Move the caret into the editor                                                                                              |
+| `openFind(options?)`   | Open [find](/editor/writing#find-and-replace). `replace: true` shows the replace row. Returns `false` when it is turned off |
 
 ## Life cycle
 

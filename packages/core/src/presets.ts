@@ -27,6 +27,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   inputRules: true,
   smartPairs: true,
   tabIndents: false,
+  findReplace: true,
   zwnjShortcuts: true,
   showInvisibles: false,
   normalizePersianOnPaste: false,

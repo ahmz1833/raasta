@@ -45,6 +45,8 @@ createEditor(document.getElementById("root")!, {
 editor.setValue(textAfterUndo, { markClean: true, revealChange: true });
 ```
 
+کادر جست‌وجوی خود VS Code وقتی در webview باز می‌شود که پنل آن `enableFindWidget: true` داشته باشد و جایگزینی ندارد. فقط یکی از این دو را نگه دارید: یا آن گزینه را ننویسید، یا `features.findReplace` را `false` کنید.
+
 نشانی پیوندها از داخل سند می‌آید، پس افزونه باید پیش از باز کردن آن را بررسی کند.
 
 ## Content Security Policy {#content-security-policy}

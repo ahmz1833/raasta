@@ -18,7 +18,7 @@ export const wysiwygCoreCss = /* css */ `
   max-width: var(--rst-content-max-width, 48rem);
   min-height: 100%;
   margin-inline: auto;
-  padding: 1rem 1.25rem 3rem;
+  padding: calc(1rem + var(--rst-find-space, 0px)) 1.25rem 3rem;
   outline: none;
   font-family: var(--rst-content-font, var(--_sans)), var(--_sans);
   font-size: calc(var(--rst-font-size, 1rem) * var(--rst-zoom, 1));

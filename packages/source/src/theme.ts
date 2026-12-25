@@ -27,7 +27,7 @@ export const sourceTheme = EditorView.theme({
   },
   "&.rst-source-mono .cm-scroller": { fontFamily: mono },
   ".cm-content": {
-    padding: "1rem 0",
+    padding: "calc(1rem + var(--rst-find-space, 0px)) 0 1rem",
     caretColor: "var(--rst-fg, #111827)",
   },
   ".cm-line": { padding: "0 1rem" },
@@ -140,7 +140,17 @@ export const sourceTheme = EditorView.theme({
     backgroundColor: "var(--rst-surface, #f9fafb)",
     color: "var(--rst-fg, #111827)",
   },
-  ".cm-searchMatch": { backgroundColor: "color-mix(in srgb, var(--rst-warning, #d97706) 30%, transparent)" },
+  ".cm-panels-bottom": { borderTop: "1px solid var(--rst-border, #e5e7eb)" },
+  ".cm-panel.cm-gotoLine": { padding: "8px 12px" },
+  ".cm-panel .cm-textfield, .cm-panel .cm-button": {
+    height: "28px",
+    padding: "0 8px",
+    border: "1px solid var(--rst-border, #e5e7eb)",
+    borderRadius: "calc(var(--rst-radius, 8px) - 3px)",
+    background: "var(--rst-bg, #fff)",
+    color: "inherit",
+  },
+  ".cm-panel .cm-button:hover": { background: "var(--rst-surface-2, #f3f4f6)" },
 });
 
 export const sourceHighlight = HighlightStyle.define([

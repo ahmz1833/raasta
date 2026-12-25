@@ -100,6 +100,10 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | `openLinkSafely(href, hook, window)`                                                 | پیوند را باز می‌کند، مگر اینکه ناامن باشد                   |
 | `URL_ATTRIBUTES`                                                                     | نام attributeهایی که نشانی در آن‌ها می‌آید                  |
 
+## جست‌وجو {#find}
+
+`createFindMatcher(query)` تابعی را برمی‌گرداند که هر دو حالت با آن [متن را پیدا می‌کنند](/fa/editor/writing#find-and-replace) و برای الگوی نامعتبر `null` می‌دهد. `stepFindMatch` و `findMatchIndex` برای حرکت بین نتیجه‌ها هستند. ویرایشگر حداکثر `MAX_FIND_MATCHES` مورد را برجسته می‌کند.
+
 ## رنگ‌های کد {#code-colors}
 
 `@raasta/core/code` ابزارهایی را دارد که ویرایشگر و renderer کد را با آن‌ها رنگی می‌کنند: `highlightFence`، `fenceLanguage`، `FENCE_LANGUAGES`، `codeTokenCss` و `syntaxColor`.

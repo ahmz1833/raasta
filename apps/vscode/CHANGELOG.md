@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Find and replace: Ctrl+F and Ctrl+H open a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all.
 - Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
 - The toolbar, status bar and line numbers now blend in with the editor in every theme, instead of using the color of pop-ups.
 

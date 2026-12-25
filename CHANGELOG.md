@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Find and replace: a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all. Open it with Ctrl+F or Ctrl+H, or with `editor.openFind()`. Persian and Arabic forms of ی and ک match each other.
+- An app with its own find box can turn this one off with `features.findReplace: false`. Ctrl+F then goes to the browser or the app.
 - Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
 - Theming: `--rst-bar-bg` colors the toolbar and status bar, and `--rst-gutter-bg` the line numbers. Without them, both use `--rst-surface` as before. `VSCODE_THEME` sets them to VS Code's editor and line number backgrounds.
 

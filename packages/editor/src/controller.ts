@@ -33,6 +33,7 @@ import * as sourcePkg from "@raasta/source";
 import * as wysiwygPkg from "@raasta/wysiwyg";
 import { componentDialog, defaultProps, helpDialog, imageDialog, Notices, type DialogHandle } from "./dialogs.js";
 import { h, icon, matchKey, schedule } from "./dom.js";
+import { FIND_KEY, FindBar, NEXT_KEYS, PREVIOUS_KEYS, replaceKey } from "./find-bar.js";
 import { ICONS } from "./icons.js";
 import { Outline } from "./outline.js";
 import { createPlainEngine } from "./plain-engine.js";
@@ -182,6 +183,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   let statusbar: StatusBar | null = null;
   let outline: Outline | null = null;
   let split: SplitView | null = null;
+  let findBar: FindBar | null = null;
 
   function emit<E extends EditorEventName>(event: E, payload: EditorEventMap[E]) {
     const set = listeners.get(event);
@@ -397,6 +399,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     cancelChrome?.();
     cancelChrome = null;
     toolbar?.update({ selection, can, active: isActive, mode, fullscreen, readOnly: o.readOnly });
+    findBar?.update();
     statusbar?.update({ words, chars, selection, mode, diagnostics, dirty: value !== cleanValue });
     for (const b of root.querySelectorAll<HTMLElement>(".rst-statusbar .rst-mode-switch button[data-mode]"))
       b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
@@ -570,6 +573,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
 
   let modeTransition: Animation | undefined;
   function mountMode(pos: Position | null, previous?: EditorMode) {
+    const finding = !!findBar?.hasFocus();
     const kind = mode === "wysiwyg" ? "wysiwyg" : "source";
     if (!engine || engine.kind !== kind) {
       destroyEngine();
@@ -605,6 +609,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       split = null;
       main.replaceChildren(engineHost);
     }
+    placeFindBar();
     root.dataset.mode = mode;
     modeTransition?.cancel();
     if (previous && previous !== mode && doc.defaultView?.matchMedia?.("(prefers-reduced-motion: no-preference)").matches) {
@@ -621,6 +626,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         /* position restore is best-effort */
       }
     }
+    if (findBar?.opened) {
+      findBar.search();
+      if (finding) findBar.focus();
+    }
     try {
       selection = engine?.getSelectionInfo() ?? null;
     } catch {
@@ -629,6 +638,43 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     refreshDiagnostics();
     updateChrome();
     toolbar?.invalidate();
+  }
+
+  /** Over the text that is searched, which in split mode is the source pane. */
+  function placeFindBar() {
+    if (!findBar) return;
+    // Moving it takes the focus away from its inputs.
+    if (findBar.el.nextSibling !== engineHost) engineHost.before(findBar.el);
+    findBar.el.style.top = `${toolbar?.el.offsetHeight ?? 0}px`;
+  }
+
+  function openFind(replace = false): boolean {
+    if (destroyed || !o.features.findReplace || !engine?.find) return false;
+    if (split?.isCollapsed()) split.setTab("source");
+    findBar ??= new FindBar({
+      doc,
+      t: (k, p) => t(k, p),
+      locale: () => o.locale,
+      readOnly: () => o.readOnly,
+      host: engineHost,
+      find: () => engine?.find,
+      onClose: () => engine?.focus(),
+    });
+    placeFindBar();
+    findBar.open(replace);
+    return true;
+  }
+
+  function onFindKey(e: KeyboardEvent): boolean {
+    if (!o.features.findReplace) return false;
+    if (matchKey(e, FIND_KEY)) return openFind();
+    if (matchKey(e, replaceKey())) return openFind(true);
+    if (!findBar?.opened) return false;
+    const dir = NEXT_KEYS.some((k) => matchKey(e, k)) ? 1 : PREVIOUS_KEYS.some((k) => matchKey(e, k)) ? -1 : 0;
+    if (dir) findBar.move(dir);
+    else if (e.key === "Escape") findBar.close();
+    else return false;
+    return true;
   }
 
   function blockMode(requested: EditorMode, errors: Diagnostic[]) {
@@ -695,7 +741,12 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
 
   function openHelp() {
     closeDialog();
-    dialog = helpDialog(overlay, (k, p) => t(k, p), () => (dialog = null));
+    dialog = helpDialog(
+      overlay,
+      (k, p) => t(k, p),
+      () => (dialog = null),
+      o.features.findReplace ? { find: FIND_KEY, replace: replaceKey() } : undefined,
+    );
   }
 
   function openImageDialog() {
@@ -833,6 +884,10 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   colorSchemeMedia?.addEventListener?.("change", onColorSchemeChange);
 
   function onKeyDown(e: KeyboardEvent) {
+    if (!e.defaultPrevented && !dialog && onFindKey(e)) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Escape" && fullscreen && !dialog && !overlay.querySelector(".rst-menu")) {
       e.preventDefault();
       setFullscreen(false);
@@ -1022,11 +1077,15 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
         engine?.updateOptions(o);
         if (hadFocus && engine && !engine.hasFocus()) engine.focus();
       }
+      if (findBar?.opened && !o.features.findReplace) findBar.hide();
+      findBar?.sync();
+      placeFindBar();
       if (nextMode && nextMode !== mode) controller.setMode(nextMode);
       if (nextValue !== undefined) controller.setValue(nextValue);
       if (hadFocus && engine && !engine.hasFocus()) engine.focus();
       idle();
     },
+    openFind: (opts) => openFind(opts?.replace),
     on(event, handler) {
       let set = listeners.get(event);
       if (!set) listeners.set(event, (set = new Set()));

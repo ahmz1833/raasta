@@ -16,7 +16,7 @@ Click a formula, diagram or HTML block to edit its source, and press <kbd>Escape
 
 ## Source
 
-Source mode adds line numbers, problem markers, completion for code languages and callouts, and find and replace with <kbd>Ctrl</kbd>+<kbd>F</kbd>. **View options** in the toolbar controls line numbers, line highlighting, wrapping and the monospace font.
+Source mode adds line numbers, problem markers, and completion for code languages and callouts. **View options** in the toolbar controls line numbers, line highlighting, wrapping and the monospace font.
 
 ## Split
 

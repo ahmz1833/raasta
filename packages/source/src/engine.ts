@@ -13,7 +13,7 @@ import {
 import { deleteMarkupBackward, insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
 import { indentUnit } from "@codemirror/language";
 import { lintKeymap } from "@codemirror/lint";
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { gotoLine, highlightSelectionMatches, selectNextOccurrence, selectSelectionMatches } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, Prec, Text, type ChangeSpec, type Extension } from "@codemirror/state";
 import {
   EditorView,
@@ -38,6 +38,7 @@ import {
   type EditorEngine,
   type EngineContext,
   type EngineFactory,
+  type EngineFind,
   type FeatureFlags,
   type ResolvedEditorOptions,
   type SelectionInfo,
@@ -45,6 +46,7 @@ import {
 import { autocompleteExtension } from "./autocomplete.js";
 import { baseDirection, bidiExtension } from "./bidi.js";
 import { buildCommand, canToggleLineDirection, featureAllows, imageMarkdown, inTable, insertZwnj, isTableOp, toggleInline, type CommandEnv } from "./commands.js";
+import { SourceFind } from "./find.js";
 import { invisiblesExtension } from "./invisibles.js";
 import { markdownSupport, type LanguageFeatures } from "./language.js";
 import { linkClickExtension } from "./links.js";
@@ -69,22 +71,19 @@ const VIEW_OPTIONS: Partial<Record<CommandId, ReturnType<typeof viewOption>>> = 
 };
 
 const CM_PHRASES: Record<string, string> = {
-  Find: "cm.find",
-  Replace: "cm.replace",
-  next: "cm.next",
-  previous: "cm.previous",
-  all: "cm.all",
-  "match case": "cm.matchCase",
-  regexp: "cm.regexp",
-  "by word": "cm.byWord",
-  replace: "cm.replaceOne",
-  "replace all": "cm.replaceAll",
   close: "cm.close",
   "Go to line": "cm.goToLine",
   go: "cm.go",
   Diagnostics: "cm.diagnostics",
   "No diagnostics": "cm.noDiagnostics",
 };
+
+/** CodeMirror's search keys without its own find panel; the editor shell has one for every mode. */
+const SELECTION_KEYS: KeyBinding[] = [
+  { key: "Mod-Shift-l", run: selectSelectionMatches },
+  { key: "Mod-Alt-g", run: gotoLine },
+  { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },
+];
 
 /** `format` is read structurally so this works before and after core adds the option. */
 export function documentFormat(options: ResolvedEditorOptions): "md" | "mdx" {
@@ -254,6 +253,9 @@ class SourceEngine implements EditorEngine {
   private offModeBlocked?: () => void;
   private langKey: string;
   private gutterTimer?: ReturnType<typeof setTimeout>;
+
+  private readonly finder = new SourceFind(() => this.view);
+  readonly find: EngineFind = this.finder;
 
   private readonly compartments = {
     language: new Compartment(),
@@ -427,7 +429,7 @@ class SourceEngine implements EditorEngine {
           },
         ]),
       ),
-      keymap.of([...completionKeymap, ...searchKeymap, ...historyKeymap, ...lintKeymap, ...defaultKeymap]),
+      keymap.of([...completionKeymap, ...SELECTION_KEYS, ...historyKeymap, ...lintKeymap, ...defaultKeymap]),
     ];
   }
 
@@ -445,7 +447,7 @@ class SourceEngine implements EditorEngine {
         compartment.of(this.features[feature] ? extension : []),
       ),
       indentUnit.of("  "),
-      search({ top: true }),
+      this.finder.extension(),
       highlightSelectionMatches(),
       linkClickExtension(() => this.ctx.openLink),
       c.zwnj.of(this.zwnjExt()),

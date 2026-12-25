@@ -36,6 +36,6 @@ export function createNodeViews(pctx: WysiwygPluginContext): Record<string, Node
     math_inline: (node, view, getPos) => new MathInlineView(node, view, getPos, pctx),
     raw_inline: (node, view, getPos) => new RawInlineView(node, view, getPos, pctx),
   };
-  for (const type of ISLAND_TYPES) views[type] = (node, view, getPos) => new CodeIslandView(node, view, getPos, pctx);
+  for (const type of ISLAND_TYPES) views[type] = (node, view, getPos, _decorations, inner) => new CodeIslandView(node, view, getPos, pctx, inner);
   return views;
 }

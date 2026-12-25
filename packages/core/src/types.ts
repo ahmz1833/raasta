@@ -265,6 +265,8 @@ export interface FeatureFlags {
    * Escape and then Tab leaves the editor.
    */
   tabIndents: boolean;
+  /** Find and replace on Ctrl+F and Ctrl+H. When off, these keys are left to the browser or the host app. */
+  findReplace: boolean;
   zwnjShortcuts: boolean;
   showInvisibles: boolean;
   /** Defaults to true for Persian content. */
@@ -525,6 +527,38 @@ export interface EngineContext {
   openLink?(href: string): void;
 }
 
+export interface FindQuery {
+  text: string;
+  /** With `regexp`, `$1` and `$&` insert what was found. */
+  replace: string;
+  /** When off, Arabic and Persian forms of yeh and kaf also match each other. */
+  matchCase: boolean;
+  wholeWord: boolean;
+  regexp: boolean;
+}
+
+export interface FindState {
+  total: number;
+  /** 1-based number of the match that is selected; 0 when none is. */
+  current: number;
+  /** False when the query is a broken regular expression. */
+  valid: boolean;
+}
+
+export interface EngineFind {
+  /** Highlight every match, or none for `null`. Does not move the selection. */
+  setQuery(query: FindQuery | null): void;
+  getState(): FindState;
+  /** Select the next (1) or previous (-1) match, or with 0 the one at the selection or after it. Never takes focus. */
+  move(dir: -1 | 0 | 1): void;
+  /** Replace the selected match and go to the next one. */
+  replace(): void;
+  /** Replace every match in one undo step. */
+  replaceAll(): void;
+  /** The selected text, or an empty string when it covers more than one line. */
+  selectedText(): string;
+}
+
 export interface EditorEngine {
   readonly kind: "source" | "wysiwyg";
   readonly dom: HTMLElement;
@@ -552,6 +586,8 @@ export interface EditorEngine {
   readonly scrollDOM?: HTMLElement;
   /** Source engine only: subscribe to viewport scroll for split sync. */
   onScroll?(cb: (topLine: number) => void): () => void;
+  /** Without it the editor offers no find and replace while this engine is active. */
+  readonly find?: EngineFind;
   destroy(): void;
 }
 
@@ -590,6 +626,8 @@ export interface EditorController {
   getOptions(): ResolvedEditorOptions;
   /** Merge new options at runtime (preset, features, chrome, locale, …). */
   updateOptions(options: Partial<EditorOptions>): void;
+  /** Open the find box, with `replace` its replace row too. False when `features.findReplace` is off. */
+  openFind(opts?: { replace?: boolean }): boolean;
   on<E extends EditorEventName>(event: E, handler: (payload: EditorEventMap[E]) => void): () => void;
   /** Escape hatch for tests and advanced hosts. */
   getEngine(): EditorEngine | null;

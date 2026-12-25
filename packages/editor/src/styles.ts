@@ -437,6 +437,95 @@ ${LIGHT}
 }
 .rst-editor[data-readonly="true"] .rst-engine-host { cursor: default; }
 
+/* find and replace --------------------------------------------------- */
+.rst-find-dock { position: sticky; z-index: 5; flex: none; height: 0; font-size: var(--rst-ui-font-size); }
+.rst-find-dock[hidden] { display: none; }
+.rst-find {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 18px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px;
+  width: min(27rem, calc(100% - 24px));
+  padding: 6px;
+  background: var(--rst-surface);
+  color: var(--rst-fg);
+  border: 1px solid var(--rst-border);
+  border-top: 0;
+  border-radius: 0 0 var(--rst-radius) var(--rst-radius);
+  box-shadow: var(--rst-shadow);
+  line-height: 1.4;
+}
+.rst-find-row { grid-column: 2; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rst-find:not([data-replace]) .rst-find-replace { display: none; }
+.rst-find-field {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding-inline-end: 2px;
+  border: 1px solid var(--rst-border);
+  border-radius: calc(var(--rst-radius) - 3px);
+  background: var(--rst-bg);
+}
+.rst-find-field:focus-within { border-color: var(--rst-accent); }
+.rst-find-field:has([aria-invalid="true"]) { border-color: var(--rst-danger); }
+.rst-find-field input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.rst-editor .rst-find-field input:focus-visible { box-shadow: none; }
+.rst-find-field input::placeholder { color: var(--rst-fg-muted); opacity: 1; }
+.rst-find-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--rst-fg-muted);
+  cursor: pointer;
+}
+.rst-find-btn[hidden] { display: none; }
+.rst-find-btn .rst-icon { width: 16px; height: 16px; }
+.rst-find-btn:hover { background: var(--rst-surface-2); color: var(--rst-fg); }
+.rst-find-toggle { width: 24px; height: 22px; }
+.rst-find-toggle span { font-family: var(--rst-font-mono); font-size: 0.75rem; line-height: 1.2; }
+.rst-find-toggle[data-toggle="wholeWord"] span { border-bottom: 1px solid; }
+.rst-find-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--rst-accent) 18%, transparent); color: var(--rst-accent); }
+.rst-find-expander { grid-row: 1 / span 2; width: 18px; height: 100%; }
+.rst-find:not([data-replace]) .rst-find-expander { grid-row: 1; }
+.rst-find[data-replace] .rst-find-expander .rst-icon { transform: rotate(90deg); }
+.rst-find-count { flex: none; min-width: 5.25rem; padding-inline: 4px; color: var(--rst-fg-muted); font-size: 0.75rem; white-space: nowrap; }
+.rst-find-count[data-empty] { color: var(--rst-danger); }
+.rst-find-actions { display: flex; flex: none; }
+/* Lines up with the find field above, whose row also has the count and one more button. */
+.rst-find-replace .rst-find-actions { width: calc(78px + 5.25rem + 4px); }
+.rst-find-match { background-color: color-mix(in srgb, var(--rst-warning) 28%, transparent); border-radius: 2px; }
+.rst-find-current {
+  background-color: color-mix(in srgb, var(--rst-warning) 55%, transparent);
+  outline: 1px solid var(--rst-warning);
+  scroll-margin-block: min(8.5rem, 30vh);
+}
+.rst-find-match .rst-find-current { background-color: color-mix(in srgb, var(--rst-warning) 40%, transparent); }
+/* CodeMirror marks other copies of the selected text, which here are matches already. */
+.rst-find-dock:not([hidden]) + .rst-engine-host .cm-selectionMatch { background-color: transparent !important; }
+.rst-island[data-collapsed][data-find-match] { outline: 2px solid color-mix(in srgb, var(--rst-warning) 55%, transparent); }
+
 /* split -------------------------------------------------------------- */
 .rst-split {
   --rst-split-ratio: 0.5;
@@ -622,6 +711,9 @@ ${LIGHT}
   .rst-dialog-header { padding: 10px 12px; }
   .rst-dialog-body { padding: 12px; }
   .rst-component-option-tag { display: none; }
+  .rst-find { inset-inline: 0; width: auto; border-inline: 0; border-radius: 0; }
+  .rst-find-count { min-width: 3.5rem; }
+  .rst-find-replace .rst-find-actions { width: calc(78px + 3.5rem + 4px); }
   .rst-outline { width: auto; max-width: calc(100% - 16px); }
 }
 `;
