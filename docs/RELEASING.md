@@ -17,7 +17,7 @@ The preview reads local history and makes no edits. `pnpm release` dispatches th
 
 ## Version policy
 
-The planner reads commits since the highest reachable stable `vX.Y.Z` tag. It leaves out commits that belong only to the [VS Code extension](#vs-code-extension). It checks that the public package versions match that tag. Before the first release it uses the existing package version and all commits. No new changes means no new version or tag.
+The planner reads commits since the highest reachable stable `vX.Y.Z` tag. It leaves out commits that belong only to the VS Code extension or Raasta Notes. It checks that the public package versions match that tag. Before the first release it uses the existing package version and all commits. No new changes means no new version or tag.
 
 | Signal in Git history                                                                | Increment | Example starting at 1.4.8 |
 | ------------------------------------------------------------------------------------ | --------- | ------------------------- |
@@ -96,3 +96,20 @@ Both stores accept a GitHub Actions run as the publisher, so no long-lived token
 6. After the first version is public and the namespace is yours, add the trusted publisher under **Settings → Trusted Publishers** with the same values as in step 2. Then delete the secret and the token.
 
 For a local package, run `bash scripts/bundle-vscode.sh`. The `.vsix` is written to `dist/vscode/`.
+
+## Raasta Notes
+
+Notes has its own version in `apps/notes/package.json`, its own `apps/notes/CHANGELOG.md` and `notes-vX.Y.Z` tags. Preview and start a release from main.
+
+```sh
+node scripts/release.mjs --target=notes
+gh workflow run notes-release.yml --ref main -f bump=auto
+```
+
+Changes confined to `apps/notes` and the root lockfile or workspace manifest count for Notes. Commits with the `notes` scope can also cover shared tooling. A commit that changes both Notes and `packages/` counts for both releases. Changes to `packages/` since the last Notes tag also trigger a Notes patch release for the bundled library. The first automatic release uses the version already in the Notes manifest.
+
+The workflow runs shared CI and saves the Notes Docker image tested in Chromium. It then pushes the Notes version commit and tag together and publishes a GitHub release. The library keeps the repository's latest GitHub release designation. The registry job loads `notes.tar` from the same run and pushes `ghcr.io/ahmz1833/raasta-notes:X.Y.Z`. The newest Notes tag also gets the `latest` image tag. [Notes release workflow](https://github.com/ahmz1833/raasta/actions/workflows/notes-release.yml)
+
+Create the `notes` environment under **Settings → Environments** and restrict it to `main`. Enable registry publication with `gh variable set GHCR_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`. The workflow uses the GitHub Actions token to publish. If the GHCR package already exists, grant this repository write access under the package's **Manage Actions access** settings.
+
+If the GitHub release job fails after pushing the tag, rerun it in the original run. If only GHCR fails, rerun the registry job in that run while its tested image artifact is still available. Shared CI retains the artifact for 14 days.

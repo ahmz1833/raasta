@@ -7,7 +7,6 @@ const repo = "https://github.com/ahmz1833/raasta";
 const read = (file) => readFileSync(file, "utf8");
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const levels = ["patch", "minor", "major"];
-const app = "apps/vscode/";
 const stable = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export function classify(subject, body = "") {
@@ -26,21 +25,28 @@ export function bumpVersion(current, bump) {
   return `${major}.${minor}.${patch + 1}`;
 }
 
-/** The library and the VS Code extension have their own versions, tags and changelogs. */
+/** Each release target has its own version, tag and changelog. */
 export const targets = {
   library: { prefix: "v", changelog: "CHANGELOG.md" },
-  vscode: { prefix: "vscode-v", changelog: `${app}CHANGELOG.md` },
+  vscode: { prefix: "vscode-v", changelog: "apps/vscode/CHANGELOG.md", directory: "apps/vscode/" },
+  notes: { prefix: "notes-v", changelog: "apps/notes/CHANGELOG.md", directory: "apps/notes/" },
 };
+
+const apps = ["vscode", "notes"];
+const appScope = (title) => /^[a-z]+\((vscode|notes)\)!?:/i.exec(title)?.[1].toLowerCase();
+const isAppFile = (target, file) => file.startsWith(targets[target].directory);
 
 /** Which releases a commit belongs to, from the files it changes. */
 export function targetsOf(title, files) {
-  // These also change with a dependency of the extension alone.
+  // These can change with a dependency of just one app.
   const own = files.filter((file) => !["pnpm-lock.yaml", "pnpm-workspace.yaml"].includes(file));
-  const inApp = own.some((file) => file.startsWith(app));
-  const inPackages = own.some((file) => file.startsWith("packages/"));
-  const scoped = /^[a-z]+\(vscode\)!?:/i.test(title);
-  if ((scoped && !inPackages) || (inApp && own.every((file) => file.startsWith(app)))) return ["vscode"];
-  return inApp ? ["library", "vscode"] : ["library"];
+  const changed = apps.filter((target) => own.some((file) => isAppFile(target, file)));
+  const scope = appScope(title);
+  if (scope && !own.some((file) => file.startsWith("packages/"))) {
+    return apps.filter((target) => target === scope || changed.includes(target));
+  }
+  if (changed.length && own.every((file) => changed.some((target) => isAppFile(target, file)))) return changed;
+  return ["library", ...changed];
 }
 
 function filesOf(hash, parents) {
@@ -61,16 +67,17 @@ function changesSince(tag, target) {
     const title = merge && /^Merge pull request #/.test(subject) ? body.split("\n")[0] : subject;
     const level = classify(title, body);
     if (merge && level === "patch" && /^Merge /.test(title)) continue;
-    // The commits of a merged extension branch are listed one by one, each under its own target.
-    const files = filesOf(hash, parents);
-    const owners = merge && /^[a-z]+\(vscode\)!?:/i.test(title) ? ["vscode"] : targetsOf(title, files);
-    if (/^chore\(release\): /.test(title) || !owners.includes(target)) continue;
+    if (/^chore\(release\): /.test(title)) continue;
+    // For an app-scoped merge, count the PR title for the app. Its commits are classified individually.
+    const scope = merge && appScope(title);
+    const owners = scope ? [scope] : targetsOf(title, filesOf(hash, parents));
+    if (!owners.includes(target)) continue;
     entries.push({ hash, title, level });
   }
   return entries;
 }
 
-/** The extension ships a copy of the library, so a newer library is a reason to release it. */
+/** Apps ship the library, so package changes can trigger an app release. */
 function bundledLibrary(tag) {
   if (!tag || !git("diff", "--name-only", tag, "HEAD", "--", "packages").trim()) return [];
   const { version } = JSON.parse(read("packages/editor/package.json"));
@@ -105,16 +112,15 @@ function notesFor(changes, tag, nextTag) {
 
 export function prepare(bump = "auto", write = false, target = "library") {
   if (!Object.hasOwn(targets, target)) throw Error("Unknown release target");
-  const { prefix, changelog } = targets[target];
+  const { prefix, changelog, directory } = targets[target];
   if (bump !== "auto" && !levels.includes(bump)) throw Error("Unknown release level");
   const manifest = (path) => ({ path, json: JSON.parse(read(path)) });
-  const packages =
-    target === "vscode"
-      ? [manifest(`${app}package.json`)]
-      : readdirSync("packages", { withFileTypes: true })
-          .filter((d) => d.isDirectory())
-          .map((d) => manifest(`packages/${d.name}/package.json`))
-          .filter((p) => !p.json.private);
+  const packages = directory
+    ? [manifest(`${directory}package.json`)]
+    : readdirSync("packages", { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .map((d) => manifest(`packages/${d.name}/package.json`))
+        .filter((p) => !p.json.private);
   const current = packages[0].json.version;
   if (!stable.test(current) || packages.some((p) => p.json.version !== current))
     throw Error("Workspace package versions must match");
@@ -122,12 +128,12 @@ export function prepare(bump = "auto", write = false, target = "library") {
     .split("\n")
     .find((t) => stable.test(t.slice(prefix.length)));
   if (tag && tag !== `${prefix}${current}`) throw Error(`Latest tag ${tag} does not match workspace ${current}`);
-  const changes = [...changesSince(tag, target), ...(target === "vscode" ? bundledLibrary(tag) : [])];
+  const changes = [...changesSince(tag, target), ...(directory ? bundledLibrary(tag) : [])];
   if (!changes.length) return null;
   const automatic = levels[Math.max(...changes.map((c) => levels.indexOf(c.level)))];
   const level = bump === "auto" ? automatic : bump;
-  // The extension's manifest already holds its first version.
-  const version = target === "vscode" && !tag && bump === "auto" ? current : bumpVersion(current, level);
+  // Each app's manifest already holds its first version.
+  const version = directory && !tag && bump === "auto" ? current : bumpVersion(current, level);
   const nextTag = `${prefix}${version}`;
   const log = read(changelog);
   const marker = "## Unreleased\n";

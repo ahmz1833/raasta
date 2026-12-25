@@ -1,0 +1,192 @@
+.dialog,
+.dialog *,
+.dialog *::before,
+.dialog *::after {
+  box-sizing: border-box;
+}
+
+.dialog ::selection,
+.selectContent ::selection {
+  background: var(--green-soft);
+  color: var(--ink);
+}
+
+.dialog :is(input, button, select) {
+  font-family: inherit;
+}
+
+.dialog :focus-visible:where(:not([data-slot])) {
+  outline: 2px solid color-mix(in srgb, var(--green) 70%, transparent);
+  outline-offset: 2px;
+}
+
+.overlay[data-state="open"] {
+  animation: overlayIn 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.overlay[data-state="closed"] {
+  animation: overlayOut 110ms ease-in both;
+}
+
+.dialogContent[data-state="open"] {
+  animation: dialogIn 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dialogContent[data-state="closed"] {
+  animation: dialogOut 120ms ease-in both;
+}
+
+.selectContent[data-state="open"] {
+  animation: popoverIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.selectContent[data-state="closed"] {
+  animation: popoverOut 100ms ease-in both;
+}
+
+.tabPanel[data-state="active"] {
+  animation: panelIn 140ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.settingsTabPanel[data-state="active"] {
+  animation: settingsPanelIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.settingsBody {
+  transition: height 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settingsTabs {
+  position: relative;
+  isolation: isolate;
+}
+
+.settingsTabs [role="tab"][data-state="active"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+.settingsTabs::before {
+  content: "";
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: 4px;
+  width: calc((100% - 16px) / 3);
+  border-radius: 5px;
+  background: var(--canvas);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  z-index: -1;
+  transition: inset-inline-start 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.settingsTabs:has(:nth-child(2):is([aria-selected="true"], [aria-pressed="true"]))::before {
+  inset-inline-start: calc((100% + 8px) / 3);
+}
+
+.settingsTabs:has(:nth-child(3):is([aria-selected="true"], [aria-pressed="true"]))::before {
+  inset-inline-start: calc((200% + 4px) / 3);
+}
+
+.selectChevronAnimated > svg {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.selectChevronAnimated[data-state="open"] > svg {
+  transform: rotate(180deg);
+}
+
+@keyframes settingsPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes overlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlayOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dialogOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes popoverOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay[data-state],
+  .dialogContent[data-state],
+  .selectContent[data-state],
+  .tabPanel[data-state],
+  .settingsTabPanel[data-state],
+  .settingsBody,
+  .settingsTabs::before,
+  .selectChevronAnimated > svg {
+    animation: none !important;
+    transition: none !important;
+  }
+}

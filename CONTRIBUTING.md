@@ -39,6 +39,8 @@ To run unit tests for a single package:
 pnpm exec vitest run --project <core|renderer|source|wysiwyg|editor|react>
 ```
 
+[Raasta Notes](./apps/notes/README.md) lives in `apps/notes`. Start it with `pnpm --filter @raasta/notes dev`. Run its unit tests with `pnpm exec vitest run --project notes`. For browser tests, build it with `pnpm --filter @raasta/notes build`, then run `pnpm --filter @raasta/notes e2e`. Use `feat(notes): ...` or `fix(notes): ...` for Notes commits.
+
 The VS Code extension lives in `apps/vscode`. Test it with `pnpm --filter ./apps/vscode test` and `pnpm --filter ./apps/vscode e2e`, and build a `.vsix` with `bash scripts/bundle-vscode.sh`.
 
 ## Architecture & Engineering Contracts
@@ -48,7 +50,7 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 ## Code Rules
 
 - **English-only code and comments**: All code, identifiers, comments, logs, commit messages, and documentation must be written in English.
-- **Persian text scope**: Persian text is allowed **only** in i18n dictionaries (`packages/core/src/i18n/fa.ts`), test fixtures (`fixtures/`) and the Persian documentation (`apps/docs/fa/`). Keep English and Persian i18n keys in parity.
+- **Persian text scope**: Persian text is allowed **only** in i18n dictionaries (such as `packages/core/src/i18n/fa.ts` and `apps/notes/src/i18n/fa.ts`), test fixtures (`fixtures/`) and the Persian documentation (`apps/docs/fa/`). Keep English and Persian i18n keys in parity.
 - **Documentation in both languages**: When you change a page in `apps/docs`, change its Persian version in `apps/docs/fa` too. The tests compare their sections, code samples and links.
 - **Comments explain _why_, never _what_**: Keep comments rare and focused on invariants, browser quirks, or non-obvious rationale rather than restating the code.
 - **Strict ESM TypeScript**: All packages are strict TypeScript ESM modules. Keep framework dependencies confined to `@raasta/react`.
@@ -58,7 +60,7 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Describe user-visible behavior clearly because the release workflow uses these titles in the changelog. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon or a `BREAKING CHANGE:` footer and document how to migrate.
 
-The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. The VS Code extension has [its own version and release](./docs/RELEASING.md#vs-code-extension). Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
+The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. The VS Code extension has [its own version and release](./docs/RELEASING.md#vs-code-extension). Notes has its own version and [changelog](./apps/notes/CHANGELOG.md) and ships as a Docker image. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Pull request checklist
 

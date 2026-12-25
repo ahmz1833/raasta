@@ -7,7 +7,7 @@
 
 **Raasta is a framework-independent Markdown and MDX editor for English, Persian and multilingual documents.** Embed it in a CMS form, a documentation portal or a writing app. Your application owns the text, storage and component registry.
 
-[Quick start](#quick-start) · [Documentation](https://raastaeditor.ir/docs/) · [Try the Lab](https://raastaeditor.ir/lab/) · [VS Code extension](https://marketplace.visualstudio.com/items?itemName=ahmz1833.raasta) · [Open the QA Workbench](https://raastaeditor.ir/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
+[Quick start](#quick-start) · [Documentation](https://raastaeditor.ir/docs/) · [Try the Lab](https://raastaeditor.ir/lab/) · [Notes](./apps/notes/README.md) · [VS Code extension](https://marketplace.visualstudio.com/items?itemName=ahmz1833.raasta) · [Open the QA Workbench](https://raastaeditor.ir/workbench/) · [Download a release](https://github.com/ahmz1833/raasta/releases/latest) · [Changelog](./CHANGELOG.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/images/split-dark.png">
@@ -22,6 +22,10 @@
 - **A read-only view** with server or browser rendering, GFM, sanitized HTML, KaTeX, callouts and registered MDX components. Mermaid diagrams render in the browser. Server output keeps the code fence readable.
 
 Raasta preserves untouched blocks when you edit visually. An edited block can be reserialized. If invalid source prevents a visual switch, the controller returns diagnostics and keeps the original source open.
+
+## Write in Raasta Notes
+
+[Raasta Notes](./apps/notes/README.md) is a local-first Markdown app built with the Raasta editor. Keep notes in your browser or edit a local folder in a supported browser. You can also host the app with Docker.
 
 ## Use it in VS Code
 
