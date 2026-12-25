@@ -1,0 +1,9 @@
+minimumReleaseAgeExclude:
+  - "@raasta/core@0.9.1"
+  - "@raasta/editor@0.9.1"
+  - "@raasta/react@0.9.1"
+  - "@raasta/renderer@0.9.1"
+  - "@raasta/source@0.9.1"
+  - "@raasta/wysiwyg@0.9.1"
+overrides:
+  "micromark-extension-math>katex": "^0.19.1"

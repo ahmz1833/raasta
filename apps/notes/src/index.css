@@ -1,0 +1,194 @@
+/*
+ * Keep Raasta's `@layer raasta` styles above Tailwind preflight (`base`)
+ * and below utility overrides (`utilities`).
+ */
+@layer theme, base, components, raasta, utilities;
+
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@source ".";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --canvas: #ffffff;
+  --sidebar-bg: #f7f8f5;
+  --ink: #1e2824;
+  --ink-muted: #5d6a64;
+  --ink-subtle: #86918b;
+  --line: #e9ebe7;
+  --hover: #f1f3ef;
+  --surface: #f7f8f5;
+  --code-bg: #f4f5f2;
+  --green: #215c4e;
+  --green-soft: #edf4f1;
+  --on-accent: #ffffff;
+  --destructive: #b93232;
+  --destructive-foreground: #ffffff;
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: color-mix(in srgb, var(--ink-subtle) 42%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--ink-muted) 68%, transparent);
+  --radius: 0.375rem;
+}
+
+@theme inline {
+  --color-background: var(--canvas);
+  --color-foreground: var(--ink);
+  --color-card: var(--canvas);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--canvas);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--green);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--ink-muted);
+  --color-subtle: var(--ink-subtle);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--ink);
+  --color-accent-soft: var(--green-soft);
+  --color-accent-soft-foreground: var(--green);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--green);
+  --color-code: var(--code-bg);
+  --color-sidebar: var(--sidebar-bg);
+  --color-sidebar-foreground: var(--ink);
+  --color-sidebar-primary: var(--green);
+  --color-sidebar-primary-foreground: var(--on-accent);
+  --color-sidebar-accent: var(--hover);
+  --color-sidebar-accent-foreground: var(--ink);
+  --color-sidebar-border: var(--line);
+  --color-sidebar-ring: var(--green);
+
+  --font-sans: var(--family, system-ui, -apple-system, sans-serif);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  /* Preserve native modal centering reset by Tailwind preflight. */
+  dialog:modal {
+    margin: auto;
+  }
+
+  /* Prevent Tailwind preflight block-media rules from disrupting inline editor/reader content. */
+  :where(.rst-content, .rst-editor, .ProseMirror, .cm-editor) :where(img, svg) {
+    display: inline;
+  }
+
+  /* Keep native nested list markers. Raasta overrides task items separately. */
+  :where(.rst-content, .ProseMirror) :is(ul, ol) {
+    list-style: revert;
+  }
+
+  /* Align browser selection surface with the active Raasta theme. */
+  ::selection {
+    background-color: var(--green-soft, #edf4f1);
+    color: var(--ink, #1e2824);
+  }
+
+  /* Match native scrollbars to the active theme across light, dark, and custom palettes. */
+  @supports selector(::-webkit-scrollbar) {
+    *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    *::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+    }
+
+    *::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    *::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      min-width: 28px;
+      min-height: 28px;
+      background-color: var(--scrollbar-thumb);
+      background-clip: content-box;
+      border: 2px solid transparent;
+      border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover,
+    *::-webkit-scrollbar-thumb:active {
+      background-color: var(--scrollbar-thumb-hover);
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+  }
+}
+
+@keyframes collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes scrollbar-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes scrollbar-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Menus, sheets and disclosures must be usable without spatial movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

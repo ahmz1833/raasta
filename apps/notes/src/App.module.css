@@ -1,0 +1,470 @@
+.shell {
+  display: flex;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--canvas);
+  font: 14px/1.5 var(--family);
+  -webkit-font-smoothing: antialiased;
+  --doc-max: 780px;
+  --doc-pad: clamp(16px, 3.5vw, 32px);
+}
+
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
+
+.shell :focus-visible:where(:not(:global(.ProseMirror))) {
+  outline: 2px solid color-mix(in srgb, var(--green) 70%, transparent);
+  outline-offset: 2px;
+}
+
+.document {
+  --col-width: min(var(--doc-max), calc(100% - var(--doc-pad) * 2));
+}
+
+.document:has(:global(.rst-split)):not(:has(article)) {
+  --col-width: calc(100% - var(--doc-pad) * 2);
+}
+
+.title {
+  display: block;
+  flex: none;
+  width: var(--col-width);
+  height: auto;
+  min-width: 0;
+  margin: clamp(22px, 4.5vh, 44px) auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: 680 clamp(26px, 2.8vw, 34px)/1.28 var(--family);
+  letter-spacing: 0;
+  text-align: start;
+  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  outline: none;
+}
+
+.title:dir(ltr) {
+  letter-spacing: -0.022em;
+}
+
+.title::placeholder {
+  color: var(--ink-subtle);
+  font-weight: 600;
+}
+
+.title:focus-visible {
+  outline: none;
+}
+
+.metadata {
+  flex: none;
+  width: var(--col-width);
+  min-width: 0;
+  margin: 10px auto 0;
+}
+
+.metadata:empty {
+  display: none;
+}
+
+/* Editing surface (RaastaEditor) */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 14px;
+}
+
+.editor :global(.rst-editor) {
+  --rst-font-sans: var(--family);
+  --rst-bg: var(--canvas);
+  --rst-surface: var(--surface);
+  --rst-surface-2: var(--hover);
+  --rst-fg: var(--ink);
+  --rst-fg-muted: var(--ink-muted);
+  --rst-border: var(--line);
+  --rst-accent: var(--green);
+  --rst-accent-fg: var(--on-accent);
+  --rst-selection: var(--green-soft);
+  --rst-code-bg: var(--code-bg);
+  --rst-focus-ring: 0 0 0 2px var(--canvas), 0 0 0 4px rgba(33, 92, 78, 0.4);
+  --rst-content-max-width: var(--doc-max);
+  --rst-font-size: 1rem;
+  --rst-line-height: 1.85;
+  --rst-ui-font-size: 0.8125rem;
+  --rst-pad-inline: 0px;
+  --rst-pad-block: 20px;
+  --rst-radius: 6px;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--canvas);
+}
+
+.editor :global(.rst-editor):focus-within:not([data-fullscreen='true']) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Quiet toolbar aligned to the writing column edge */
+
+.editor :global(.rst-toolbar) {
+  width: var(--col-width);
+  margin-inline: auto;
+  padding: 4px 0 6px;
+  background: var(--canvas);
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.editor :global(.rst-toolbar-items) {
+  margin-inline-start: -5px;
+  gap: 1px;
+}
+
+.editor :global(.rst-toolbar-end) {
+  gap: 4px;
+}
+
+.editor :global(.rst-toolbar-btn),
+.editor :global(.rst-icon-btn) {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 5px;
+  color: var(--ink-muted);
+}
+
+.editor :global(.rst-toolbar-btn) :global(.rst-icon),
+.editor :global(.rst-icon-btn) :global(.rst-icon) {
+  width: 17px;
+  height: 17px;
+}
+
+.editor :global(.rst-toolbar-sep) {
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+.editor :global(.rst-mode-switch) {
+  padding: 2px;
+  gap: 1px;
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.editor :global(.rst-mode-btn) {
+  width: 28px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.editor :global(.rst-mode-btn) :global(.rst-icon) {
+  width: 14px;
+  height: 14px;
+}
+
+/* WYSIWYG mode */
+
+.editor :global(.rst-engine-host) > :global(.rst-wysiwyg) :global(.ProseMirror) {
+  width: var(--col-width);
+  max-width: none;
+  margin-inline: auto;
+  padding: 20px 0 clamp(4rem, 16vh, 9rem);
+}
+
+/* Standalone source mode */
+
+.editor :global(.rst-engine-host) > :global(.rst-source) {
+  height: 100%;
+}
+
+.editor :global(.rst-engine-host) > :global(.rst-source) :global(.cm-content) {
+  flex-shrink: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: calc(var(--doc-max) + var(--doc-pad) * 2);
+  margin-inline: auto;
+  padding: 18px var(--doc-pad) clamp(4rem, 16vh, 9rem);
+}
+
+.editor :global(.rst-engine-host) > :global(.rst-source) :global(.cm-line) {
+  padding-inline: 0;
+}
+
+.editor :global(.rst-source) :global(.cm-gutters) {
+  background: var(--canvas);
+  border-inline-end-color: var(--line);
+}
+
+/* Split mode */
+
+.editor :global(.rst-split) {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor :global(.rst-split-pane) {
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor :global(.rst-split-source) :global(.cm-content) {
+  padding: 18px 0 clamp(4rem, 16vh, 9rem);
+}
+
+.editor :global(.rst-split-source) :global(.cm-line) {
+  padding-inline: var(--doc-pad) clamp(14px, 2vw, 24px);
+}
+
+.editor :global(.rst-split-preview) :global(.rst-preview) {
+  padding-block: 18px clamp(4rem, 16vh, 9rem);
+  padding-inline: clamp(16px, 2vw, 24px) var(--doc-pad);
+}
+
+.editor :global(.rst-split-preview) :global(.rst-content) {
+  padding: 0;
+  max-width: var(--doc-max);
+  margin-inline: 0 auto;
+}
+
+.editor :global(.rst-split-divider) {
+  background-color: var(--line);
+}
+
+.editor :global(.rst-split-divider):hover,
+.editor :global(.rst-split)[data-dragging] :global(.rst-split-divider) {
+  background-color: color-mix(in srgb, var(--green) 55%, transparent);
+}
+
+.editor :global(.rst-split)[data-collapsed='true'] :global(.rst-split-tabs) {
+  padding: 4px var(--doc-pad);
+  background: var(--canvas);
+  border-block-end: 1px solid var(--line);
+}
+
+.editor :global(.rst-split)[data-collapsed='true'] :global(.rst-split-source) :global(.cm-line) {
+  padding-inline: var(--doc-pad);
+}
+
+.editor :global(.rst-split)[data-collapsed='true'] :global(.rst-split-preview) :global(.rst-preview) {
+  padding-inline: var(--doc-pad);
+}
+
+/* Reading view (Reading.tsx) */
+
+.document > article {
+  --rst-font-sans: var(--family);
+  --rst-bg: var(--canvas);
+  --rst-surface: var(--surface);
+  --rst-surface-2: var(--hover);
+  --rst-fg: var(--ink);
+  --rst-fg-muted: var(--ink-muted);
+  --rst-border: var(--line);
+  --rst-accent: var(--green);
+  --rst-code-bg: var(--code-bg);
+  --rst-font-size: 1rem;
+  --rst-line-height: 1.85;
+  --rst-content-max-width: var(--doc-max);
+  --rst-radius: 6px;
+  flex: none;
+  width: var(--col-width);
+  min-width: 0;
+  margin: 18px auto 0;
+  padding: 20px 0 clamp(4rem, 12vh, 7rem);
+  border-block-start: 1px solid var(--line);
+}
+
+.document > article :global(.rst-preview) {
+  overflow: visible;
+  position: static;
+}
+
+.document > article :global(.rst-preview) > :global(.rst-content) {
+  padding: 0;
+  max-width: none;
+}
+
+@media (max-width: 720px) {
+  .title {
+    margin-top: 18px;
+  }
+}
+.editor :global(.rst-editor)[data-theme] {
+  --rst-fg-muted: var(--ink-muted);
+  --rst-font-sans: var(--family);
+}
+.document article :global(.rst-content) {
+  font-family: var(--family);
+}
+
+/* Portaled workspace overlays and motion (<220ms, exponential ease-out) */
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlayFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheetInLeft {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetOutLeft {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes sheetInRight {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetOutRight {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes dialogPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes dialogPopOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.99);
+  }
+}
+
+@keyframes tooltipIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+:global([data-slot='sheet-overlay'][data-state='open']),
+:global([data-slot='command-overlay'][data-state='open']),
+:global([data-slot='alert-dialog-overlay'][data-state='open']) {
+  animation: overlayFadeIn 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:global([data-slot='sheet-overlay'][data-state='closed']),
+:global([data-slot='command-overlay'][data-state='closed']),
+:global([data-slot='alert-dialog-overlay'][data-state='closed']) {
+  animation: overlayFadeOut 130ms ease-in forwards;
+}
+
+:global([data-slot='sheet-content'][data-side='left'][data-state='open']) {
+  animation: sheetInLeft 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:global([data-slot='sheet-content'][data-side='left'][data-state='closed']) {
+  animation: sheetOutLeft 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+:global([data-slot='sheet-content'][data-side='right'][data-state='open']) {
+  animation: sheetInRight 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:global([data-slot='sheet-content'][data-side='right'][data-state='closed']) {
+  animation: sheetOutRight 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+:global([data-slot='command-content'][data-state='open']),
+:global([data-slot='alert-dialog-content'][data-state='open']) {
+  animation: dialogPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:global([data-slot='command-content'][data-state='closed']),
+:global([data-slot='alert-dialog-content'][data-state='closed']) {
+  animation: dialogPopOut 130ms ease-in forwards;
+}
+
+:global([data-slot='tooltip-content'][data-state='delayed-open']),
+:global([data-slot='tooltip-content'][data-state='instant-open']) {
+  animation: tooltipIn 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+:global([data-slot='sheet-content']) :focus-visible,
+:global([data-slot='command-content']) :focus-visible,
+:global([data-slot='alert-dialog-content']) :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--green) 70%, transparent);
+  outline-offset: 2px;
+}
+
+:global([data-slot='command-input']:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-slot='sheet-overlay']),
+  :global([data-slot='command-overlay']),
+  :global([data-slot='alert-dialog-overlay']),
+  :global([data-slot='sheet-content']),
+  :global([data-slot='command-content']),
+  :global([data-slot='alert-dialog-content']),
+  :global([data-slot='tooltip-content']) {
+    animation: none !important;
+  }
+}

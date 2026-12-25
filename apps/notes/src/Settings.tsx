@@ -1,0 +1,227 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { Direction } from 'radix-ui'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { LanguageContext, type Language, useT } from './i18n'
+import { useTheme } from './Themes'
+import { useFonts } from './Fonts'
+import s from './Settings.module.css'
+
+type LayoutDirection = 'ltr' | 'rtl'
+export const Preferences = createContext({
+  dark: false,
+  dir: 'ltr' as LayoutDirection,
+  openSettings: () => {},
+})
+
+const LOCAL_COPY: Record<Language, { general: string; description: string }> = {
+  en: {
+    general: 'General',
+    description: 'Configure language, layout direction, appearance, and fonts.',
+  },
+  fa: {
+    general: 'عمومی',
+    description: 'تنظیمات زبان، جهت چیدمان، ظاهر و فونت‌ها.',
+  },
+}
+
+function preference(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function Settings({ children }: { children: ReactNode }) {
+  const [lang, setLang] = useState<Language>(() => (preference('language') === 'fa' ? 'fa' : 'en'))
+  return (
+    <LanguageContext.Provider value={lang}>
+      <Appearance setLang={setLang}>{children}</Appearance>
+    </LanguageContext.Provider>
+  )
+}
+
+function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: Language) => void }) {
+  const lang = useContext(LanguageContext)
+  const t = useT()
+  const copy = LOCAL_COPY[lang]
+  const theme = useTheme(lang)
+  const fonts = useFonts(lang)
+  const [direction, setDirection] = useState(() => preference('direction') || 'auto')
+  const dir: LayoutDirection =
+    direction === 'ltr' || direction === 'rtl' ? direction : lang === 'fa' ? 'rtl' : 'ltr'
+  const [open, setOpen] = useState(false)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const langId = useId()
+  const dirId = useId()
+
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.lang = lang
+    root.dir = dir
+    root.classList.toggle('dark', theme.dark)
+    root.style.colorScheme = theme.dark ? 'dark' : 'light'
+    root.style.setProperty('--family', fonts.family)
+    root.style.setProperty('--font-sans', fonts.family)
+    root.style.fontFamily = fonts.family
+
+    for (const [key, value] of Object.entries(theme.style)) {
+      if (key.startsWith('--') && value != null) {
+        root.style.setProperty(key, String(value))
+      }
+    }
+  }, [lang, dir, theme.dark, theme.style, fonts.family])
+
+  useEffect(() => {
+    document.title = t('Raasta Notes')
+    try {
+      localStorage.setItem('language', lang)
+      localStorage.setItem('direction', direction)
+    } catch {
+      /* Keep preferences in memory. */
+    }
+  }, [lang, direction, t])
+
+  const openSettings = useCallback(() => {
+    const active = document.activeElement
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null
+    setOpen(true)
+  }, [])
+
+  const preferences = useMemo(
+    () => ({ dark: theme.dark, dir, openSettings }),
+    [theme.dark, dir, openSettings],
+  )
+
+  return (
+    <Direction.Provider dir={dir}>
+      <TooltipProvider delayDuration={350} skipDelayDuration={120}>
+      <Preferences.Provider value={preferences}>
+        {children}
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent
+            showCloseButton={false}
+            dir={dir}
+            lang={lang}
+            className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0"
+            onCloseAutoFocus={(e) => {
+              const opener = openerRef.current
+              openerRef.current = null
+              if (opener?.isConnected) {
+                e.preventDefault()
+                opener.focus()
+                return
+              }
+              const fallback = document.querySelector<HTMLElement>(
+                `button[aria-label="${t('Toggle notes')}"]`,
+              )
+              if (fallback?.isConnected) {
+                e.preventDefault()
+                fallback.focus()
+              }
+            }}
+          >
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-solid border-border bg-background px-5 py-3.5 max-[500px]:px-3.5">
+              <div className="min-w-0">
+                <DialogTitle className="truncate">{t('Settings')}</DialogTitle>
+                <DialogDescription className="sr-only">{copy.description}</DialogDescription>
+              </div>
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('Close settings')}
+                  className="size-8 shrink-0 rounded-md border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  <X className="size-4" aria-hidden="true" />
+                </Button>
+              </DialogClose>
+            </header>
+
+            <Tabs defaultValue="general" className="flex min-h-0 flex-1 flex-col gap-0">
+              <div className="shrink-0 bg-background px-5 pt-3.5 pb-3 max-[500px]:px-3.5">
+                <TabsList aria-label={t('Settings')}>
+                  <TabsTrigger value="general">{copy.general}</TabsTrigger>
+                  <TabsTrigger value="appearance">{t('Appearance')}</TabsTrigger>
+                  <TabsTrigger value="fonts">{t('Fonts')}</TabsTrigger>
+                </TabsList>
+              </div>
+
+              <div
+                className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pb-6 max-[500px]:px-3.5"
+              >
+                <TabsContent value="general" className="pt-1">
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor={langId} className="text-xs font-medium text-muted-foreground">
+                        {t('Language')}
+                      </Label>
+                      <Select value={lang} onValueChange={(v) => setLang(v as Language)}>
+                        <SelectTrigger id={langId} className="w-full min-w-0">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="en">English</SelectItem>
+                          <SelectItem value="fa">فارسی</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid min-w-0 gap-1.5">
+                      <Label htmlFor={dirId} className="text-xs font-medium text-muted-foreground">
+                        {t('Layout direction')}
+                      </Label>
+                      <Select value={direction} onValueChange={setDirection}>
+                        <SelectTrigger id={dirId} className="w-full min-w-0">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">{t('Automatic')}</SelectItem>
+                          <SelectItem value="ltr">{t('Left to right')}</SelectItem>
+                          <SelectItem value="rtl">{t('Right to left')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="appearance" className="pt-1">
+                  {theme.panel}
+                </TabsContent>
+
+                <TabsContent value="fonts" className="pt-1">
+                  {fonts.panel}
+                </TabsContent>
+              </div>
+            </Tabs>
+          </DialogContent>
+        </Dialog>
+      </Preferences.Provider>
+      </TooltipProvider>
+    </Direction.Provider>
+  )
+}

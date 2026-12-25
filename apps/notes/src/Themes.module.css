@@ -1,0 +1,28 @@
+.colorInput {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  overflow: hidden;
+}
+
+.colorInput::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colorInput::-webkit-color-swatch {
+  border: 0;
+}
+
+.colorInput::-moz-color-swatch {
+  border: 0;
+}
+
+.dangerHover:hover {
+  color: #b42318;
+  color: light-dark(#b42318, #ff8f85);
+}
