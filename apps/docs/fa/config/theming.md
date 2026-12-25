@@ -29,6 +29,8 @@ editor.updateOptions({ theme: "dark" });
 | `--rst-bg`، `--rst-fg`                           | پس‌زمینه و متن                     |
 | `--rst-fg-muted`                                 | متن کم‌رنگ‌تر                      |
 | `--rst-surface`، `--rst-surface-2`               | نوار ابزار، منوها و حالت hover     |
+| `--rst-bar-bg`                                   | فقط نوار ابزار و نوار وضعیت        |
+| `--rst-gutter-bg`                                | فقط شمارهٔ سطرها                    |
 | `--rst-border`                                   | خط‌های دور                         |
 | `--rst-accent`، `--rst-accent-fg`                | موردهای فعال و متن روی آن‌ها       |
 | `--rst-danger`، `--rst-warning`، `--rst-success` | رنگ‌های وضعیت                      |
