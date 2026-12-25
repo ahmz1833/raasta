@@ -27,6 +27,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.96.0",
+    "nullik-font": "1.0.0",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

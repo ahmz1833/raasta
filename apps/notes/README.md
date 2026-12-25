@@ -14,10 +14,12 @@ Use HTTPS or localhost. Let the first online visit finish caching the app before
 
 Use **+** beside Files to create notes or folders. Drag a note onto a folder to move it. Use tags and search to filter the list. Open Settings to change the language, sidebar direction, theme or fonts.
 
-| Action | Windows and Linux | macOS |
-| --- | --- | --- |
-| Find and open a note | Ctrl+P | Cmd+P |
-| Toggle reading view | Ctrl+Alt+V | Cmd+Option+V |
+| Action               | Windows and Linux | macOS        |
+| -------------------- | ----------------- | ------------ |
+| Find and open a note | Ctrl+P            | Cmd+P        |
+| Toggle reading view  | Ctrl+Alt+V        | Cmd+Option+V |
+
+In **Settings → Fonts**, add and reorder fonts separately for normal text and code. The first font that supports each character wins. Select a built-in font while online to keep it available offline. You can also use installed fonts or upload WOFF2, WOFF or TTF files.
 
 ## Run with Docker
 
