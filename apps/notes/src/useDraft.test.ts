@@ -83,7 +83,7 @@ vi.mock('react', () => ({
     const i = cursor++
     if (!slots[i]) slots[i] = { value: typeof init === 'function' ? (init as () => T)() : init }
     const setState = (next: T | ((prev: T) => T)) => {
-      slots[i].value = typeof next === 'function' ? (next as (prev: T) => T)(slots[i].value as T) : next
+      slots[i]!.value = typeof next === 'function' ? (next as (prev: T) => T)(slots[i]!.value as T) : next
     }
     return [slots[i].value as T, setState] as const
   },

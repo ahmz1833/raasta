@@ -22,6 +22,7 @@ export default defineConfig({
       pkg("editor", "jsdom"),
       pkg("react", "jsdom"),
       { test: { name: "docs", root: "apps/docs", include: ["*.test.ts"] } },
+      { test: { name: "notes", root: "apps/notes", include: ["src/**/*.test.ts"] } },
       "apps/vscode",
     ],
   },

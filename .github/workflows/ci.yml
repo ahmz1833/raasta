@@ -97,9 +97,6 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Run Notes unit tests
-        run: pnpm --filter raasta-notes test
-
       - name: Test release tooling
         run: pnpm release:test
 
@@ -280,32 +277,48 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
         with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
+          node-version: 22
           cache: pnpm
-      - run: pnpm --filter raasta-notes install --frozen-lockfile --prefer-offline
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
       - name: Build Notes image
         run: |
           docker build --tag raasta-notes:ci \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" apps/notes
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -f apps/notes/Dockerfile .
       - name: Test the container in Chromium
         env:
+          PLAYWRIGHT_HTML_OPEN: never
           NOTES_CONTAINER_URL: http://127.0.0.1:4187
         run: |
-          pnpm --filter raasta-notes exec playwright install --with-deps chromium
+          pnpm --filter @raasta/notes exec playwright install --with-deps chromium
           docker run -d --name notes -p 127.0.0.1:4187:80 raasta-notes:ci
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 "$NOTES_CONTAINER_URL/" | grep -q '<title>Raasta Notes</title>'
-          pnpm --filter raasta-notes e2e
+          pnpm --filter @raasta/notes e2e --reporter=github,html
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-notes
+          path: apps/notes/playwright-report/
+          retention-days: 14
+          if-no-files-found: warn
       - name: Save tested image
         if: inputs.upload-notes-image
         run: docker save -o notes.tar raasta-notes:ci
-      - uses: actions/upload-artifact@v7
+      - name: Upload tested image
+        uses: actions/upload-artifact@v7
         if: inputs.upload-notes-image
         with:
           name: notes-image

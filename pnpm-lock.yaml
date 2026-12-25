@@ -248,12 +248,33 @@ importers:
 
   apps/notes:
     dependencies:
+      '@fontsource-variable/estedad':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/fira-code':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/source-serif-4':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/vazirmatn':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/parastoo':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@raasta/react':
-        specifier: 0.9.1
-        version: 0.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: workspace:*
+        version: link:../../packages/react
       '@raasta/renderer':
-        specifier: 0.9.1
-        version: 0.9.1
+        specifier: workspace:*
+        version: link:../../packages/renderer
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -1866,14 +1887,26 @@ packages:
   '@fontsource-variable/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
 
+  '@fontsource-variable/estedad@5.3.1':
+    resolution: {integrity: sha512-ptid7RLa0QOhh4h9rDdtgQB1YDMX1R28kDbQ9dsoXxmmWZMlMMsbtXBbZ45USBWZmXQkIDhGtxzC8K6+eJGOvQ==}
+
+  '@fontsource-variable/fira-code@5.3.1':
+    resolution: {integrity: sha512-oAo260uOuppbU9jM3fHISk7EFMiV2Rl9s1Lfd5NGVS9yJIUAjdtraTTz1iCL/glrum7T8oWOuiqj2MnoSdBIrg==}
+
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
+  '@fontsource-variable/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
+
   '@fontsource-variable/vazirmatn@5.3.1':
     resolution: {integrity: sha512-xchDk3DMPwF9kN3YiGnj7sVgc6SwHxtsbdYijPyBX9S6O24lw+SNt4EdUZkBABy9RyMPRBPqp5x0CwdUgIbZqg==}
+
+  '@fontsource/parastoo@5.3.1':
+    resolution: {integrity: sha512-0xg5ZY2TLyfjTI5aGCdrFL0RsLZtpbEoFEbkK3jQe6XAxGlsdG0Qql5dZbqs7fd4huo0KZ7tAedhgOpLZs66jQ==}
 
   '@fontsource/vazirmatn@5.3.1':
     resolution: {integrity: sha512-FLDgsKsNRbybRT36LLUfHra3EOWqMM5ZFhnjEdZSmWmXtGq6k/ZtHqUhxQHu2ZajjSiQK9x/XGmtmk45dDkHqA==}
@@ -2500,27 +2533,6 @@ packages:
     resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
-
-  '@raasta/core@0.9.1':
-    resolution: {integrity: sha512-SsqbfvbBtugeM5U69qRNTb8g/YHUoV1LWQuX3qMJT2iiqzkQitjD9pyH69SsH/wmGp84AvciD6La/FGykwaH4Q==}
-
-  '@raasta/editor@0.9.1':
-    resolution: {integrity: sha512-gyC7eRST7ifaAPfBk7EhCZWnrzXSBcFzSluzLvU3oYIe3WNvvpF4iek4s0Jku/Q+8cFVjrQS9T83Roc6/fTviw==}
-
-  '@raasta/react@0.9.1':
-    resolution: {integrity: sha512-b39JCiNYsIskbSZ5mR5klj7FhsdimtNoCCRXMj/IVeqrVO+kKLGMMRmnxQneVL2rDFH3bE+T9Gqxl+vsErcNGQ==}
-    peerDependencies:
-      react: '>=18'
-      react-dom: '>=18'
-
-  '@raasta/renderer@0.9.1':
-    resolution: {integrity: sha512-fwOG+45pPvbXvG5sF0Sq96vh4TxXXAnFSA/sip/6p0CkxndwQVyyybfE5m15/FbswB7P456RSSK43eK9/xFS3Q==}
-
-  '@raasta/source@0.9.1':
-    resolution: {integrity: sha512-7qbGnfYvtO9tPb+n25ULQZEnJ4a1I/yKJOXoT+5X1LF6KR56I2zRYB973CZfTEkKqv0XGgQdmNe/9EMetx3Tkw==}
-
-  '@raasta/wysiwyg@0.9.1':
-    resolution: {integrity: sha512-hyi2SJ+0+eb5TYX5GANAfOBVroaHi/gSq8+P7lPiZQ+e9NQtC5h4wkAX1Ounu9D1hvQ3gPNlfH0ePIiXa73DzQ==}
 
   '@radix-ui/react-accessible-icon@1.2.5':
     resolution: {integrity: sha512-nonjeuvOCXAQ/exO4DX9T+Hm5m/vyfREkJgqe9d0f/LvsLWFYniMecJT41SnstkEgKwAgrmJoucyBtM+8RIZKg==}
@@ -7717,11 +7729,19 @@ snapshots:
 
   '@fontsource-variable/bricolage-grotesque@5.3.2': {}
 
+  '@fontsource-variable/estedad@5.3.1': {}
+
+  '@fontsource-variable/fira-code@5.3.1': {}
+
   '@fontsource-variable/inter@5.3.2': {}
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
+  '@fontsource-variable/source-serif-4@5.3.2': {}
+
   '@fontsource-variable/vazirmatn@5.3.1': {}
+
+  '@fontsource/parastoo@5.3.1': {}
 
   '@fontsource/vazirmatn@5.3.1': {}
 
@@ -8226,159 +8246,6 @@ snapshots:
   '@playwright/test@1.66.1':
     dependencies:
       playwright: 1.66.1
-
-  '@raasta/core@0.9.1':
-    dependencies:
-      '@codemirror/lang-css': 6.3.1
-      '@codemirror/lang-html': 6.4.12
-      '@codemirror/lang-javascript': 6.2.5
-      '@codemirror/lang-json': 6.0.2
-      '@codemirror/lang-markdown': 6.5.3
-      '@codemirror/lang-php': 6.0.2
-      '@codemirror/lang-python': 6.2.1
-      '@codemirror/language': 6.13.1
-      '@codemirror/legacy-modes': 6.5.5
-      '@lezer/highlight': 1.2.5
-      '@types/hast': 3.0.5
-      '@types/mdast': 4.0.4
-      '@types/unist': 3.0.3
-      estree-util-is-identifier-name: 3.0.0
-      mdast-util-from-markdown: 2.1.0
-      mdast-util-frontmatter: 2.0.1
-      mdast-util-gfm: 3.1.0
-      mdast-util-gfm-autolink-literal: 2.1.2
-      mdast-util-math: 3.0.0
-      mdast-util-mdx: 3.0.0
-      mdast-util-mdx-jsx: 3.2.2
-      mdast-util-to-markdown: 2.2.6
-      micromark: 4.0.3
-      micromark-extension-frontmatter: 2.0.0
-      micromark-extension-gfm: 3.0.0
-      micromark-extension-math: 3.1.0
-      micromark-extension-mdx-jsx: 3.0.2
-      micromark-extension-mdx-md: 2.0.0
-      micromark-extension-mdxjs: 3.0.0
-      micromark-util-types: 2.0.3
-      remark-gfm: 4.0.1
-      remark-math: 6.0.0
-      remark-mdx: 3.1.1
-      remark-parse: 11.0.0
-      remark-stringify: 11.0.0
-      unified: 11.0.5
-      unist-util-position: 5.0.0
-      unist-util-visit: 5.2.0
-      vfile: 6.0.3
-      vfile-message: 4.0.4
-    transitivePeerDependencies:
-      - supports-color
-
-  '@raasta/editor@0.9.1':
-    dependencies:
-      '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.2
-      '@codemirror/lang-html': 6.4.12
-      '@codemirror/lang-javascript': 6.2.5
-      '@codemirror/lang-markdown': 6.5.3
-      '@codemirror/language': 6.13.1
-      '@codemirror/lint': 6.9.8
-      '@codemirror/search': 6.7.3
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
-      '@lezer/common': 1.5.7
-      '@lezer/highlight': 1.2.5
-      '@lezer/markdown': 1.8.3
-      '@raasta/core': 0.9.1
-      '@raasta/renderer': 0.9.1
-      '@raasta/source': 0.9.1
-      '@raasta/wysiwyg': 0.9.1
-      '@types/mdast': 4.0.4
-      katex: 0.19.1
-      prosemirror-state: 1.4.4
-      prosemirror-view: 1.44.4
-    transitivePeerDependencies:
-      - supports-color
-
-  '@raasta/react@0.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@raasta/core': 0.9.1
-      '@raasta/editor': 0.9.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    transitivePeerDependencies:
-      - supports-color
-
-  '@raasta/renderer@0.9.1':
-    dependencies:
-      '@raasta/core': 0.9.1
-      '@types/hast': 3.0.5
-      '@types/katex': 0.16.8
-      '@types/mdast': 4.0.4
-      hast-util-from-html: 2.1.0
-      hast-util-raw: 9.2.2
-      hast-util-sanitize: 5.0.2
-      hast-util-to-dom: 4.1.0
-      hast-util-to-html: 9.0.7
-      hastscript: 9.0.3
-      katex: 0.19.1
-      mdast-util-to-hast: 13.2.2
-      mermaid: 13.0.0
-      unist-util-visit: 5.2.0
-    transitivePeerDependencies:
-      - supports-color
-
-  '@raasta/source@0.9.1':
-    dependencies:
-      '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.2
-      '@codemirror/lang-markdown': 6.5.3
-      '@codemirror/language': 6.13.1
-      '@codemirror/lint': 6.9.8
-      '@codemirror/search': 6.7.3
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
-      '@lezer/common': 1.5.7
-      '@lezer/highlight': 1.2.5
-      '@lezer/markdown': 1.8.3
-      '@raasta/core': 0.9.1
-      '@types/mdast': 4.0.4
-    transitivePeerDependencies:
-      - supports-color
-
-  '@raasta/wysiwyg@0.9.1':
-    dependencies:
-      '@codemirror/autocomplete': 6.20.4
-      '@codemirror/commands': 6.11.2
-      '@codemirror/lang-html': 6.4.12
-      '@codemirror/lang-javascript': 6.2.5
-      '@codemirror/lang-markdown': 6.5.3
-      '@codemirror/language': 6.13.1
-      '@codemirror/lint': 6.9.8
-      '@codemirror/search': 6.7.3
-      '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.3
-      '@lezer/common': 1.5.7
-      '@lezer/highlight': 1.2.5
-      '@lezer/markdown': 1.8.3
-      '@raasta/core': 0.9.1
-      '@raasta/renderer': 0.9.1
-      '@types/katex': 0.16.8
-      '@types/mdast': 4.0.4
-      '@types/unist': 3.0.3
-      katex: 0.19.1
-      prosemirror-commands: 1.7.2
-      prosemirror-dropcursor: 1.8.4
-      prosemirror-gapcursor: 1.4.1
-      prosemirror-history: 1.5.3
-      prosemirror-inputrules: 1.7.0
-      prosemirror-keymap: 1.2.3
-      prosemirror-model: 1.25.13
-      prosemirror-schema-list: 1.6.1
-      prosemirror-state: 1.4.4
-      prosemirror-tables: 1.8.5
-      prosemirror-transform: 1.13.0
-      prosemirror-view: 1.44.4
-    transitivePeerDependencies:
-      - supports-color
 
   '@radix-ui/react-accessible-icon@1.2.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
