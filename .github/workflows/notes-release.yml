@@ -1,7 +1,13 @@
-name: Release Notes Docker image
+name: Release Notes
 
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
 
 concurrency:
   group: raasta-production-release
@@ -18,24 +24,72 @@ jobs:
       upload-notes-image: true
 
   publish:
-    name: Publish Notes to GitHub Container Registry
+    name: Publish GitHub release
     needs: verify
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Determine version and collect release notes
+        id: plan
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: node scripts/release.mjs --target=notes --write --bump="$BUMP"
+      - name: Push version and tag together, then publish the release
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: bash scripts/publish-notes-release.sh "$VERSION"
+
+  ghcr:
+    name: Publish Notes to GitHub Container Registry
+    needs: publish
+    if: needs.publish.outputs.version != ''
+    runs-on: ubuntu-latest
+    environment: notes
     permissions:
       contents: read
       packages: write
+    env:
+      ENABLED: ${{ vars.GHCR_PUBLISH_ENABLED }}
     steps:
+      - name: Report that registry publishing is turned off
+        if: env.ENABLED != 'true'
+        run: echo '::warning::GHCR_PUBLISH_ENABLED is not true, so the image was not published.'
       - uses: actions/download-artifact@v8
+        if: env.ENABLED == 'true'
         with:
           name: notes-image
       - name: Publish tested image
+        if: env.ENABLED == 'true'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.publish.outputs.version }}
         run: |
           docker load -i notes.tar
           image="ghcr.io/${GITHUB_REPOSITORY,,}-notes"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker tag raasta-notes:ci "$image:sha-$GITHUB_SHA"
-          docker tag raasta-notes:ci "$image:latest"
-          docker push "$image:sha-$GITHUB_SHA"
-          docker push "$image:latest"
+          docker tag raasta-notes:ci "$image:$VERSION"
+          docker push "$image:$VERSION"
+
+          # Reruns of older releases must leave the latest image tag in place.
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/notes-v" \
+            --jq '.[] | .ref | select(test("^refs/tags/notes-v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("refs/tags/notes-v")' \
+            | sort -V | tail -n 1)"
+          [[ -n "$newest" ]]
+          if [[ "$VERSION" == "$newest" ]]; then
+            docker tag raasta-notes:ci "$image:latest"
+            docker push "$image:latest"
+          fi
