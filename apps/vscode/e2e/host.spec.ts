@@ -310,3 +310,29 @@ test("an untrusted workspace can be edited, and code in MDX never runs", async (
   await bench.page.keyboard.type("!");
   await expect.poll(async () => (await bench.document("a.mdx"))!.text).toContain("End!");
 });
+
+test("the bars and line numbers do not take the color of pop-ups", async ({ launch }) => {
+  const bench = await launch({
+    files: { "a.md": "one\n" },
+    settings: {
+      "workbench.colorCustomizations": {
+        "editor.background": "#101010",
+        "editorGutter.background": "#202020",
+        "editorWidget.background": "#ff0000",
+      },
+    },
+  });
+  const view = await bench.open("a.md");
+  await view.setMode("split");
+  const backgrounds = await view.frame.evaluate(() =>
+    [".rst-toolbar", ".rst-statusbar", ".cm-gutters"].map((selector) => {
+      const style = getComputedStyle(document.querySelector(selector)!);
+      return style.backgroundImage === "none" ? style.backgroundColor : style.backgroundImage;
+    }),
+  );
+  expect(backgrounds).toEqual([
+    "rgb(16, 16, 16)",
+    "rgb(16, 16, 16)",
+    "linear-gradient(rgb(32, 32, 32), rgb(32, 32, 32))",
+  ]);
+});

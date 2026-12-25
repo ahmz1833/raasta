@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
+- Theming: `--rst-bar-bg` colors the toolbar and status bar, and `--rst-gutter-bg` the line numbers. Without them, both use `--rst-surface` as before. `VSCODE_THEME` sets them to VS Code's editor and line number backgrounds.
 
 ## [v0.9.1](https://github.com/ahmz1833/raasta/releases/tag/v0.9.1) — 2026-12-23
 

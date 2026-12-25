@@ -65,7 +65,9 @@ export const sourceTheme = EditorView.theme({
   },
   ".cm-gutters": {
     direction: "inherit",
-    backgroundColor: "var(--rst-surface, #f9fafb)",
+    // The color may be translucent, but text that scrolls sideways must not show through.
+    "--_gutter-bg": "var(--rst-gutter-bg, var(--rst-surface, #f9fafb))",
+    background: "linear-gradient(var(--_gutter-bg), var(--_gutter-bg)) var(--rst-bg, #fff)",
     color: muted,
     border: "none",
     borderInlineEnd: "1px solid var(--rst-border, #e5e7eb)",

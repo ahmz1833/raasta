@@ -116,7 +116,7 @@ ${LIGHT}
   gap: 4px;
   padding: 6px 8px;
   border-block-end: 1px solid var(--rst-border);
-  background: var(--rst-surface);
+  background: var(--rst-bar-bg, var(--rst-surface));
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
   font-size: var(--rst-ui-font-size);
@@ -475,7 +475,7 @@ ${LIGHT}
   gap: 2px;
   padding: 4px 8px;
   border-block-end: 1px solid var(--rst-border);
-  background: var(--rst-surface);
+  background: var(--rst-bar-bg, var(--rst-surface));
 }
 .rst-split-tab {
   flex: 1;
@@ -551,7 +551,7 @@ ${LIGHT}
   min-height: 28px;
   padding: 2px 10px;
   border-block-start: 1px solid var(--rst-border);
-  background: var(--rst-surface);
+  background: var(--rst-bar-bg, var(--rst-surface));
   color: var(--rst-fg-muted);
   font-size: 0.75rem;
   border-end-start-radius: inherit;
@@ -745,6 +745,9 @@ export const VSCODE_THEME: Record<string, string> = {
   // The side bar may be dark next to a light editor, so its background does not suit the editor's text color.
   surface: "--vscode-editorWidget-background",
   "surface-2": "--vscode-list-hoverBackground",
+  // VS Code gives the bars around an editor and its line numbers their own colors, not that of floating widgets.
+  "bar-bg": "--vscode-editor-background",
+  "gutter-bg": "--vscode-editorGutter-background",
   fg: "--vscode-editor-foreground",
   "fg-muted": "--vscode-descriptionForeground",
   // Many themes give panel borders the color of the background, where lines of a table would vanish.
