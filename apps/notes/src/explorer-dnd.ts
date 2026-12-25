@@ -1,50 +1,47 @@
-import { ancestors, type Folder } from './organization'
-import type { Note } from './db'
+import { ancestors, type Folder } from "./organization";
+import type { Note } from "./db";
 
-export const EXPLORER_DRAG_MIME = 'application/x-raasta-explorer-item'
-export const ROOT_DROP_ID = '__root__'
+export const EXPLORER_DRAG_MIME = "application/x-raasta-explorer-item";
+export const ROOT_DROP_ID = "__root__";
 
-export type DragItem = { kind: 'note'; id: string } | { kind: 'folder'; id: string }
+export type DragItem = { kind: "note"; id: string } | { kind: "folder"; id: string };
 
 export function serializeDragItem(item: DragItem): string {
-  return JSON.stringify(item)
+  return JSON.stringify(item);
 }
 
 export function parseDragItem(raw: string): DragItem | null {
-  if (!raw) return null
+  if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as unknown
+    const parsed = JSON.parse(raw) as unknown;
     if (
       parsed &&
-      typeof parsed === 'object' &&
-      'kind' in parsed &&
-      'id' in parsed &&
-      (parsed.kind === 'note' || parsed.kind === 'folder') &&
-      typeof parsed.id === 'string' &&
+      typeof parsed === "object" &&
+      "kind" in parsed &&
+      "id" in parsed &&
+      (parsed.kind === "note" || parsed.kind === "folder") &&
+      typeof parsed.id === "string" &&
       parsed.id.length > 0
     ) {
-      return { kind: parsed.kind, id: parsed.id }
+      return { kind: parsed.kind, id: parsed.id };
     }
   } catch {
-    return null
+    return null;
   }
-  return null
+  return null;
 }
 
 export function hasInternalDragType(dataTransfer: DataTransfer | null): boolean {
-  if (!dataTransfer) return false
-  return Array.from(dataTransfer.types).includes(EXPLORER_DRAG_MIME)
+  if (!dataTransfer) return false;
+  return Array.from(dataTransfer.types).includes(EXPLORER_DRAG_MIME);
 }
 
-export function readDragItem(
-  dataTransfer: DataTransfer | null,
-  fallback: DragItem | null,
-): DragItem | null {
+export function readDragItem(dataTransfer: DataTransfer | null, fallback: DragItem | null): DragItem | null {
   if (dataTransfer) {
-    const parsed = parseDragItem(dataTransfer.getData(EXPLORER_DRAG_MIME))
-    if (parsed) return parsed
+    const parsed = parseDragItem(dataTransfer.getData(EXPLORER_DRAG_MIME));
+    if (parsed) return parsed;
   }
-  return fallback
+  return fallback;
 }
 
 export function canDropExplorerItem(
@@ -53,23 +50,23 @@ export function canDropExplorerItem(
   folders: Folder[],
   notes: Note[],
 ): boolean {
-  if (!item) return false
-  if (targetFolderId && !folders.some((f) => f.id === targetFolderId)) return false
+  if (!item) return false;
+  if (targetFolderId && !folders.some((f) => f.id === targetFolderId)) return false;
 
-  if (item.kind === 'note') {
-    const note = notes.find((n) => n.id === item.id)
-    if (!note) return false
-    return (note.folderId ?? '') !== targetFolderId
+  if (item.kind === "note") {
+    const note = notes.find((n) => n.id === item.id);
+    if (!note) return false;
+    return (note.folderId ?? "") !== targetFolderId;
   }
 
-  const folder = folders.find((f) => f.id === item.id)
-  if (!folder) return false
-  if (folder.id === targetFolderId) return false
-  if ((folder.parentId ?? '') === targetFolderId) return false
+  const folder = folders.find((f) => f.id === item.id);
+  if (!folder) return false;
+  if (folder.id === targetFolderId) return false;
+  if ((folder.parentId ?? "") === targetFolderId) return false;
   if (targetFolderId && ancestors(folders, targetFolderId).some((a) => a.id === folder.id)) {
-    return false
+    return false;
   }
-  return true
+  return true;
 }
 
 export function getValidFolderTargets(
@@ -78,7 +75,7 @@ export function getValidFolderTargets(
   notes: Note[],
 ): { includeRoot: boolean; folders: Folder[] } {
   return {
-    includeRoot: canDropExplorerItem(item, '', folders, notes),
+    includeRoot: canDropExplorerItem(item, "", folders, notes),
     folders: folders.filter((f) => canDropExplorerItem(item, f.id, folders, notes)),
-  }
+  };
 }

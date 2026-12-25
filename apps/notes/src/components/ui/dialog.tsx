@@ -1,34 +1,34 @@
-import * as React from 'react'
-import { Dialog as DialogPrimitive } from 'radix-ui'
-import { X } from 'lucide-react'
+import * as React from "react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { X } from "lucide-react";
 
-import { cn } from '@/lib/utils'
-import motion from '@/Settings.module.css'
+import { cn } from "@/lib/utils";
+import motion from "@/Settings.module.css";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
 }
 
 function DialogTrigger({ ...props }: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
 }
 
 function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
 }
 
 function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(motion.overlay, 'fixed inset-0 z-50 bg-black/42 backdrop-blur-[2px]', className)}
+      className={cn(motion.overlay, "fixed inset-0 z-50 bg-black/42 backdrop-blur-[2px]", className)}
       {...props}
     />
-  )
+  );
 }
 
 function DialogContent({
@@ -37,7 +37,7 @@ function DialogContent({
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  showCloseButton?: boolean
+  showCloseButton?: boolean;
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -47,7 +47,7 @@ function DialogContent({
         className={cn(
           motion.dialog,
           motion.dialogContent,
-          'fixed top-1/2 left-1/2 z-50 grid w-[min(540px,92vw)] max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-[14px] border border-solid border-border bg-background p-5 font-sans text-sm text-foreground shadow-[0_18px_50px_-12px_rgb(0_0_0_/_0.26)] outline-none',
+          "fixed top-1/2 left-1/2 z-50 grid w-[min(540px,92vw)] max-w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-[14px] border border-solid border-border bg-background p-5 font-sans text-sm text-foreground shadow-[0_18px_50px_-12px_rgb(0_0_0_/_0.26)] outline-none",
           className,
         )}
         {...props}
@@ -64,53 +64,41 @@ function DialogContent({
         )}
       </DialogPrimitive.Content>
     </DialogPortal>
-  )
+  );
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn('flex flex-col gap-1.5 text-start', className)}
-      {...props}
-    />
-  )
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="dialog-header" className={cn("flex flex-col gap-1.5 text-start", className)} {...props} />;
 }
 
-function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
+function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
       {...props}
     />
-  )
+  );
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn(
-        'text-base leading-none font-semibold tracking-[-0.015em] text-foreground',
-        className,
-      )}
+      className={cn("text-base leading-none font-semibold tracking-[-0.015em] text-foreground", className)}
       {...props}
     />
-  )
+  );
 }
 
-function DialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn('text-xs text-muted-foreground', className)}
+      className={cn("text-xs text-muted-foreground", className)}
       {...props}
     />
-  )
+  );
 }
 
 export {
@@ -124,4 +112,4 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
-}
+};

@@ -4,8 +4,8 @@
  */
 @layer theme, base, components, raasta, utilities;
 
-@import 'tailwindcss' source(none);
-@import 'tw-animate-css';
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
 @source ".";
 
 @custom-variant dark (&:is(.dark *));

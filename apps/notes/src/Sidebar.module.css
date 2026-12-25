@@ -12,7 +12,7 @@ input.searchInput:focus-visible {
   transform: rotate(180deg);
 }
 
-.row button[aria-expanded='true'] .chevron {
+.row button[aria-expanded="true"] .chevron {
   transform: rotate(90deg);
 }
 
@@ -22,7 +22,7 @@ input.searchInput:focus-visible {
   transition: opacity 140ms ease-out;
 }
 
-.row:is(:hover, :focus-within, [data-menu-open='true']) .actions {
+.row:is(:hover, :focus-within, [data-menu-open="true"]) .actions {
   opacity: 1;
 }
 
@@ -32,7 +32,9 @@ input.searchInput:focus-visible {
 
 .folderGroup {
   border-radius: 6px;
-  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+  transition:
+    background-color 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 .folderDropActive {
