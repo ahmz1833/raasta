@@ -50,3 +50,5 @@ pnpm --filter @raasta/notes e2e
 ```
 
 Set `CHROMIUM_PATH` to use an installed Chromium executable. Playwright starts a preview on port 4187 unless `NOTES_CONTAINER_URL` points to a running container.
+
+To build without service worker registration, offline caching or update prompts, run `NOTES_PWA=false pnpm --filter @raasta/notes build`. Test this build on a fresh origin so a previously installed service worker cannot serve a cached version.

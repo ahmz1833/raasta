@@ -42,6 +42,7 @@ export const fa: LocaleSpecificConfig<DefaultTheme.Config> & { label: string } =
           { text: "نصب", link: "/fa/guide/install" },
           { text: "اولین ویرایشگر", link: "/fa/guide/quick-start" },
           { text: "افزونهٔ VS Code", link: "/fa/guide/vscode" },
+          { text: "یادداشت‌های راستا", link: "/fa/guide/notes" },
         ],
       },
       {

@@ -112,4 +112,4 @@ The workflow runs shared CI and saves the Notes Docker image tested in Chromium.
 
 Create the `notes` environment under **Settings → Environments** and restrict it to `main`. Enable registry publication with `gh variable set GHCR_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`. The workflow uses the GitHub Actions token to publish. If the GHCR package already exists, grant this repository write access under the package's **Manage Actions access** settings.
 
-If the GitHub release job fails after pushing the tag, rerun it in the original run. If only GHCR fails, rerun the registry job in that run while its tested image artifact is still available. Shared CI retains the artifact for one day.
+If the GitHub release job fails after pushing the tag, rerun it in the original run. If only GHCR fails, rerun the registry job in that run while its tested image artifact is still available. Shared CI retains the artifact for 14 days.
