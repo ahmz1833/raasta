@@ -292,6 +292,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
+      - name: Check standalone Notes build without PWA
+        env:
+          NOTES_PWA: "false"
+        run: |
+          out="$RUNNER_TEMP/notes-standalone"
+          pnpm --filter @raasta/notes build --outDir "$out"
+          test -f "$out/index.html"
+          test ! -f "$out/sw.js"
+          test ! -f "$out/manifest.webmanifest"
+
       - name: Build Notes image
         run: |
           docker build --tag raasta-notes:ci \
@@ -323,5 +333,5 @@ jobs:
         with:
           name: notes-image
           path: notes.tar
-          retention-days: 1
+          retention-days: 14
           if-no-files-found: error

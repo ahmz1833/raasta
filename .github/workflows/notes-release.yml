@@ -55,24 +55,18 @@ jobs:
   ghcr:
     name: Publish Notes to GitHub Container Registry
     needs: publish
-    if: needs.publish.outputs.version != ''
+    if: needs.publish.outputs.version != '' && vars.GHCR_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: notes
     permissions:
       contents: read
       packages: write
-    env:
-      ENABLED: ${{ vars.GHCR_PUBLISH_ENABLED }}
     steps:
-      - name: Report that registry publishing is turned off
-        if: env.ENABLED != 'true'
-        run: echo '::warning::GHCR_PUBLISH_ENABLED is not true, so the image was not published.'
-      - uses: actions/download-artifact@v8
-        if: env.ENABLED == 'true'
+      - name: Download the tested Notes image
+        uses: actions/download-artifact@v8
         with:
           name: notes-image
       - name: Publish tested image
-        if: env.ENABLED == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
