@@ -138,6 +138,16 @@ test("starts from the selected text", async ({ page }) => {
   await expect(count(page)).toHaveText("1 of 2");
 });
 
+test("escapes the selected text when patterns are on", async ({ page }) => {
+  await start(page, "f(x) + [a|b] f(x)", { mode: "source" });
+  await search(page, "z");
+  await page.keyboard.press("Alt+r");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(count(page)).toHaveText("1 of 1");
+});
+
 test("opens a formula while it is the current match", async ({ page }) => {
   await start(page, "one\n\n$$\nx = one\n$$\n\ntwo\n", { mode: "wysiwyg" });
   await page.keyboard.press("ControlOrMeta+Home");

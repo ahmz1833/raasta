@@ -162,7 +162,10 @@ export class FindBar {
     this.isOpen = true;
     this.el.hidden = false;
     if (replace) this.setReplacing(true);
-    if (selected && !inside) this.query.text = this.findInput.value = selected;
+    if (selected && !inside) {
+      const text = this.query.regexp ? selected.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&") : selected;
+      this.query.text = this.findInput.value = text;
+    }
     this.search(false);
     const input = replace && !this.ctx.readOnly() && this.query.text ? this.replaceInput : this.findInput;
     input.focus();
