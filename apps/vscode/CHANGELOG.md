@@ -2,9 +2,35 @@
 
 ## Unreleased
 
+## [vscode-v0.5.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.5.0) — 2026-12-25
+
 - Find and replace: Ctrl+F and Ctrl+H open a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all.
 - Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
 - The toolbar, status bar and line numbers now blend in with the editor in every theme, instead of using the color of pop-ups.
+
+<details>
+<summary>Commit history</summary>
+
+### Features
+
+- find and replace box for every mode ([e62a9d8](https://github.com/ahmz1833/raasta/commit/e62a9d8110c32802fa29e994a8ff6bf959254cf8))
+- use only Raasta's find box in the editor ([34c2995](https://github.com/ahmz1833/raasta/commit/34c29953ba69cbd12342311d123934f46b2b070e))
+
+### Fixes
+
+- match the bars and line numbers to the VS Code theme ([a0c3472](https://github.com/ahmz1833/raasta/commit/a0c3472a8dc2bc7c79de25ae9e8f2be52896810a))
+- show the selection on a line with a solid background ([fbee8b3](https://github.com/ahmz1833/raasta/commit/fbee8b34d304f50256a4d9a4c8bf95869014d230))
+
+### Other changes
+
+- check that only Raasta's find box opens ([42f5a6d](https://github.com/ahmz1833/raasta/commit/42f5a6d001c6c99562ebef46d3a53514a4bb623c))
+- check the colors of the bars and line numbers ([a0b55d5](https://github.com/ahmz1833/raasta/commit/a0b55d56d471a24e473ade0e2b514bc270f737e1))
+- describe the current line selection fix ([8b99c4d](https://github.com/ahmz1833/raasta/commit/8b99c4d7d4f34ef239f501253e9c71f4dd13335b))
+- Update the bundled Raasta library (0.10.0) ([7dc12c1](https://github.com/ahmz1833/raasta/commit/7dc12c1dcb8767b6a43c51950735e72ffbb195d3))
+
+[Full comparison](https://github.com/ahmz1833/raasta/compare/vscode-v0.4.1...vscode-v0.5.0)
+
+</details>
 
 ## [vscode-v0.4.1](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.1) — 2026-12-23
 
