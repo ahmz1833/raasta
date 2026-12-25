@@ -39,7 +39,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,woff,woff2,ttf}"],
         // Settings downloads these fonts on demand and stores the selected faces in IndexedDB.
         globIgnores: [
-          "**/{estedad,fira-code,inter,jetbrains-mono,parastoo,source-serif-4,vazirmatn,IRANSansX,RecMonoCasual}-*.{woff2,ttf}",
+          "**/{Vazir,roboto,open-sans,estedad,fira-code,inter,jetbrains-mono,parastoo,source-serif-4,vazirmatn,IRANSansX,RecMonoCasual}-*.{woff2,ttf}",
         ],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       },

@@ -2,9 +2,19 @@ import { linkedNote } from "./note-links";
 import { matchesShortcut, shortcutLabel } from "./shortcuts";
 import { useCallback, useContext, useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
 import { hasInternalDragType } from "./explorer-dnd";
+import { useLiveQuery } from "dexie-react-hooks";
 import { useConfirmDialog } from "./Dialogs";
-import { WorkspaceMenu } from "./WorkspaceMenu";
-import { home, connect, type Bookmark } from "./storage/registry";
+import { WorkspaceMenu, type WorkspaceActionOptions } from "./WorkspaceMenu";
+import {
+  bookmarks,
+  connect,
+  fallbackWorkspaceAfterRemoval,
+  home,
+  isRemovableBrowserWorkspace,
+  releaseBrowserWorkspace,
+  removeBrowserWorkspace,
+  type Bookmark,
+} from "./storage/registry";
 import { remapPinnedNoteId } from "./pinned-notes";
 import type { Store, Snapshot } from "./storage/store";
 import {
@@ -65,6 +75,7 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import type { Note } from "./db";
 import { useDraft, type DraftStatus, type UseDraftResult } from "./useDraft";
+import { useTitleRename, type TitleRenameFn } from "./useTitleRename";
 import { downloadMarkdown, readMarkdown } from "./markdown";
 import side from "./Sidebar.module.css";
 import styles from "./App.module.css";
@@ -139,16 +150,95 @@ export function App() {
   const [error, setError] = useState(false);
 
   const [session, setSession] = useState<{ item: Bookmark; store: Store; initial: Snapshot }>();
-  async function activate(item: Bookmark) {
-    const store = await connect(item);
-    const initial = await store.refresh();
-    const first = initial.notes[0] ?? (store.kind === "browser" ? await store.create() : emptyNote);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const entries = useLiveQuery(() => bookmarks.toArray());
+  const observedActiveRef = useRef<string | null>(null);
+  const removingActiveRef = useRef<string | null>(null);
+  const recoveringActiveRef = useRef(false);
+
+  const commitSession = useCallback((item: Bookmark, store: Store, initial: Snapshot, first: Note) => {
+    sessionRef.current = { item, store, initial };
     setSession({ item, store, initial });
     filter(emptyScope);
     read(false);
     select(first);
     if (isNarrow()) toggle(false);
+  }, []);
+
+  const prepareWorkspace = useCallback(async (item: Bookmark) => {
+    const store = await connect(item);
+    const initial = await store.refresh();
+    const first = initial.notes[0] ?? (store.kind === "browser" ? await store.create() : emptyNote);
+    return { store, initial, first };
+  }, []);
+
+  async function activate(item: Bookmark, options?: WorkspaceActionOptions) {
+    const { store, initial, first } = await prepareWorkspace(item);
+    await options?.beforeCommit?.();
+    observedActiveRef.current = null;
+    commitSession(item, store, initial, first);
   }
+
+  async function removeWorkspace(target: Bookmark, options?: WorkspaceActionOptions) {
+    if (!isRemovableBrowserWorkspace(target)) return;
+    const active = sessionRef.current;
+    if (target.id !== active?.item.id) {
+      await removeBrowserWorkspace(target);
+      toast.success(t("Workspace deleted"));
+      return;
+    }
+    const fallback = await prepareWorkspace(home);
+    await options?.beforeCommit?.();
+    removingActiveRef.current = target.id;
+    observedActiveRef.current = null;
+    releaseBrowserWorkspace(target.id);
+    commitSession(home, fallback.store, fallback.initial, fallback.first);
+    try {
+      await removeBrowserWorkspace(target);
+      toast.success(t("Workspace deleted"));
+    } catch {
+      toast.error(t("Could not delete workspace."));
+    } finally {
+      if (removingActiveRef.current === target.id) removingActiveRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (!entries || !session || !isRemovableBrowserWorkspace(session.item)) {
+      observedActiveRef.current = null;
+      return;
+    }
+    const activeId = session.item.id;
+    if (entries.some((entry) => entry.id === activeId)) {
+      observedActiveRef.current = activeId;
+      return;
+    }
+    if (
+      observedActiveRef.current !== activeId ||
+      removingActiveRef.current === activeId ||
+      recoveringActiveRef.current
+    ) {
+      return;
+    }
+    const next = fallbackWorkspaceAfterRemoval(session.item, activeId);
+    if (!next) return;
+    observedActiveRef.current = null;
+    recoveringActiveRef.current = true;
+    releaseBrowserWorkspace(activeId);
+    void prepareWorkspace(next)
+      .then((fallback) => {
+        commitSession(next, fallback.store, fallback.initial, fallback.first);
+        toast(t("Workspace was removed."));
+      })
+      .catch(() => {
+        toast.error(t("Could not complete the action."));
+      })
+      .finally(() => {
+        recoveringActiveRef.current = false;
+      });
+  }, [entries, session, prepareWorkspace, commitSession, t]);
+
   useEffect(() => {
     void activate(home)
       .then(() => {
@@ -178,6 +268,7 @@ export function App() {
         key={session.item.id}
         {...session}
         activate={activate}
+        removeWorkspace={removeWorkspace}
         {...{ scope, filter, reading, read, focusMode, setFocusMode, open, toggle, isMobile }}
         note={note}
         select={select}
@@ -193,6 +284,7 @@ function Workspace({
   item,
   initial,
   activate,
+  removeWorkspace,
   note,
   select,
   update,
@@ -209,7 +301,8 @@ function Workspace({
   store: Store;
   item: Bookmark;
   initial: Snapshot;
-  activate: (item: Bookmark) => Promise<void>;
+  activate: (item: Bookmark, options?: WorkspaceActionOptions) => Promise<void>;
+  removeWorkspace: (item: Bookmark, options?: WorkspaceActionOptions) => Promise<void>;
   scope: Scope;
   filter: (s: Scope) => void;
   reading: boolean;
@@ -604,7 +697,7 @@ function Workspace({
           <TooltipContent side="top">{t("Settings")}</TooltipContent>
         </Tooltip>
       }
-      activate={async (next) => {
+      activate={async (next, options) => {
         if (switchingRef.current) return;
         switchingRef.current = true;
         setSwitching(true);
@@ -620,7 +713,18 @@ function Workspace({
             )
               return;
           }
-          await activate(next);
+          await activate(next, options);
+        } finally {
+          switchingRef.current = false;
+          setSwitching(false);
+        }
+      }}
+      remove={async (target, options) => {
+        if (switchingRef.current) return;
+        switchingRef.current = true;
+        setSwitching(true);
+        try {
+          await removeWorkspace(target, options);
         } finally {
           switchingRef.current = false;
           setSwitching(false);
@@ -950,8 +1054,8 @@ function Workspace({
             onLink={handleLink}
             rename={
               store.kind === "directory"
-                ? (name) => {
-                    void change(
+                ? (name) =>
+                    change(
                       async () => {
                         const renamed = await store.rename!(note, name);
                         if (renamed.id !== note.id) remapPinnedNoteId(item.id, note.id, renamed.id);
@@ -959,8 +1063,7 @@ function Workspace({
                       },
                       false,
                       { rename: true },
-                    );
-                  }
+                    )
                 : undefined
             }
             key={note.id + ":" + epoch}
@@ -1092,6 +1195,7 @@ function SidebarInner({
   onImport: (files: File[]) => void;
 }) {
   const t = useT();
+  const { icon } = useContext(Preferences);
   const explorerProps = {
     workspaceId,
     ...controls,
@@ -1108,7 +1212,7 @@ function SidebarInner({
     <>
       <SidebarHeader className="gap-2">
         <div className="flex min-h-[44px] items-center gap-[7px] px-[5px] font-[650] text-sidebar-foreground">
-          <img width="23" src={import.meta.env.BASE_URL + "mark.svg"} alt="" className="w-[23px] shrink-0" />
+          <img width="23" src={icon} alt="" className="w-[23px] shrink-0" />
           <span className="truncate">{t("Raasta Notes")}</span>
         </div>
 
@@ -1200,7 +1304,7 @@ function DocumentSurface({
   focusMode: boolean;
   switching: boolean;
   onLink: (href: string) => void;
-  rename?: (name: string) => void;
+  rename?: TitleRenameFn;
   draftRef: RefObject<UseDraftResult | null>;
   onDraftMeta: (meta: DraftMeta) => void;
 }) {
@@ -1208,8 +1312,14 @@ function DocumentSurface({
   const lang = useContext(LanguageContext);
   const { dark, dir } = useContext(Preferences);
   const draft = useDraft(note, controls.store.save);
-  const [filenameDraft, setFilenameDraft] = useState<string>();
-  const cancelRename = useRef(false);
+  const titleInput = useTitleRename({
+    title: draft.title,
+    rename,
+    onDraftChange: draft.setTitle,
+    onDraftRevert: () => {
+      void draft.flush();
+    },
+  });
   // Keep the editor mounted while the workspace snapshot changes.
   const linkHandler = useRef(onLink);
   linkHandler.current = onLink;
@@ -1239,31 +1349,7 @@ function DocumentSurface({
             disabled={switching}
             aria-label={t("Note title")}
             placeholder={t("Untitled")}
-            value={filenameDraft ?? draft.title}
-            onChange={(e) => {
-              if (rename) setFilenameDraft(e.target.value);
-              else draft.setTitle(e.target.value);
-            }}
-            onBlur={
-              rename
-                ? (e) => {
-                    const name = e.currentTarget.value;
-                    setFilenameDraft(undefined);
-                    if (!cancelRename.current && name !== draft.title) rename(name);
-                    cancelRename.current = false;
-                  }
-                : undefined
-            }
-            onKeyDown={
-              rename
-                ? (e) => {
-                    if (e.nativeEvent.isComposing || (e.key !== "Enter" && e.key !== "Escape")) return;
-                    e.preventDefault();
-                    cancelRename.current = e.key === "Escape";
-                    e.currentTarget.blur();
-                  }
-                : undefined
-            }
+            {...titleInput}
           />
         )}
         {!reading && (

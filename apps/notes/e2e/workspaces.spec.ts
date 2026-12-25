@@ -354,3 +354,153 @@ test("new browser workspace dialog validates, trims, cancels cleanly, and respec
   await expect(faDialog).toBeHidden();
   expect(nativeDialogs).toEqual([]);
 });
+
+test("workspace switcher animates closing when selecting a workspace", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Workspaces" });
+  await trigger.click();
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  const createDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await createDialog.getByLabel("Workspace name").fill("Projects");
+  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(trigger).toContainText("Projects");
+
+  const closeAnim = page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        const onStart = (event: AnimationEvent) => {
+          if (
+            event.target instanceof Element &&
+            event.target.matches('[data-slot="collapsible-content"][data-state="closed"]')
+          ) {
+            clearTimeout(timer);
+            document.removeEventListener("animationstart", onStart, true);
+            resolve(event.animationName);
+          }
+        };
+        const timer = setTimeout(() => {
+          document.removeEventListener("animationstart", onStart, true);
+          resolve("");
+        }, 1000);
+        document.addEventListener("animationstart", onStart, true);
+      }),
+  );
+
+  await trigger.click();
+  await page.getByRole("button", { name: "Browser", exact: true }).click();
+  expect(await closeAnim).toBe("collapsible-up");
+  await expect(trigger).toContainText("Browser");
+});
+
+test("browser workspace removal confirms clearly, preserves Browser, and handles active removal safely", async ({
+  page,
+}) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (d) => {
+    nativeDialogs.push(d.message());
+    void d.dismiss();
+  });
+  await page.goto("/");
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  const trigger = btn("Workspaces");
+  const title = page.getByLabel("Note title");
+
+  await title.fill("Home note");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+
+  // Create two custom browser workspaces: Inactive and Active
+  await trigger.click();
+  await btn("New browser workspace").click();
+  const createDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await createDialog.getByLabel("Workspace name").fill("Scratchpad");
+  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(trigger).toContainText("Scratchpad");
+  await title.fill("Disposable note");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+
+  await trigger.click();
+  await btn("New browser workspace").click();
+  await createDialog.getByLabel("Workspace name").fill("Active temp");
+  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(trigger).toContainText("Active temp");
+  await title.fill("Unsaved active note");
+
+  // Built-in Browser workspace never exposes a delete action
+  await trigger.click();
+  await expect(btn("Delete workspace Browser")).toHaveCount(0);
+
+  // Cancel deleting an inactive browser workspace
+  const deleteScratchpad = btn("Delete workspace Scratchpad");
+  await expect(deleteScratchpad).toBeVisible();
+  const menu = page.locator("fieldset").filter({ has: deleteScratchpad });
+  await expect.poll(() => menu.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await deleteScratchpad.click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("Delete workspace?");
+  await expect(confirm).toContainText("Scratchpad");
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(trigger).toContainText("Active temp");
+
+  // Confirm deleting the inactive browser workspace
+  await trigger.click();
+  await btn("Delete workspace Scratchpad").click();
+  await expect(confirm).toContainText("Scratchpad");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(trigger).toContainText("Active temp");
+  await trigger.click();
+  await expect(btn("Scratchpad")).toHaveCount(0);
+  await trigger.click();
+
+  // Delete the active browser workspace via its context menu without a second discard prompt
+  await trigger.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete workspace" }).click();
+  await expect(confirm).toContainText("Delete workspace?");
+  await expect(confirm).toContainText("Active temp");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toBeHidden();
+  await expect(trigger).toContainText("Browser");
+  await expect(title).toHaveValue("Home note");
+
+  // Built-in Browser workspace cannot be deleted from its context menu either
+  await trigger.click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Delete workspace" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Reload confirms both deleted workspaces are gone and Browser note is intact
+  await page.reload();
+  await expect(trigger).toContainText("Browser");
+  await expect(title).toHaveValue("Home note");
+  await trigger.click();
+  await expect(btn("Scratchpad")).toHaveCount(0);
+  await expect(btn("Active temp")).toHaveCount(0);
+  expect(nativeDialogs).toEqual([]);
+});
+
+test("delete workspace confirmation respects RTL in Persian", async ({ page }) => {
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Workspaces" });
+  await trigger.click();
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  const createDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await createDialog.getByLabel("Workspace name").fill("یادداشت‌ها");
+  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(trigger).toContainText("یادداشت‌ها");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog");
+  await settings.getByLabel("Language").click();
+  await page.getByRole("option", { name: "فارسی" }).click();
+  await settings.getByLabel(fa.messages["Close settings"]).click();
+
+  const faTrigger = page.getByRole("button", { name: fa.messages.Workspaces });
+  await faTrigger.click({ button: "right" });
+  await page.getByRole("menuitem", { name: fa.messages["Delete workspace"] }).click();
+  const faConfirm = page.getByRole("alertdialog");
+  await expect(faConfirm).toHaveAttribute("dir", "rtl");
+  await expect(faConfirm).toContainText(fa.messages["Delete workspace?"]);
+  await expect(faConfirm).toContainText("یادداشت‌ها");
+  await faConfirm.getByRole("button", { name: fa.messages.Cancel, exact: true }).click();
+  await expect(faConfirm).toBeHidden();
+});

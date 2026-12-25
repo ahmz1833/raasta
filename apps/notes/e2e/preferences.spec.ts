@@ -68,7 +68,7 @@ test("custom dark theme, fonts, Persian and layout persist", async ({ page, cont
   const mono = dialog.getByRole("region", { name: "Monospace" });
   const ready = (name: string) => new RegExp(`raasta-font-${name}.*raasta-font-vazirmatn`);
   await expect(page.locator(".ProseMirror")).toHaveCSS("font-family", ready("inter"));
-  await expect(page.locator(".rst-editor")).toHaveCSS("--rst-font-mono", ready("jetbrains-mono"));
+  await expect(page.locator(".rst-editor")).toHaveCSS("--rst-font-mono", /^raasta-font-vazir-code,/);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -81,11 +81,12 @@ test("custom dark theme, fonts, Persian and layout persist", async ({ page, cont
   }
   await normal.getByRole("button", { name: "Move Inter up" }).click();
   await expect(normal.getByRole("listitem").first()).toContainText("Built-in");
-  await mono.getByLabel("Built-in font").selectOption({ label: "Fira Code" });
+  await mono.getByRole("combobox", { name: "Built-in font" }).click();
+  await page.getByRole("option", { name: "Fira Code", exact: true }).click();
   await mono.getByRole("button", { name: "Add built-in" }).click();
   await expect(mono.getByRole("listitem").first()).toContainText("Fira Code");
-  await mono.getByRole("button", { name: "Remove JetBrains Mono" }).click();
-  await expect(mono.getByRole("list")).not.toContainText("JetBrains Mono");
+  await mono.getByRole("button", { name: "Remove Vazir Code" }).click();
+  await expect(mono.getByRole("list")).not.toContainText("Vazir Code");
   await dialog.getByRole("tab", { name: "General" }).click();
   await dialog.getByLabel("Language").click();
   await page.getByRole("option", { name: fa.language }).click();
@@ -102,9 +103,12 @@ test("custom dark theme, fonts, Persian and layout persist", async ({ page, cont
   await expect(page.locator(".rst-editor")).toHaveAttribute("dir", "rtl");
   await expect(page.locator(".rst-editor")).toHaveCSS("background-color", "rgb(22, 24, 35)");
   await expect(page.locator(".ProseMirror")).toHaveCSS("font-family", ready("inter, raasta-font-[a-f0-9-]+"));
-  await expect(page.locator(".rst-editor")).toHaveCSS("--rst-font-mono", ready("fira-code, raasta-font-[a-f0-9-]+"));
+  await expect(page.locator(".rst-editor")).toHaveCSS(
+    "--rst-font-mono",
+    /^raasta-font-fira-code, raasta-font-[a-f0-9-]+,/,
+  );
   await page.getByRole("button", { name: fa.messages["Reading view"] }).click();
-  await expect(page.getByRole("article")).toHaveCSS("--rst-font-mono", ready("fira-code"));
+  await expect(page.getByRole("article")).toHaveCSS("--rst-font-mono", /^raasta-font-fira-code,/);
 });
 
 test("mobile settings and Persian drawer fit the viewport", async ({ page }) => {
@@ -129,4 +133,71 @@ test("mobile settings and Persian drawer fit the viewport", async ({ page }) => 
       .first()
       .evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(1);
+});
+
+test("settings resize smoothly between tabs and respect reduced motion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+  const resize = async (tab: string) => {
+    await dialog.evaluate((element) => {
+      element.removeAttribute("data-resized");
+      element.addEventListener(
+        "transitionrun",
+        (event) => {
+          if ((event as TransitionEvent).propertyName === "height") element.setAttribute("data-resized", "true");
+        },
+        { signal: AbortSignal.timeout(2000) },
+      );
+    });
+    await dialog.getByRole("tab", { name: tab }).click();
+    await expect(dialog.getByRole("tabpanel", { name: tab })).toBeVisible();
+  };
+  const height = () => dialog.evaluate((el) => el.clientHeight);
+  const initial = await height();
+  await resize("Fonts");
+  await expect(dialog).toHaveAttribute("data-resized", "true");
+  await expect.poll(height).toBeGreaterThan(initial);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await resize("General");
+  await expect.poll(height).toBe(initial);
+  await expect(dialog).not.toHaveAttribute("data-resized", "true");
+});
+
+test("the sidebar mark and favicon follow system, preset and saved custom colors", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const icon = page.locator('[data-slot="sidebar-header"] img').first();
+  const verify = async (accent: string, foreground: string) => {
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", accent);
+    await expect(icon).toHaveAttribute("src", /^data:image\/svg\+xml,/);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", (await icon.getAttribute("src"))!);
+    const colors = await icon.evaluate(async (img: HTMLImageElement) => {
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0, 64, 64);
+      const pixel = (x: number, y = 32) =>
+        "#" +
+        Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3), (c) => c.toString(16).padStart(2, "0")).join("");
+      return [pixel(6), pixel(17), pixel(48, 16)];
+    });
+    expect(colors).toEqual([accent, foreground, accent]);
+  };
+  await verify("#215c4e", "#ffffff");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await verify("#4eb092", "#0e1a16");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Appearance" }).click();
+  await dialog.getByText("Dracula", { exact: true }).click();
+  await verify("#bd93f9", "#1b1c24");
+  await dialog.getByText("New", { exact: true }).click();
+  await dialog.getByLabel("Accent hex", { exact: true }).fill("ffbe70");
+  await dialog.getByText("Save", { exact: true }).click();
+  await verify("#ffbe70", "#1b1c24");
+  await page.reload();
+  await verify("#ffbe70", "#1b1c24");
 });

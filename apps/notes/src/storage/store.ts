@@ -17,4 +17,5 @@ export interface Store extends OrganizationStore {
   save: Save;
   remove(target: Note, active?: { title: string; content: string }): Promise<void>;
   rename?(note: Note, name: string): Promise<Note>;
+  close?(): void;
 }

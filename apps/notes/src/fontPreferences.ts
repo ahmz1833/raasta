@@ -38,10 +38,7 @@ export const DEFAULT_STACKS: FontStacks = {
     { id: "inter", source: "built-in" },
     { id: "vazirmatn", source: "built-in" },
   ],
-  mono: [
-    { id: "jetbrains-mono", source: "built-in" },
-    { id: "vazirmatn", source: "built-in" },
-  ],
+  mono: [{ id: "vazir-code", source: "built-in" }],
 };
 
 const FALLBACKS: Record<StackKind, string> = {

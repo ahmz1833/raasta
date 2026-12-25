@@ -260,6 +260,12 @@ importers:
       '@fontsource-variable/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/open-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/roboto':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
@@ -314,6 +320,9 @@ importers:
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
+      vazir-code-font:
+        specifier: ^1.1.2
+        version: 1.1.2
       workbox-window:
         specifier: ^7.4.1
         version: 7.4.1
@@ -1901,6 +1910,12 @@ packages:
 
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
+
+  '@fontsource-variable/open-sans@5.3.1':
+    resolution: {integrity: sha512-RUh85+SXmZSgMMB6oNyjmGtJPPaaYOlgvgMGtty+W8XDvJ/Pq9b5Pdt2sdEkEP65kkRiaIFS/P49hHs4TQgj8w==}
+
+  '@fontsource-variable/roboto@5.3.1':
+    resolution: {integrity: sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==}
 
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
@@ -6229,6 +6244,9 @@ packages:
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
+  vazir-code-font@1.1.2:
+    resolution: {integrity: sha512-gORPR7u8Zlboa8yiwaoiOEjZJdi9qsFLk4/XkTyML+mBMUeGRXDTXNcwo19SmjYeRJasYDKWt0EhF4fbBV6gdw==}
+
   version-range@4.15.0:
     resolution: {integrity: sha512-Ck0EJbAGxHwprkzFO966t4/5QkRuzh+/I1RxhLgUKKwEn+Cd8NwM60mE3AqBZg5gYODoXW0EFsQvbZjRlvdqbg==}
     engines: {node: '>=4'}
@@ -7742,6 +7760,10 @@ snapshots:
   '@fontsource-variable/inter@5.3.2': {}
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
+
+  '@fontsource-variable/open-sans@5.3.1': {}
+
+  '@fontsource-variable/roboto@5.3.1': {}
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
@@ -12474,6 +12496,8 @@ snapshots:
       '@types/react': 19.3.4
 
   util-deprecate@1.0.2: {}
+
+  vazir-code-font@1.1.2: {}
 
   version-range@4.15.0: {}
 

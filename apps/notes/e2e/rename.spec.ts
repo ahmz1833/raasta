@@ -198,6 +198,8 @@ test("Escape cancels rename while Enter commits, and BOM + mixed LF/CRLF persist
   await title.fill("MixedRenamed");
   await title.press("Enter");
   await expect(title).toHaveValue("MixedRenamed");
+  // The title updates optimistically. Wait for the workspace snapshot before reading the directory.
+  await expect(page.locator('[data-note-id="MixedRenamed.md"]')).toBeVisible();
   expect((await readVaultFiles(page))["MixedRenamed.md"]).toBe(
     "\uFEFF# Heading\r\n\r\nFirst paragraph\n\nSecond paragraph EDITED\r\n",
   );
@@ -225,4 +227,19 @@ test("failing blur rename reports error and does not drop or corrupt target note
   const files = await readVaultFiles(page);
   expect(files["Original.markdown"]).toBe("content of Original.markdown EDITED");
   expect(files["Other.markdown"]).toBe("content of Other.markdown");
+});
+
+test("Escape restores the browser note title even after autosave", async ({ page }) => {
+  await page.goto("/");
+  const title = page.getByLabel("Note title");
+  await title.fill("Original");
+  await title.press("Enter");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+  await title.fill("Temporary");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+  await title.press("Escape");
+  await expect(title).toHaveValue("Original");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+  await page.reload();
+  await expect(title).toHaveValue("Original");
 });

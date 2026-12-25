@@ -1,3 +1,5 @@
+import mark from "../public/mark.svg?raw";
+import motion from "./Settings.module.css";
 import { translations } from "./i18n";
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Check, Monitor, Moon, Pencil, Plus, Sun, Trash2, X } from "lucide-react";
@@ -431,6 +433,48 @@ interface EditorDraft {
   colors: ThemeColors;
 }
 
+function ModeSegmentedControl({
+  mode,
+  label,
+  options,
+  onChange,
+}: {
+  mode: ThemeMode;
+  label: string;
+  options: ReadonlyArray<{ value: ThemeMode; label: string; Icon: typeof Monitor }>;
+  onChange: (value: ThemeMode) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`${motion.settingsTabs} grid grid-cols-3 gap-1 overflow-hidden rounded-lg border border-solid border-border bg-muted p-1`}
+    >
+      {options.map(({ value, label: itemLabel, Icon }) => {
+        const pressed = mode === value;
+        return (
+          <Button
+            key={value}
+            type="button"
+            variant={pressed ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={pressed}
+            onClick={() => onChange(value)}
+            className={
+              pressed
+                ? "relative z-10 h-7 min-w-0 justify-center gap-1.5 rounded-[5px] border-0 bg-transparent px-2 text-xs font-medium text-foreground shadow-none transition-[color,transform] duration-150 hover:bg-transparent active:scale-[0.98]"
+                : "relative z-10 h-7 min-w-0 justify-center gap-1.5 rounded-[5px] border-0 bg-transparent px-2 text-xs font-medium text-muted-foreground transition-[color,transform] duration-150 hover:bg-transparent hover:text-foreground active:scale-[0.98]"
+            }
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{itemLabel}</span>
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SwatchPreview({ colors }: { colors: ThemeColors }) {
   return (
     <span
@@ -450,6 +494,8 @@ function SwatchPreview({ colors }: { colors: ThemeColors }) {
 export function useTheme(lang: ThemeLang = "en"): {
   dark: boolean;
   style: CSSProperties;
+  icon: string;
+  accent: string;
   panel: ReactNode;
 } {
   const [state, setState] = useState<ThemeState>(readState);
@@ -545,39 +591,16 @@ export function useTheme(lang: ThemeLang = "en"): {
     <div className="flex flex-col gap-5 text-start font-sans text-[13px] leading-snug text-foreground">
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-semibold text-foreground">{t.appearance}</span>
-        <div
-          role="group"
-          aria-label={t.appearance}
-          className="grid grid-cols-3 gap-1 rounded-lg border border-solid border-border bg-muted p-1"
-        >
-          {(
-            [
-              { value: "system", label: t.system, Icon: Monitor },
-              { value: "light", label: t.light, Icon: Sun },
-              { value: "dark", label: t.dark, Icon: Moon },
-            ] as const
-          ).map(({ value, label, Icon }) => {
-            const pressed = state.mode === value;
-            return (
-              <Button
-                key={value}
-                type="button"
-                variant={pressed ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={pressed}
-                onClick={() => setState((prev) => ({ ...prev, mode: value }))}
-                className={
-                  pressed
-                    ? "h-7 min-w-0 justify-center gap-1.5 rounded-[5px] border-0 bg-background px-2 text-xs font-medium text-foreground shadow-[0_1px_2px_rgb(0_0_0_/_0.08)] hover:bg-background"
-                    : "h-7 min-w-0 justify-center gap-1.5 rounded-[5px] border-0 bg-transparent px-2 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground"
-                }
-              >
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
-              </Button>
-            );
-          })}
-        </div>
+        <ModeSegmentedControl
+          mode={state.mode}
+          label={t.appearance}
+          options={[
+            { value: "system", label: t.system, Icon: Monitor },
+            { value: "light", label: t.light, Icon: Sun },
+            { value: "dark", label: t.dark, Icon: Moon },
+          ]}
+          onChange={(value) => setState((prev) => ({ ...prev, mode: value }))}
+        />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -592,8 +615,8 @@ export function useTheme(lang: ThemeLang = "en"): {
                 data-active={isActive}
                 className={
                   isActive
-                    ? "flex min-w-0 flex-col rounded-lg border border-solid border-primary bg-accent-soft p-1.5 transition-colors"
-                    : "flex min-w-0 flex-col rounded-lg border border-solid border-border bg-muted p-1.5 transition-colors hover:border-subtle hover:bg-accent"
+                    ? "flex min-w-0 flex-col rounded-lg border border-solid border-primary bg-accent-soft p-1.5 shadow-[0_0_0_1px_color-mix(in_srgb,var(--green)_22%,transparent)] transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.98]"
+                    : "flex min-w-0 flex-col rounded-lg border border-solid border-border bg-muted p-1.5 transition-[background-color,border-color,box-shadow,transform] duration-150 ease-out hover:border-subtle hover:bg-accent active:scale-[0.98]"
                 }
               >
                 <button
@@ -606,7 +629,10 @@ export function useTheme(lang: ThemeLang = "en"): {
                   <span className="flex min-w-0 items-center justify-between gap-1">
                     <span className="truncate text-xs font-medium text-foreground">{label}</span>
                     {isActive && (
-                      <span className="inline-flex shrink-0 items-center text-primary" aria-label={t.active}>
+                      <span
+                        className={`${styles.activeBadge} inline-flex shrink-0 items-center text-primary`}
+                        aria-label={t.active}
+                      >
                         <Check className="size-3.5" aria-hidden="true" />
                       </span>
                     )}
@@ -627,7 +653,7 @@ export function useTheme(lang: ThemeLang = "en"): {
               variant="outline"
               size="sm"
               onClick={startNew}
-              className="h-7 shrink-0 gap-1 border-solid border-border bg-muted px-2.5 text-xs font-medium text-foreground hover:border-subtle hover:bg-accent hover:text-accent-foreground"
+              className="h-7 shrink-0 gap-1 border-solid border-border bg-muted px-2.5 text-xs font-medium text-foreground transition-[color,background-color,border-color,transform] duration-150 hover:border-subtle hover:bg-accent hover:text-accent-foreground active:scale-[0.97]"
             >
               <Plus className="size-3.5 shrink-0" aria-hidden="true" />
               <span>{t.newTheme}</span>
@@ -645,8 +671,8 @@ export function useTheme(lang: ThemeLang = "en"): {
                   data-active={isActive}
                   className={
                     isActive
-                      ? "flex min-w-0 flex-col gap-1.5 rounded-lg border border-solid border-primary bg-accent-soft p-1.5 transition-colors"
-                      : "flex min-w-0 flex-col gap-1.5 rounded-lg border border-solid border-border bg-muted p-1.5 transition-colors hover:border-subtle hover:bg-accent"
+                      ? "flex min-w-0 flex-col gap-1.5 rounded-lg border border-solid border-primary bg-accent-soft p-1.5 shadow-[0_0_0_1px_color-mix(in_srgb,var(--green)_22%,transparent)] transition-[background-color,border-color,box-shadow] duration-150 ease-out"
+                      : "flex min-w-0 flex-col gap-1.5 rounded-lg border border-solid border-border bg-muted p-1.5 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-subtle hover:bg-accent"
                   }
                 >
                   <button
@@ -675,7 +701,7 @@ export function useTheme(lang: ThemeLang = "en"): {
                             size="icon"
                             aria-label={t.edit}
                             onClick={() => startEdit(item)}
-                            className="size-6 rounded border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                            className="size-6 rounded border-0 bg-transparent text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.94]"
                           >
                             <Pencil className="size-3" aria-hidden="true" />
                           </Button>
@@ -690,7 +716,7 @@ export function useTheme(lang: ThemeLang = "en"): {
                             size="icon"
                             aria-label={t.del}
                             onClick={() => deleteCustom(item.id)}
-                            className={`size-6 rounded border-0 bg-transparent text-muted-foreground hover:bg-accent ${styles.dangerHover}`}
+                            className={`size-6 rounded border-0 bg-transparent text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent active:scale-[0.94] ${styles.dangerHover}`}
                           >
                             <Trash2 className="size-3" aria-hidden="true" />
                           </Button>
@@ -709,7 +735,7 @@ export function useTheme(lang: ThemeLang = "en"): {
 
         {editor && (
           <form
-            className="flex flex-col gap-3 rounded-lg border border-solid border-border bg-muted p-3"
+            className={`${styles.editorForm} flex flex-col gap-3 rounded-lg border border-solid border-border bg-muted p-3`}
             onSubmit={(e) => {
               e.preventDefault();
               saveEditor();
@@ -741,8 +767,8 @@ export function useTheme(lang: ThemeLang = "en"): {
                       onClick={() => setEditor((prev) => (prev ? { ...prev, base: "light" } : prev))}
                       className={
                         editor.base === "light"
-                          ? "size-7 rounded-[4px] border-0 bg-accent-soft text-primary hover:bg-accent-soft hover:text-primary"
-                          : "size-7 rounded-[4px] border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                          ? "size-7 rounded-[4px] border-0 bg-accent-soft text-primary transition-[color,background-color,transform] duration-150 hover:bg-accent-soft hover:text-primary active:scale-[0.94]"
+                          : "size-7 rounded-[4px] border-0 bg-transparent text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.94]"
                       }
                     >
                       <Sun className="size-3.5" aria-hidden="true" />
@@ -761,8 +787,8 @@ export function useTheme(lang: ThemeLang = "en"): {
                       onClick={() => setEditor((prev) => (prev ? { ...prev, base: "dark" } : prev))}
                       className={
                         editor.base === "dark"
-                          ? "size-7 rounded-[4px] border-0 bg-accent-soft text-primary hover:bg-accent-soft hover:text-primary"
-                          : "size-7 rounded-[4px] border-0 bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground"
+                          ? "size-7 rounded-[4px] border-0 bg-accent-soft text-primary transition-[color,background-color,transform] duration-150 hover:bg-accent-soft hover:text-primary active:scale-[0.94]"
+                          : "size-7 rounded-[4px] border-0 bg-transparent text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.94]"
                       }
                     >
                       <Moon className="size-3.5" aria-hidden="true" />
@@ -781,8 +807,8 @@ export function useTheme(lang: ThemeLang = "en"): {
                 return (
                   <div
                     key={key}
-                    className={`flex min-w-0 items-center gap-2 rounded-md border border-solid bg-background px-2 py-1.5 transition-colors hover:border-subtle focus-within:border-primary ${
-                      invalid ? "border-destructive" : "border-border"
+                    className={`flex min-w-0 items-center gap-2 rounded-md border border-solid bg-background px-2 py-1.5 transition-[border-color,box-shadow] duration-150 hover:border-subtle focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/15 ${
+                      invalid ? "border-destructive focus-within:ring-destructive/15" : "border-border"
                     }`}
                   >
                     <input
@@ -847,7 +873,7 @@ export function useTheme(lang: ThemeLang = "en"): {
                 variant="ghost"
                 size="sm"
                 onClick={() => setEditor(null)}
-                className="h-8 gap-1.5 border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="h-8 gap-1.5 border-0 bg-transparent px-2.5 text-xs font-medium text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground active:scale-[0.97]"
               >
                 <X className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.cancel}</span>
@@ -857,7 +883,7 @@ export function useTheme(lang: ThemeLang = "en"): {
                 variant="default"
                 size="sm"
                 disabled={!editor.name.trim()}
-                className="h-8 gap-1.5 border-0 bg-primary px-3 text-xs font-medium text-primary-foreground"
+                className="h-8 gap-1.5 border-0 bg-primary px-3 text-xs font-medium text-primary-foreground transition-[color,background-color,opacity,transform] duration-150 active:scale-[0.97]"
               >
                 <Check className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.save}</span>
@@ -869,5 +895,12 @@ export function useTheme(lang: ThemeLang = "en"): {
     </div>
   );
 
-  return { dark, style, panel };
+  const { green: accent, onAccent } = active.colors;
+  const icon = useMemo(() => {
+    // The favicon and sidebar image each render in an isolated SVG document.
+    const svg = mark.replace("<svg ", `<svg style="--accent:${accent};--on-accent:${onAccent}" `);
+    return "data:image/svg+xml," + encodeURIComponent(svg);
+  }, [accent, onAccent]);
+
+  return { dark, style, panel, icon, accent };
 }

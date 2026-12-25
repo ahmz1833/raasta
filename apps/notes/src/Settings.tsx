@@ -27,6 +27,7 @@ import s from "./Settings.module.css";
 type LayoutDirection = "ltr" | "rtl";
 export const Preferences = createContext({
   dark: false,
+  icon: import.meta.env.BASE_URL + "mark.svg",
   dir: "ltr" as LayoutDirection,
   openSettings: () => {},
 });
@@ -45,6 +46,30 @@ export function Settings({ children }: { children: ReactNode }) {
     <LanguageContext.Provider value={lang}>
       <Appearance setLang={setLang}>{children}</Appearance>
     </LanguageContext.Provider>
+  );
+}
+
+// Mount inside the portal so both elements exist when observation starts.
+function SettingsBody({ children }: { children: ReactNode }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = viewport.current!;
+    const inner = content.current!;
+    const resize = () => {
+      outer.style.height = inner.offsetHeight + "px";
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={viewport} className={`${s.settingsBody} min-h-0 overflow-x-hidden overflow-y-auto`}>
+      <div ref={content} className="px-5 pb-6 max-[500px]:px-3.5">
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -96,7 +121,17 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
     setOpen(true);
   }, []);
 
-  const preferences = useMemo(() => ({ dark: theme.dark, dir, openSettings }), [theme.dark, dir, openSettings]);
+  useLayoutEffect(() => {
+    const favicon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (favicon) favicon.href = theme.icon;
+    const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (color) color.content = theme.accent;
+  }, [theme.icon, theme.accent]);
+
+  const preferences = useMemo(
+    () => ({ dark: theme.dark, icon: theme.icon, dir, openSettings }),
+    [theme.dark, theme.icon, dir, openSettings],
+  );
 
   return (
     <Direction.Provider dir={dir}>
@@ -144,22 +179,22 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
 
               <Tabs defaultValue="general" className="flex min-h-0 flex-1 flex-col gap-0">
                 <div className="shrink-0 bg-background px-5 pt-3.5 pb-3 max-[500px]:px-3.5">
-                  <TabsList aria-label={t("Settings")}>
+                  <TabsList className={s.settingsTabs} aria-label={t("Settings")}>
                     <TabsTrigger value="general">{copy.general}</TabsTrigger>
                     <TabsTrigger value="appearance">{t("Appearance")}</TabsTrigger>
                     <TabsTrigger value="fonts">{t("Fonts")}</TabsTrigger>
                   </TabsList>
                 </div>
 
-                <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pb-6 max-[500px]:px-3.5">
-                  <TabsContent value="general" className="pt-1">
+                <SettingsBody>
+                  <TabsContent value="general" className={`${s.settingsTabPanel} pt-1`}>
                     <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
                       <div className="grid min-w-0 gap-1.5">
                         <Label htmlFor={langId} className="text-xs font-medium text-muted-foreground">
                           {t("Language")}
                         </Label>
                         <Select value={lang} onValueChange={(v) => setLang(v as Language)}>
-                          <SelectTrigger id={langId} className="w-full min-w-0">
+                          <SelectTrigger id={langId} className={`${s.selectChevronAnimated} w-full min-w-0`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -174,7 +209,7 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
                           {t("Layout direction")}
                         </Label>
                         <Select value={direction} onValueChange={setDirection}>
-                          <SelectTrigger id={dirId} className="w-full min-w-0">
+                          <SelectTrigger id={dirId} className={`${s.selectChevronAnimated} w-full min-w-0`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -187,14 +222,14 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
                     </div>
                   </TabsContent>
 
-                  <TabsContent value="appearance" className="pt-1">
+                  <TabsContent value="appearance" className={`${s.settingsTabPanel} pt-1`}>
                     {theme.panel}
                   </TabsContent>
 
-                  <TabsContent value="fonts" className="pt-1">
+                  <TabsContent value="fonts" className={`${s.settingsTabPanel} pt-1`}>
                     {fonts.panel}
                   </TabsContent>
-                </div>
+                </SettingsBody>
               </Tabs>
             </DialogContent>
           </Dialog>

@@ -1,3 +1,5 @@
+import licenseVazirCode from "vazir-code-font/LICENSE?url&no-inline";
+import vazirCode from "vazir-code-font/dist/Vazir-Code.woff2?url&no-inline";
 import iranSansRegular from "nullik-font/fonts/IRANSansX-Regular.woff2?url&no-inline";
 import iranSansBold from "nullik-font/fonts/IRANSansX-Bold.woff2?url&no-inline";
 import licenseInter from "@fontsource-variable/inter/LICENSE?url&no-inline";
@@ -5,6 +7,16 @@ import interLatinExtWghtNormal from "@fontsource-variable/inter/files/inter-lati
 import interLatinWghtNormal from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url&no-inline";
 import interLatinExtWghtItalic from "@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2?url&no-inline";
 import interLatinWghtItalic from "@fontsource-variable/inter/files/inter-latin-wght-italic.woff2?url&no-inline";
+import licenseRoboto from "@fontsource-variable/roboto/LICENSE?url&no-inline";
+import robotoLatinExtWghtNormal from "@fontsource-variable/roboto/files/roboto-latin-ext-wght-normal.woff2?url&no-inline";
+import robotoLatinWghtNormal from "@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2?url&no-inline";
+import robotoLatinExtWghtItalic from "@fontsource-variable/roboto/files/roboto-latin-ext-wght-italic.woff2?url&no-inline";
+import robotoLatinWghtItalic from "@fontsource-variable/roboto/files/roboto-latin-wght-italic.woff2?url&no-inline";
+import licenseOpenSans from "@fontsource-variable/open-sans/LICENSE?url&no-inline";
+import openSansLatinExtWghtNormal from "@fontsource-variable/open-sans/files/open-sans-latin-ext-wght-normal.woff2?url&no-inline";
+import openSansLatinWghtNormal from "@fontsource-variable/open-sans/files/open-sans-latin-wght-normal.woff2?url&no-inline";
+import openSansLatinExtWghtItalic from "@fontsource-variable/open-sans/files/open-sans-latin-ext-wght-italic.woff2?url&no-inline";
+import openSansLatinWghtItalic from "@fontsource-variable/open-sans/files/open-sans-latin-wght-italic.woff2?url&no-inline";
 import licenseVazirmatn from "@fontsource-variable/vazirmatn/LICENSE?url&no-inline";
 import vazirmatnArabicWghtNormal from "@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2?url&no-inline";
 import licenseEstedad from "@fontsource-variable/estedad/LICENSE?url&no-inline";
@@ -48,6 +60,26 @@ export const BUILT_IN_FONTS = {
       { url: interLatinWghtItalic, weight: "100 900", style: "italic", unicodeRange: WITHOUT_JOINERS },
     ],
   },
+  roboto: {
+    name: "Roboto",
+    license: licenseRoboto,
+    faces: [
+      { url: robotoLatinExtWghtNormal, weight: "100 900", style: "normal", unicodeRange: WITHOUT_JOINERS },
+      { url: robotoLatinWghtNormal, weight: "100 900", style: "normal", unicodeRange: WITHOUT_JOINERS },
+      { url: robotoLatinExtWghtItalic, weight: "100 900", style: "italic", unicodeRange: WITHOUT_JOINERS },
+      { url: robotoLatinWghtItalic, weight: "100 900", style: "italic", unicodeRange: WITHOUT_JOINERS },
+    ],
+  },
+  "open-sans": {
+    name: "Open Sans",
+    license: licenseOpenSans,
+    faces: [
+      { url: openSansLatinExtWghtNormal, weight: "300 800", style: "normal", unicodeRange: WITHOUT_JOINERS },
+      { url: openSansLatinWghtNormal, weight: "300 800", style: "normal", unicodeRange: WITHOUT_JOINERS },
+      { url: openSansLatinExtWghtItalic, weight: "300 800", style: "italic", unicodeRange: WITHOUT_JOINERS },
+      { url: openSansLatinWghtItalic, weight: "300 800", style: "italic", unicodeRange: WITHOUT_JOINERS },
+    ],
+  },
   vazirmatn: {
     name: "Vazirmatn",
     license: licenseVazirmatn,
@@ -83,6 +115,11 @@ export const BUILT_IN_FONTS = {
       { url: sourceSerif4LatinExtWghtItalic, weight: "200 900", style: "italic", unicodeRange: WITHOUT_JOINERS },
       { url: sourceSerif4LatinWghtItalic, weight: "200 900", style: "italic", unicodeRange: WITHOUT_JOINERS },
     ],
+  },
+  "vazir-code": {
+    name: "Vazir Code",
+    license: licenseVazirCode,
+    faces: [{ url: vazirCode, weight: "400", style: "normal", unicodeRange: "U+0000-10FFFF" }],
   },
   "jetbrains-mono": {
     name: "JetBrains Mono",

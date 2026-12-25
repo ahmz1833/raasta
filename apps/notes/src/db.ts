@@ -144,6 +144,7 @@ export function browserStore(name = "Browser", database = "raasta-notes"): Store
           throw new Error("This note changed in another tab. Reload before deleting.");
         await db.notes.delete(target.id);
       }),
+    close: () => db.close(),
   };
 }
 
