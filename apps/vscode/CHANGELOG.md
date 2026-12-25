@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Source mode: a selection within the current line is now visible in themes where that line has a solid background color.
+
 ## [vscode-v0.4.1](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.4.1) — 2026-12-23
 
 - Source mode: the selection highlight now covers all of the selected text in lines that mix Persian and English. Part of it was missing when word wrap was on.
