@@ -64,7 +64,7 @@ import {
   type DragItem,
 } from "./explorer-dnd";
 import { FolderIcon, FolderIconPickerDialog } from "./FolderIcon";
-import { readPinnedNotes, replacePinnedNoteId, togglePinnedNote, writePinnedNotes } from "./pinned-notes";
+import { readPinnedNotes, subscribePinnedNotes, togglePinnedNote, writePinnedNotes } from "./pinned-notes";
 import { ancestors, flattenFolderTree, matches, type Folder as Group, type Scope } from "./organization";
 import type { Props } from "./Organize";
 import type { Note } from "./db";
@@ -127,15 +127,11 @@ export function Explorer({
 
   useEffect(() => {
     setPinnedIds(readPinnedNotes(workspaceId));
+    return subscribePinnedNotes(workspaceId, setPinnedIds);
   }, [workspaceId]);
 
-  function updatePinned(next: string[]) {
-    setPinnedIds(next);
-    writePinnedNotes(workspaceId, next);
-  }
-
   function handleTogglePin(noteId: string) {
-    updatePinned(togglePinnedNote(pinnedIds, noteId));
+    writePinnedNotes(workspaceId, togglePinnedNote(pinnedIds, noteId));
   }
 
   const draggingRef = useRef<DragItem | null>(null);
@@ -277,10 +273,7 @@ export function Explorer({
     if (!canDropExplorerItem({ kind: "note", id: note.id }, targetFolderId, folders, notes)) return;
     const destinationName = targetFolderId ? (folders.find((f) => f.id === targetFolderId)?.name ?? "") : "";
     run(async () => {
-      const nextId = await store.move(note.id, targetFolderId);
-      if (typeof nextId === "string" && nextId !== note.id) {
-        updatePinned(replacePinnedNoteId(pinnedIds, note.id, nextId));
-      }
+      await store.move(note.id, targetFolderId);
       if (targetFolderId) expandFolderIfClosed(targetFolderId);
       toast.success(targetFolderId ? `${t("Moved note to")} ${destinationName}` : t("Moved note to root"));
     });

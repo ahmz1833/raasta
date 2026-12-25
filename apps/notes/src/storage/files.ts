@@ -21,8 +21,144 @@ function validName(input: string) {
     throw new Error("Invalid filename.");
   return name;
 }
-async function available(dir: FileSystemDirectoryHandle, name: string) {
-  for await (const key of dir.keys()) if (key.toLowerCase() === name.toLowerCase()) return false;
+const BOM = "\uFEFF";
+
+function splitLines(text: string): { text: string; eol: string }[] {
+  const lines: { text: string; eol: string }[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\n") {
+      const crlf = i > start && text[i - 1] === "\r";
+      lines.push({
+        text: text.slice(start, crlf ? i - 1 : i),
+        eol: crlf ? "\r\n" : "\n",
+      });
+      start = i + 1;
+    }
+  }
+  lines.push({ text: text.slice(start), eol: "" });
+  return lines;
+}
+
+function lcsAnchors(oldTexts: string[], newTexts: string[]): Array<[number, number]> {
+  const m = oldTexts.length;
+  const n = newTexts.length;
+  if (!m || !n || m * n > 250_000) return [];
+  const width = n + 1;
+  const dp = new Uint32Array((m + 1) * width);
+  for (let i = m - 1; i >= 0; i--) {
+    const row = i * width;
+    const nextRow = (i + 1) * width;
+    for (let j = n - 1; j >= 0; j--) {
+      if (oldTexts[i] === newTexts[j]) {
+        dp[row + j] = (dp[nextRow + j + 1] ?? 0) + 1;
+      } else {
+        const down = dp[nextRow + j] ?? 0;
+        const right = dp[row + j + 1] ?? 0;
+        dp[row + j] = down >= right ? down : right;
+      }
+    }
+  }
+  const anchors: Array<[number, number]> = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (oldTexts[i] === newTexts[j]) {
+      anchors.push([i, j]);
+      i++;
+      j++;
+    } else if ((dp[(i + 1) * width + j] ?? 0) >= (dp[i * width + j + 1] ?? 0)) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return anchors;
+}
+
+export function restoreRaw(previousRaw: string, nextContent: string): string {
+  const hasBom = previousRaw.startsWith(BOM);
+  const oldBody = hasBom ? previousRaw.slice(1) : previousRaw;
+  const oldNorm = oldBody.replace(/\r\n/g, "\n");
+  const nextNorm = nextContent.replace(/\r\n/g, "\n");
+  const prefixBom = hasBom ? BOM : "";
+  const nextBody = hasBom && nextContent.startsWith(BOM) ? nextNorm.slice(1) : nextNorm;
+
+  if (nextBody === oldNorm) return previousRaw;
+  if (!oldBody.includes("\r\n"))
+    return prefixBom + (hasBom && nextContent.startsWith(BOM) ? nextContent.slice(1) : nextContent);
+
+  const oldLines = splitLines(oldBody);
+  const hasLf = oldLines.some((l) => l.eol === "\n");
+  if (!hasLf) return prefixBom + nextBody.replace(/\n/g, "\r\n");
+
+  let crlfCount = 0;
+  let lfCount = 0;
+  for (const line of oldLines) {
+    if (line.eol === "\r\n") crlfCount++;
+    else if (line.eol === "\n") lfCount++;
+  }
+  const defaultEol = crlfCount > lfCount ? "\r\n" : "\n";
+
+  const newLines = splitLines(nextBody);
+
+  let prefix = 0;
+  const minLen = Math.min(oldLines.length, newLines.length);
+  while (prefix < minLen && oldLines[prefix]?.text === newLines[prefix]?.text) prefix++;
+
+  let suffix = 0;
+  while (
+    suffix < minLen - prefix &&
+    oldLines[oldLines.length - 1 - suffix]?.text === newLines[newLines.length - 1 - suffix]?.text
+  ) {
+    suffix++;
+  }
+
+  const oldEnd = oldLines.length - suffix;
+  const newEnd = newLines.length - suffix;
+  const eols = new Array<string>(newLines.length).fill(defaultEol);
+
+  for (let i = 0; i < prefix; i++) eols[i] = oldLines[i]?.eol || defaultEol;
+  for (let k = 0; k < suffix; k++) {
+    eols[newLines.length - 1 - k] = oldLines[oldLines.length - 1 - k]?.eol || defaultEol;
+  }
+
+  const midAnchors = lcsAnchors(
+    oldLines.slice(prefix, oldEnd).map((l) => l.text),
+    newLines.slice(prefix, newEnd).map((l) => l.text),
+  );
+
+  let os = prefix;
+  let ns = prefix;
+  const fillGap = (oe: number, ne: number) => {
+    for (let j = ns; j < ne; j++) {
+      const oi = os + (j - ns);
+      eols[j] = (oi < oe ? oldLines[oi]?.eol : "") || defaultEol;
+    }
+  };
+  for (const [ai, aj] of midAnchors) {
+    const oi = prefix + ai;
+    const nj = prefix + aj;
+    fillGap(oi, nj);
+    eols[nj] = oldLines[oi]?.eol || defaultEol;
+    os = oi + 1;
+    ns = nj + 1;
+  }
+  fillGap(oldEnd, newEnd);
+
+  if (newLines.length > 0) eols[newLines.length - 1] = "";
+
+  let out = prefixBom;
+  for (let i = 0; i < newLines.length; i++) out += (newLines[i]?.text ?? "") + (eols[i] ?? "");
+  return out;
+}
+
+async function available(dir: FileSystemDirectoryHandle, name: string, ignoring?: string) {
+  const lower = name.toLowerCase();
+  for await (const key of dir.keys()) {
+    if (ignoring !== undefined && key === ignoring) continue;
+    if (key.toLowerCase() === lower) return false;
+  }
   return true;
 }
 async function write(handle: FileSystemFileHandle, expected: string, content: string) {
@@ -156,9 +292,7 @@ export function fileStore(root: LocalHandle): Store {
     return item;
   }
   async function replace(item: Entry, content: string) {
-    const raw =
-      (item.raw.startsWith("\uFEFF") ? "\uFEFF" : "") +
-      (item.raw.includes("\r\n") ? content.replace(/\r?\n/g, "\r\n") : content);
+    const raw = restoreRaw(item.raw, content);
     await write(item.handle, item.raw, raw);
     const updated = record(item.handle, item.note.folderId ?? "", raw, Date.now());
     files.set(item.note.id, updated);
@@ -180,6 +314,39 @@ export function fileStore(root: LocalHandle): Store {
     if (!(await current.isSameEntry(item.handle))) throw new Error(conflict);
     if ((await read(duplicate)).raw !== item.raw) throw new Error("Copy verification failed.");
     await from.removeEntry(item.handle.name);
+    await scan();
+  }
+  async function renameCaseOnly(dir: FileSystemDirectoryHandle, item: Entry, name: string) {
+    const oldName = item.handle.name;
+    if (!(await available(dir, name, oldName))) throw new Error("That name is already in use.");
+    let tempName = `.raasta-rename-${crypto.randomUUID()}.tmp`;
+    while (!(await available(dir, tempName))) tempName = `.raasta-rename-${crypto.randomUUID()}.tmp`;
+
+    let tempCreated = false;
+    let oldRemoved = false;
+    try {
+      const tempHandle = await copy(dir, tempName, item.raw);
+      tempCreated = true;
+      await checked(item.note.id);
+      const current = await dir.getFileHandle(oldName);
+      if (!(await current.isSameEntry(item.handle))) throw new Error(conflict);
+      if ((await read(tempHandle)).raw !== item.raw) throw new Error("Copy verification failed.");
+      await dir.removeEntry(oldName);
+      oldRemoved = true;
+      await copy(dir, name, item.raw);
+      await dir.removeEntry(tempName).catch(() => {});
+    } catch (error) {
+      if (tempCreated && !oldRemoved) {
+        await dir.removeEntry(tempName).catch(() => {});
+      } else if (tempCreated && oldRemoved) {
+        const restored = await copy(dir, oldName, item.raw).then(
+          () => true,
+          () => false,
+        );
+        if (restored) await dir.removeEntry(tempName).catch(() => {});
+      }
+      throw error;
+    }
     await scan();
   }
   return {
@@ -231,6 +398,7 @@ export function fileStore(root: LocalHandle): Store {
     move: (id, parent) =>
       run(async () => {
         const item = await checked(id);
+        if ((item.note.folderId ?? "") === parent) return item.note.id;
         await transfer(item, folder(parent), item.handle.name);
         return path(parent, item.handle.name);
       }),
@@ -238,8 +406,13 @@ export function fileStore(root: LocalHandle): Store {
       run(async () => {
         const item = await checked(note.id),
           parent = note.folderId ?? "";
-        const name = validName(title) + item.handle.name.slice(note.title.length);
-        if (name !== item.handle.name) await transfer(item, folder(parent), name);
+        const oldName = item.handle.name;
+        const name = validName(title) + oldName.slice(item.note.title.length);
+        if (name !== oldName) {
+          const dir = folder(parent);
+          if (name.toLowerCase() === oldName.toLowerCase()) await renameCaseOnly(dir, item, name);
+          else await transfer(item, dir, name);
+        }
         return entry(path(parent, name)).note;
       }),
     remove: (note) =>

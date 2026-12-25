@@ -1,4 +1,22 @@
 const KEY_PREFIX = "raasta-notes:pinned:";
+const listeners = new Map<string, Set<(ids: string[]) => void>>();
+
+function notify(workspaceId: string, ids: string[]): void {
+  listeners.get(workspaceId)?.forEach((fn) => fn(ids));
+}
+
+export function subscribePinnedNotes(workspaceId: string, listener: (ids: string[]) => void): () => void {
+  let set = listeners.get(workspaceId);
+  if (!set) {
+    set = new Set();
+    listeners.set(workspaceId, set);
+  }
+  set.add(listener);
+  return () => {
+    set?.delete(listener);
+    if (set?.size === 0) listeners.delete(workspaceId);
+  };
+}
 
 export function pinnedStorageKey(workspaceId: string): string {
   return `${KEY_PREFIX}${encodeURIComponent(workspaceId)}`;
@@ -17,8 +35,8 @@ export function readPinnedNotes(workspaceId: string): string[] {
 }
 
 export function writePinnedNotes(workspaceId: string, ids: string[]): void {
+  const unique = [...new Set(ids.filter((id) => id.length > 0))];
   try {
-    const unique = [...new Set(ids.filter((id) => id.length > 0))];
     if (unique.length) {
       window.localStorage.setItem(pinnedStorageKey(workspaceId), JSON.stringify(unique));
     } else {
@@ -27,6 +45,7 @@ export function writePinnedNotes(workspaceId: string, ids: string[]): void {
   } catch {
     // Ignore storage errors in restricted contexts.
   }
+  notify(workspaceId, unique);
 }
 
 export function togglePinnedNote(ids: string[], noteId: string): string[] {
@@ -37,4 +56,11 @@ export function togglePinnedNote(ids: string[], noteId: string): string[] {
 export function replacePinnedNoteId(ids: string[], oldId: string, newId: string): string[] {
   if (!oldId || !newId || oldId === newId || !ids.includes(oldId)) return ids;
   return [...new Set(ids.map((id) => (id === oldId ? newId : id)))];
+}
+
+export function remapPinnedNoteId(workspaceId: string, oldId: string, newId: string): string[] {
+  const current = readPinnedNotes(workspaceId);
+  const next = replacePinnedNoteId(current, oldId, newId);
+  if (next !== current) writePinnedNotes(workspaceId, next);
+  return next;
 }
