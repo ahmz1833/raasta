@@ -353,7 +353,17 @@ test("Ctrl+F and Ctrl+H open Raasta's box only, which can replace", async ({ lau
   await expect(builtIn).toHaveCount(0);
   await bench.page.keyboard.press("Escape");
   await expect(box).toBeHidden();
-  // Proves that the locator above finds VS Code's own box.
-  await bench.host(async (vscode) => void (await vscode.commands.executeCommand("editor.action.webvieweditor.showFind")));
+  // A tab that was just opened has no caret in the text.
+  await view.frame.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await bench.page.keyboard.press("Control+f");
+  await expect(box).toBeVisible();
+  const showFind = () =>
+    bench.host(async (vscode) => void (await vscode.commands.executeCommand("editor.action.webvieweditor.showFind")));
+  await showFind();
+  await expect(builtIn).toHaveCount(0);
+  // The preview has no box of its own.
+  await bench.command("raasta.openPreview");
+  await expect((await bench.view()).root).toHaveClass("raasta-preview");
+  await showFind();
   await expect(builtIn).toHaveCount(1);
 });

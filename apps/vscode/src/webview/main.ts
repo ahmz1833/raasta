@@ -198,6 +198,10 @@ window.addEventListener(
  */
 document.addEventListener("keydown", (e) => {
   const mod = e.ctrlKey || e.metaKey;
+  // The editor handles these itself, unless the focus is still outside it, as in a tab that was just opened.
+  if (mod && !e.altKey && !e.shiftKey && !e.defaultPrevented && !editor?.root.contains(e.target as Node)) {
+    if ((e.keyCode === 70 || e.keyCode === 72) && editor?.openFind({ replace: e.keyCode === 72 })) e.preventDefault();
+  }
   // keyCode, because `key` is a Persian letter on a Persian layout.
   if (mod && !e.altKey && (e.keyCode === 90 || e.keyCode === 89)) {
     e.stopPropagation();

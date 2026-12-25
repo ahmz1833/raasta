@@ -23,11 +23,11 @@ async function openWith(provider: RaastaEditorProvider, viewType: string, uri = 
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new RaastaEditorProvider(context.extensionUri);
-  const options = {
+  const options = (enableFindWidget: boolean) => ({
     supportsMultipleEditorsPerDocument: true,
     // Rebuilding a hidden tab takes several hundred milliseconds and loses the scroll position.
-    webviewOptions: { retainContextWhenHidden: true, enableFindWidget: true },
-  };
+    webviewOptions: { retainContextWhenHidden: true, enableFindWidget },
+  });
   const diffs = new RaastaDiffs(context.extensionUri, (uri) => provider.settle(uri));
   context.subscriptions.push(
     provider,
@@ -36,8 +36,13 @@ export function activate(context: vscode.ExtensionContext): void {
       diffs.show(activeTab()?.input, uri ?? fileOf(activeTab())),
     ),
     vscode.commands.registerCommand("raasta.showTextDiff", () => diffs.showText()),
-    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, options),
-    vscode.window.registerCustomEditorProvider(PREVIEW_TYPE, new RaastaPreviewProvider(context.extensionUri), options),
+    // The editor has its own find box, which can also replace.
+    vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, options(false)),
+    vscode.window.registerCustomEditorProvider(
+      PREVIEW_TYPE,
+      new RaastaPreviewProvider(context.extensionUri),
+      options(true),
+    ),
     vscode.commands.registerCommand("raasta.openInTextEditor", (uri?: vscode.Uri) =>
       openWith(provider, "default", uri),
     ),
