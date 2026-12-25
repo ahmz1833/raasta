@@ -1,6 +1,6 @@
 # Raasta Notes
 
-[Open Raasta Notes](https://shayan15sa.github.io/raasta-notes/) · Notes stay in your browser or selected local workspace. GitHub Pages serves the app and does not sync your notes.
+Notes stay in your browser or selected local workspace.
 
 Local Markdown notes built with Vite, React, TypeScript and the published
 `@raasta/react@0.9.1` package. Changes in a sibling Raasta checkout will
@@ -8,7 +8,7 @@ not affect this app until the dependency is updated.
 
 ## Development
 
-Use Node 24.11+ and pnpm 12.28.0.
+Use Node 24.11+ and the repository’s pinned pnpm version. Run these commands from `apps/notes`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -37,6 +37,17 @@ the title used as the filename. Browser note deletion is permanent. If another t
 the same note, export the unsaved draft before reloading.
 
 ## Docker
+
+CI builds the Docker image and runs Chromium tests against it. To publish,
+run **Release Notes Docker image** from the Actions tab on `main`. Once the
+full CI suite passes, the workflow pushes the tested image to GitHub Container
+Registry with `latest` and `sha-<full-commit-sha>` tags.
+
+```sh
+docker run --rm -p 8080:80 ghcr.io/ahmz1833/raasta-notes:latest
+```
+
+To build locally from `apps/notes`:
 
 ```sh
 docker build -t raasta-notes .

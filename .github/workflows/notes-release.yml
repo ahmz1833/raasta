@@ -1,0 +1,41 @@
+name: Release Notes Docker image
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: raasta-production-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    with:
+      upload-notes-image: true
+
+  publish:
+    name: Publish Notes to GitHub Container Registry
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: notes-image
+      - name: Publish tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker load -i notes.tar
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-notes"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag raasta-notes:ci "$image:sha-$GITHUB_SHA"
+          docker tag raasta-notes:ci "$image:latest"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:latest"

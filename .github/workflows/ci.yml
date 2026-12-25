@@ -2,6 +2,10 @@ name: CI
 
 on:
   workflow_call:
+    inputs:
+      upload-notes-image:
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -63,6 +67,7 @@ jobs:
         run: |
           pnpm exec tsc --noEmit -p apps/workbench
           pnpm exec tsc --noEmit -p apps/site
+          pnpm exec tsc --noEmit -p apps/notes
           pnpm exec tsc -p apps/vscode
 
   unit:
@@ -91,6 +96,9 @@ jobs:
 
       - name: Run unit tests
         run: pnpm test
+
+      - name: Run Notes unit tests
+        run: pnpm --filter raasta-notes test
 
       - name: Test release tooling
         run: pnpm release:test
@@ -265,3 +273,42 @@ jobs:
           path: apps/vscode/playwright-report/
           retention-days: 14
           if-no-files-found: warn
+
+  notes:
+    name: Notes Docker image and Chromium tests
+    needs: install
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm --filter raasta-notes install --frozen-lockfile --prefer-offline
+      - name: Build Notes image
+        run: |
+          docker build --tag raasta-notes:ci \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" apps/notes
+      - name: Test the container in Chromium
+        env:
+          NOTES_CONTAINER_URL: http://127.0.0.1:4187
+        run: |
+          pnpm --filter raasta-notes exec playwright install --with-deps chromium
+          docker run -d --name notes -p 127.0.0.1:4187:80 raasta-notes:ci
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$NOTES_CONTAINER_URL/" | grep -q '<title>Raasta Notes</title>'
+          pnpm --filter raasta-notes e2e
+      - name: Save tested image
+        if: inputs.upload-notes-image
+        run: docker save -o notes.tar raasta-notes:ci
+      - uses: actions/upload-artifact@v7
+        if: inputs.upload-notes-image
+        with:
+          name: notes-image
+          path: notes.tar
+          retention-days: 1
+          if-no-files-found: error
