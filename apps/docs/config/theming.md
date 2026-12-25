@@ -29,6 +29,8 @@ Raasta does not download fonts. Load the ones you name in your own page.
 | `--rst-bg`, `--rst-fg`                           | Background and text                 |
 | `--rst-fg-muted`                                 | Secondary text                      |
 | `--rst-surface`, `--rst-surface-2`               | Toolbar, menus and hover states     |
+| `--rst-bar-bg`                                   | Toolbar and status bar only         |
+| `--rst-gutter-bg`                                | Line numbers only                   |
 | `--rst-border`                                   | Borders                             |
 | `--rst-accent`, `--rst-accent-fg`                | Active items, and text on them      |
 | `--rst-danger`, `--rst-warning`, `--rst-success` | Status colors                       |

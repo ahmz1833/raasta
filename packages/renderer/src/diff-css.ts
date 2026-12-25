@@ -56,7 +56,7 @@ export const DIFF_CSS = /* css */ `
 .rst-diff-bar {
   position: sticky; inset-block-start: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.4rem 1rem;
   font: 0.8125rem/1.6 var(--rst-font-sans, "Vazirmatn", "Vazir", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif); color: var(--rst-fg, #1f2328);
-  background: var(--rst-surface, #f6f8fa); border-block-end: 1px solid var(--rst-border, #d8dee4);
+  background: var(--rst-bar-bg, var(--rst-surface, #f6f8fa)); border-block-end: 1px solid var(--rst-border, #d8dee4);
 }
 .rst-diff-bar[hidden] { display: none; }
 .rst-diff-bar button { padding: 0.1rem 0.6rem; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; cursor: pointer; }
