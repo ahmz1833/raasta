@@ -1,3 +1,4 @@
+import { matchesShortcut } from "./shortcuts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Save } from "./storage/store";
 import { type Note } from "./db";
@@ -189,7 +190,7 @@ export function useDraft(note: Note, save: Save): UseDraftResult {
       if (document.visibilityState === "hidden") void flush();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "s") {
+      if (matchesShortcut(e, "save")) {
         e.preventDefault();
         void flush();
       }

@@ -4,7 +4,12 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+const pwaEnabled = process.env.NOTES_PWA !== "false";
+
 export default defineConfig({
+  define: {
+    __NOTES_PWA__: JSON.stringify(pwaEnabled),
+  },
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -14,6 +19,7 @@ export default defineConfig({
     tailwindcss(),
     react(),
     VitePWA({
+      disable: !pwaEnabled,
       registerType: "prompt",
       manifest: {
         name: "Raasta Notes",

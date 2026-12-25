@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import { browserStore } from "../db";
+import { assertHandlePermission } from "../platform/browser";
 import { fileStore, type LocalHandle } from "./files";
 import type { Store } from "./store";
 
@@ -42,12 +43,7 @@ const browsers = new Map<string, Store>();
 
 export async function connect(item: Bookmark) {
   if (item.handle) {
-    const options = { mode: "readwrite" } as const;
-    if (
-      (await item.handle.queryPermission(options)) !== "granted" &&
-      (await item.handle.requestPermission(options)) !== "granted"
-    )
-      throw new Error("Folder or file access denied.");
+    await assertHandlePermission(item.handle);
     return fileStore(item.handle);
   }
   if (!browsers.has(item.id))

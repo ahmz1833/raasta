@@ -1,8 +1,14 @@
 import { persian } from "../fixtures/persian";
+import { fa } from "../src/i18n/fa";
 import { test, expect } from "@playwright/test";
 
-// Use real Chromium handles in a disposable origin. Only the native dialog is replaced.
+// Use real Chromium handles in a disposable origin. Only the native file picker is replaced.
 test("offline disk edits, metadata, bookmarks, conflicts and browser isolation", async ({ page, context }) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (d) => {
+    nativeDialogs.push(d.message());
+    void d.dismiss();
+  });
   await page.addInitScript(() => {
     window.showDirectoryPicker = async () =>
       (await navigator.storage.getDirectory()).getDirectoryHandle("Vault", { create: true });
@@ -62,9 +68,18 @@ test("offline disk edits, metadata, bookmarks, conflicts and browser isolation",
   });
   await expect(page.getByRole("alert")).toContainText("changed on disk");
   expect(await disk()).toBe("External");
-  page.once("dialog", (d) => d.accept());
+  const alertDialog = page.getByRole("alertdialog");
   await btn("Reload from disk").click();
+  await expect(alertDialog).toContainText("Discard this draft and reload from disk?");
+  await alertDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
+  await expect(editor).toContainText("local");
+  await btn("Reload from disk").click();
+  await expect(alertDialog).toContainText("Discard this draft and reload from disk?");
+  await alertDialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
   await expect(editor).toContainText("External");
+  expect(nativeDialogs).toEqual([]);
 });
 
 test("empty folder, rename, nested move, safe trash and new browser workspace", async ({ page }) => {
@@ -109,14 +124,24 @@ test("empty folder, rename, nested move, safe trash and new browser workspace", 
     for await (const name of trash.keys()) return name;
   });
   expect(trashed).toMatch(/-Daily.md$/);
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (d) => {
+    nativeDialogs.push(d.message());
+    void d.dismiss();
+  });
   await btn("Workspaces").click();
-  page.once("dialog", (d) => d.accept("Personal"));
   await btn("New browser workspace").click();
+  const createDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await expect(createDialog.getByLabel("Workspace name")).toBeFocused();
+  await createDialog.getByLabel("Workspace name").fill("Personal");
+  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(createDialog).toBeHidden();
   await expect(btn("Workspaces")).toContainText("Personal");
   await title.fill("Mine");
   await btn("Workspaces").click();
   await btn("Browser").click();
   await expect(title).toHaveValue("");
+  expect(nativeDialogs).toEqual([]);
 });
 
 test("folder scans skip invalid UTF-8 and list its relative filename", async ({ page }) => {
@@ -225,10 +250,19 @@ test("workspace icons and pinned notes persist and stay isolated per workspace",
   await expect(title).toHaveValue("Pinned One");
 
   // Switch to a new browser workspace: pinned shelf must be empty and icon default
-  page.once("dialog", (d) => d.accept("Work"));
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (d) => {
+    nativeDialogs.push(d.message());
+    void d.dismiss();
+  });
   await trigger.click();
   await page.getByRole("button", { name: "New browser workspace" }).click();
+  const createDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await createDialog.getByLabel("Workspace name").fill("Work");
+  await createDialog.getByLabel("Workspace name").press("Enter");
+  await expect(createDialog).toBeHidden();
   await expect(trigger).toContainText("Work");
+  expect(nativeDialogs).toEqual([]);
   await expect(trigger).not.toContainText("🚀");
   await expect(shelf).toHaveCount(0);
 
@@ -254,4 +288,69 @@ test("workspace icons and pinned notes persist and stay isolated per workspace",
   await page.getByRole("button", { name: "Unpin Pinned One", exact: true }).click();
   await expect(page.locator("[data-pinned-notes]")).not.toContainText("Pinned One");
   await expect(page.locator("[data-pinned-notes]")).toContainText("Pinned Two");
+});
+
+test("new browser workspace dialog validates, trims, cancels cleanly, and respects RTL", async ({ page }) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (d) => {
+    nativeDialogs.push(d.message());
+    void d.dismiss();
+  });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Workspaces" });
+  const title = page.getByLabel("Note title");
+  await title.fill("Keep me");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+
+  await trigger.click();
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  const dialog = page.getByRole("dialog", { name: "New browser workspace" });
+  const input = dialog.getByLabel("Workspace name");
+  await expect(input).toBeFocused();
+  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Enter a workspace name.");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog).toBeVisible();
+
+  await input.fill("   ");
+  await input.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Enter a workspace name.");
+  await expect(dialog).toBeVisible();
+
+  await input.fill("Cancelled");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toContainText("Browser");
+  await expect(title).toHaveValue("Keep me");
+
+  await trigger.click();
+  await expect(page.getByRole("button", { name: "Cancelled", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  await input.fill("  Notes  ");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toContainText("Browser");
+
+  await trigger.click();
+  await expect(page.getByRole("button", { name: "Notes", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  await input.fill("  Notes  ");
+  await input.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toContainText("Notes");
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog");
+  await settings.getByLabel("Language").click();
+  await page.getByRole("option", { name: "فارسی" }).click();
+  await settings.getByLabel(fa.messages["Close settings"]).click();
+
+  await page.getByRole("button", { name: fa.messages.Workspaces }).click();
+  await page.getByRole("button", { name: fa.messages["New browser workspace"] }).click();
+  const faDialog = page.getByRole("dialog", { name: fa.messages["New browser workspace"] });
+  await expect(faDialog).toHaveAttribute("dir", "rtl");
+  await expect(faDialog.getByLabel(fa.messages["Workspace name"])).toBeVisible();
+  await faDialog.getByRole("button", { name: fa.messages.Cancel, exact: true }).click();
+  await expect(faDialog).toBeHidden();
+  expect(nativeDialogs).toEqual([]);
 });

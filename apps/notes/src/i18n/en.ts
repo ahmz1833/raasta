@@ -28,11 +28,14 @@ export const en = {
     errStorage: "Could not save font settings locally.",
   },
   messages: {
+    "Cannot open this link in the current workspace.": "Cannot open this link in the current workspace.",
     "Some Markdown files were skipped.": "Some Markdown files were skipped.",
     "Could not read file.": "Could not read file.",
     "File is not valid UTF-8.": "File is not valid UTF-8.",
     "Reload latest version": "Reload latest version",
     "Discard this draft and reload the latest version?": "Discard this draft and reload the latest version?",
+    "Discard unsaved edits?": "Discard unsaved edits?",
+    Discard: "Discard",
     "Unsaved edits. Discard and leave this note?": "Unsaved edits. Discard and leave this note?",
     "Unsaved edits. Discard and switch workspaces?": "Unsaved edits. Discard and switch workspaces?",
     Workspaces: "Workspaces",
@@ -40,7 +43,9 @@ export const en = {
     "Open local folder": "Open local folder",
     "Open Markdown file": "Open Markdown file",
     "New browser workspace": "New browser workspace",
+    "Create a separate workspace stored in this browser.": "Create a separate workspace stored in this browser.",
     "Workspace name": "Workspace name",
+    "Enter a workspace name.": "Enter a workspace name.",
     "Refresh from disk": "Refresh from disk",
     "Forget access": "Forget access",
     "On disk": "On disk",
@@ -62,6 +67,8 @@ export const en = {
     "Raasta Notes": "Raasta Notes",
     "Cannot open local storage. Check your browser storage permissions and reload.":
       "Cannot open local storage. Check your browser storage permissions and reload.",
+    "Notes requires HTTPS or localhost. Plain HTTP over a LAN address disables required browser features.":
+      "Notes requires HTTPS or localhost. Plain HTTP over a LAN address disables required browser features.",
     "Opening notes…": "Opening notes…",
     "Could not organize notes.": "Could not organize notes.",
     "Could not complete the action.": "Could not complete the action.",

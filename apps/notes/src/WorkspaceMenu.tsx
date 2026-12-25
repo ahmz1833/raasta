@@ -2,8 +2,10 @@ import { useState, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronUp, FolderOpen, FileText, Database, RefreshCw, Smile, X, Plus } from "lucide-react";
 import { home, bookmarks, remember, readHomeWorkspaceIcon, setWorkspaceIcon, type Bookmark } from "./storage/registry";
+import { canPickFolder, canPickMarkdownFile, pickFolder, pickMarkdownFile } from "./platform/browser";
 import { useT } from "./i18n";
 import { FolderIcon, IconPickerDialog } from "./FolderIcon";
+import { PromptDialog } from "./Dialogs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,7 @@ export function WorkspaceMenu({
   const [busy, setBusy] = useState(false);
   const [homeIcon, setHomeIcon] = useState<string | undefined>(readHomeWorkspaceIcon);
   const [iconTarget, setIconTarget] = useState<Bookmark | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const iconFor = (item: Bookmark) =>
     item.id === home.id ? homeIcon : (entries.find((entry) => entry.id === item.id)?.icon ?? item.icon);
@@ -197,61 +200,68 @@ export function WorkspaceMenu({
             variant="ghost"
             size="sm"
             className={row}
-            onClick={() =>
-              run(async () => {
-                const name = prompt(t("Workspace name"))?.trim();
-                if (!name) return;
-                const item = { id: crypto.randomUUID(), name };
-                await bookmarks.add(item);
-                await activate(item);
-              })
-            }
+            onClick={() => {
+              toggle(false);
+              setCreateOpen(true);
+            }}
           >
             <Plus />
             {t("New browser workspace")}
           </Button>
-          {typeof window.showDirectoryPicker === "function" ? (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={row}
-                onClick={() =>
-                  run(async () => {
-                    const dir = await window.showDirectoryPicker({ mode: "readwrite" });
-                    await activate(await remember(dir));
-                  })
-                }
-              >
-                <FolderOpen />
-                {t("Open local folder")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={row}
-                onClick={() =>
-                  run(async () => {
-                    const [file] = await window.showOpenFilePicker({
-                      types: [{ description: "Markdown", accept: { "text/markdown": [".md", ".markdown"] } }],
-                      excludeAcceptAllOption: true,
-                    });
-                    if (!/\.(md|markdown)$/i.test(file.name)) throw new Error("Invalid file");
-                    await activate(await remember(file));
-                  })
-                }
-              >
-                <FileText />
-                {t("Open Markdown file")}
-              </Button>
-            </>
+          {canPickFolder() ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={row}
+              onClick={() =>
+                run(async () => {
+                  const dir = await pickFolder();
+                  await activate(await remember(dir));
+                })
+              }
+            >
+              <FolderOpen />
+              {t("Open local folder")}
+            </Button>
           ) : (
             <p className="px-2 text-muted-foreground">
               {t("Direct folder access requires a supported desktop browser and HTTPS or localhost.")}
             </p>
           )}
+          {canPickMarkdownFile() && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={row}
+              onClick={() =>
+                run(async () => {
+                  const file = await pickMarkdownFile();
+                  await activate(await remember(file));
+                })
+              }
+            >
+              <FileText />
+              {t("Open Markdown file")}
+            </Button>
+          )}
         </fieldset>
       </CollapsibleContent>
+      <PromptDialog
+        open={createOpen}
+        title={t("New browser workspace")}
+        description={t("Create a separate workspace stored in this browser.")}
+        label={t("Workspace name")}
+        confirmLabel={t("Create")}
+        emptyError={t("Enter a workspace name.")}
+        onOpenChange={setCreateOpen}
+        onSubmit={(name) =>
+          void run(async () => {
+            const item = { id: crypto.randomUUID(), name };
+            await bookmarks.add(item);
+            await activate(item);
+          })
+        }
+      />
       <IconPickerDialog
         target={iconTarget}
         description={t("Choose an icon or emoji for this workspace.")}

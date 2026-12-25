@@ -1,9 +1,19 @@
+import { linkedNote } from "./note-links";
+import { matchesShortcut, shortcutLabel } from "./shortcuts";
 import { useCallback, useContext, useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
 import { hasInternalDragType } from "./explorer-dnd";
+import { useConfirmDialog } from "./Dialogs";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 import { home, connect, type Bookmark } from "./storage/registry";
+import { remapPinnedNoteId } from "./pinned-notes";
 import type { Store, Snapshot } from "./storage/store";
-import { useRegisterSW } from "virtual:pwa-register/react";
+import {
+  assertHandlePermission,
+  isSecureContext,
+  openExternalLink,
+  registerServiceWorker,
+  requestPersistentStorage,
+} from "./platform/browser";
 import { RaastaEditor } from "@raasta/react";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import { toast } from "sonner";
@@ -59,9 +69,8 @@ import { downloadMarkdown, readMarkdown } from "./markdown";
 import side from "./Sidebar.module.css";
 import styles from "./App.module.css";
 
-const appleShortcuts = /Mac|iPhone|iPad/.test(navigator.platform);
-const quickSwitchShortcut = appleShortcuts ? "⌘P" : "Ctrl+P";
-const readingShortcut = appleShortcuts ? "⌘⌥V" : "Ctrl+Alt+V";
+const quickSwitchShortcut = shortcutLabel("quickSwitch");
+const readingShortcut = shortcutLabel("reading");
 const FOCUS_MODE_KEY = "raasta-notes:focus-mode";
 const MOBILE_QUERY = "(max-width: 720px)";
 const isNarrow = () => window.matchMedia(MOBILE_QUERY).matches;
@@ -93,10 +102,14 @@ function hasOpenModal() {
 const emptyNote: Note = { id: "", title: "", content: "", createdAt: 0, updatedAt: 0, revision: 0 };
 export function App() {
   const t = useT();
-  const {
-    needRefresh: [update],
-    updateServiceWorker,
-  } = useRegisterSW();
+  const [updateApp, setUpdateApp] = useState<() => Promise<void>>();
+  useEffect(
+    () =>
+      registerServiceWorker({
+        onUpdateAvailable: (apply) => setUpdateApp(() => apply),
+      }),
+    [],
+  );
   const [scope, filter] = useState(emptyScope);
   const [reading, read] = useState(false);
   const [focusMode, setFocusMode] = useState(readFocusMode);
@@ -137,7 +150,11 @@ export function App() {
     if (isNarrow()) toggle(false);
   }
   useEffect(() => {
-    void activate(home).catch(() => setError(true));
+    void activate(home)
+      .then(() => {
+        void requestPersistentStorage();
+      })
+      .catch(() => setError(true));
   }, []);
   if (!note || !session)
     return (
@@ -146,7 +163,11 @@ export function App() {
         className="m-0 flex min-h-dvh items-center justify-center bg-background px-4 font-sans text-sm text-muted-foreground"
       >
         {error
-          ? t("Cannot open local storage. Check your browser storage permissions and reload.")
+          ? t(
+              isSecureContext()
+                ? "Cannot open local storage. Check your browser storage permissions and reload."
+                : "Notes requires HTTPS or localhost. Plain HTTP over a LAN address disables required browser features.",
+            )
           : t("Opening notes…")}
       </p>
     );
@@ -160,7 +181,7 @@ export function App() {
         {...{ scope, filter, reading, read, focusMode, setFocusMode, open, toggle, isMobile }}
         note={note}
         select={select}
-        update={update ? () => updateServiceWorker(true) : undefined}
+        update={updateApp}
       />
       <Toaster />
     </>
@@ -224,6 +245,7 @@ function Workspace({
   const [commandOpen, setCommandOpen] = useState(false);
   const [headerRevealed, setHeaderRevealed] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Note | null>(null);
+  const { confirm: confirmDiscard, dialog: discardDialog } = useConfirmDialog();
   const [draftMeta, setDraftMeta] = useState<DraftMeta>({
     noteId: note.id,
     title: note.title,
@@ -234,6 +256,8 @@ function Workspace({
   const headerHideTimerRef = useRef<number | null>(null);
   const draftRef = useRef<UseDraftResult | null>(null);
   const switchingRef = useRef(false);
+  const renamingRef = useRef(false);
+  const afterRenameRef = useRef<(() => Promise<Note | undefined>) | null>(null);
   const activeNoteRef = useRef(note);
   activeNoteRef.current = note;
 
@@ -257,7 +281,11 @@ function Workspace({
           ...store,
           move: async (id: string, parent: string) => {
             const result = await store.move(id, parent);
-            if (id === note.id && result) movedTo.current = result;
+            if (result && result !== id) {
+              remapPinnedNoteId(item.id, id, result);
+              if (id === note.id) movedTo.current = result;
+            }
+            return result;
           },
         }
       : store,
@@ -297,16 +325,14 @@ function Workspace({
 
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      const primary = appleShortcuts ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
-      if (e.isComposing || e.shiftKey || !primary) return;
-      if (!e.altKey && e.key.toLowerCase() === "p") {
+      if (matchesShortcut(e, "quickSwitch")) {
         if (!commandOpen && hasOpenModal()) return;
         e.preventDefault();
         e.stopPropagation();
         if (!e.repeat) setCommandOpen((prev) => !prev);
         return;
       }
-      if (e.altKey && e.code === "KeyV" && !hasOpenModal()) {
+      if (matchesShortcut(e, "reading") && !hasOpenModal()) {
         e.preventDefault();
         e.stopPropagation();
         if (!e.repeat) read(!reading);
@@ -323,28 +349,57 @@ function Workspace({
     return created;
   }
 
-  async function change(action: () => Promise<Note | undefined>, leaveNote = false) {
-    if (switchingRef.current) return false;
+  async function change(
+    action: () => Promise<Note | undefined>,
+    leaveNote = false,
+    options?: { rename?: boolean; skipFlush?: boolean },
+  ) {
+    if (switchingRef.current) {
+      if (renamingRef.current && !options?.rename && leaveNote) {
+        afterRenameRef.current = action;
+      }
+      return false;
+    }
     switchingRef.current = true;
+    renamingRef.current = !!options?.rename;
     setSwitching(true);
     setError("");
+    let ok = false;
     try {
       const activeDraft = draftRef.current;
-      if (activeDraft && !(await activeDraft.flush())) {
-        if (!leaveNote || !confirm(t("Unsaved edits. Discard and leave this note?"))) return false;
+      if (!options?.skipFlush && activeDraft && !(await activeDraft.flush())) {
+        if (
+          !leaveNote ||
+          !(await confirmDiscard({
+            title: t("Discard unsaved edits?"),
+            description: t("Unsaved edits. Discard and leave this note?"),
+            confirmLabel: t("Discard"),
+            variant: "destructive",
+          }))
+        )
+          return false;
       }
       const next = await action();
       if (next) {
+        activeNoteRef.current = next;
         select(next);
         if (isNarrow()) toggle(false);
       }
+      ok = true;
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not complete the action.");
       return false;
     } finally {
+      const wasRename = renamingRef.current;
+      const queued = afterRenameRef.current;
+      renamingRef.current = false;
+      afterRenameRef.current = null;
       switchingRef.current = false;
       setSwitching(false);
+      if (wasRename && ok && queued) {
+        void change(queued, true, { skipFlush: true });
+      }
     }
   }
 
@@ -359,6 +414,13 @@ function Workspace({
       if (next) filter({ ...scope, folder: next.folderId ?? "" });
       return next;
     }, true);
+  }
+
+  function handleLink(href: string) {
+    if (openExternalLink(href)) return;
+    const target = linkedNote(href, note, snapshot, !local);
+    if (target) handleOpenNote(target);
+    else toast.error(t("Cannot open this link in the current workspace."));
   }
 
   function handleOpenSettings() {
@@ -447,12 +509,20 @@ function Workspace({
     const message = local
       ? "Discard this draft and reload from disk?"
       : "Discard this draft and reload the latest version?";
-    if (discard && !confirm(t(message))) return;
     switchingRef.current = true;
     setSwitching(true);
     try {
-      if (item.handle && (await item.handle.requestPermission({ mode: "readwrite" })) !== "granted")
-        throw new Error("Folder or file access denied.");
+      if (
+        discard &&
+        !(await confirmDiscard({
+          title: t("Discard unsaved edits?"),
+          description: t(message),
+          confirmLabel: t("Discard"),
+          variant: "destructive",
+        }))
+      )
+        return;
+      if (item.handle) await assertHandlePermission(item.handle);
       if (!discard && draftRef.current && !(await draftRef.current.flush())) return;
       const listing = await store.refresh();
       const next = listing.notes.find((n) => n.id === note.id) ?? listing.notes[0] ?? emptyNote;
@@ -540,7 +610,15 @@ function Workspace({
         setSwitching(true);
         try {
           if (draftRef.current && !(await draftRef.current.flush())) {
-            if (!confirm(t("Unsaved edits. Discard and switch workspaces?"))) return;
+            if (
+              !(await confirmDiscard({
+                title: t("Discard unsaved edits?"),
+                description: t("Unsaved edits. Discard and switch workspaces?"),
+                confirmLabel: t("Discard"),
+                variant: "destructive",
+              }))
+            )
+              return;
           }
           await activate(next);
         } finally {
@@ -724,7 +802,7 @@ function Workspace({
                 variant="ghost"
                 size="icon"
                 aria-label={reading ? t("Edit note") : t("Reading view")}
-                aria-keyshortcuts={appleShortcuts ? "Meta+Alt+V" : "Control+Alt+V"}
+                aria-keyshortcuts={shortcutLabel("reading", true)}
                 onClick={() => read(!reading)}
                 className={topIconBtn}
               >
@@ -772,7 +850,7 @@ function Workspace({
                 variant="ghost"
                 size="icon"
                 aria-label={t("Quick switch")}
-                aria-keyshortcuts={appleShortcuts ? "Meta+P" : "Control+P"}
+                aria-keyshortcuts={shortcutLabel("quickSwitch", true)}
                 onClick={() => setCommandOpen(true)}
                 className={topIconBtn}
               >
@@ -869,10 +947,19 @@ function Workspace({
           </div>
         ) : (
           <DocumentSurface
+            onLink={handleLink}
             rename={
               store.kind === "directory"
                 ? (name) => {
-                    void change(() => store.rename!(note, name));
+                    void change(
+                      async () => {
+                        const renamed = await store.rename!(note, name);
+                        if (renamed.id !== note.id) remapPinnedNoteId(item.id, note.id, renamed.id);
+                        return renamed;
+                      },
+                      false,
+                      { rename: true },
+                    );
                   }
                 : undefined
             }
@@ -965,6 +1052,7 @@ function Workspace({
           </AlertDialogPrimitive.Content>
         </AlertDialogPrimitive.Portal>
       </AlertDialogPrimitive.Root>
+      {discardDialog}
     </SidebarProvider>
   );
 }
@@ -1089,6 +1177,7 @@ function SidebarInner({
 }
 
 function DocumentSurface({
+  onLink,
   rename,
   note,
   current,
@@ -1110,6 +1199,7 @@ function DocumentSurface({
   reading: boolean;
   focusMode: boolean;
   switching: boolean;
+  onLink: (href: string) => void;
   rename?: (name: string) => void;
   draftRef: RefObject<UseDraftResult | null>;
   onDraftMeta: (meta: DraftMeta) => void;
@@ -1120,6 +1210,10 @@ function DocumentSurface({
   const draft = useDraft(note, controls.store.save);
   const [filenameDraft, setFilenameDraft] = useState<string>();
   const cancelRename = useRef(false);
+  // Keep the editor mounted while the workspace snapshot changes.
+  const linkHandler = useRef(onLink);
+  linkHandler.current = onLink;
+  const openLink = useCallback((href: string) => linkHandler.current(href), []);
 
   // Keep synchronous ref updated for header actions, switching, and deletion.
   draftRef.current = draft;
@@ -1178,6 +1272,7 @@ function DocumentSurface({
           </div>
         )}
         <RaastaEditor
+          onOpenLink={openLink}
           style={{ display: reading ? "none" : undefined }}
           className={styles.editor}
           theme={dark ? "dark" : "light"}
@@ -1197,7 +1292,7 @@ function DocumentSurface({
           onChange={draft.setContent}
           placeholder={t("Start writing…")}
         />
-        {reading && <Reading content={draft.getContent()} />}
+        {reading && <Reading onLink={onLink} content={draft.getContent()} />}
       </div>
     </ScrollArea>
   );

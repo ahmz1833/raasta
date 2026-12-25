@@ -29,11 +29,14 @@ export const fa = {
     errStorage: "تنظیمات فونت در حافظهٔ محلی ذخیره نشد.",
   },
   messages: {
+    "Cannot open this link in the current workspace.": "باز کردن این پیوند در فضای کاری فعلی ممکن نیست.",
     "Some Markdown files were skipped.": "برخی از فایل‌های مارک‌داون نادیده گرفته شدند.",
     "Could not read file.": "خواندن فایل ممکن نبود.",
     "File is not valid UTF-8.": "کدگذاری فایل UTF-8 معتبر نیست.",
     "Reload latest version": "بارگیری آخرین نسخه",
     "Discard this draft and reload the latest version?": "پیش‌نویس کنار گذاشته شود و آخرین نسخه بارگیری شود؟",
+    "Discard unsaved edits?": "تغییرات ذخیره نشده کنار گذاشته شوند؟",
+    Discard: "کنار گذاشتن",
     "Unsaved edits. Discard and leave this note?":
       "تغییرات ذخیره نشده‌اند. کنار گذاشته شوند و از این یادداشت خارج شوید؟",
     "Unsaved edits. Discard and switch workspaces?": "تغییرات ذخیره نشده‌اند. کنار گذاشته شوند و فضای کاری تغییر کند؟",
@@ -42,7 +45,9 @@ export const fa = {
     "Open local folder": "باز کردن پوشه محلی",
     "Open Markdown file": "باز کردن فایل مارک‌داون",
     "New browser workspace": "فضای کاری جدید در مرورگر",
+    "Create a separate workspace stored in this browser.": "ایجاد یک فضای کاری جداگانه در این مرورگر.",
     "Workspace name": "نام فضای کاری",
+    "Enter a workspace name.": "نام فضای کاری را وارد کنید.",
     "Refresh from disk": "تازه‌سازی از دیسک",
     "Forget access": "فراموش کردن دسترسی",
     "On disk": "روی دیسک",
@@ -64,6 +69,8 @@ export const fa = {
     "Raasta Notes": "یادداشت‌های راستا",
     "Cannot open local storage. Check your browser storage permissions and reload.":
       "دسترسی به حافظه محلی ممکن نیست. مجوزهای ذخیره‌سازی مرورگر را بررسی کنید و صفحه را دوباره بارگذاری کنید.",
+    "Notes requires HTTPS or localhost. Plain HTTP over a LAN address disables required browser features.":
+      "یادداشت‌های راستا به HTTPS یا localhost نیاز دارد. استفاده از HTTP ساده در شبکه محلی ویژگی‌های ضروری مرورگر را غیرفعال می‌کند.",
     "Opening notes…": "در حال باز کردن یادداشت‌ها…",
     "Could not organize notes.": "سازمان‌دهی یادداشت‌ها انجام نشد.",
     "Could not complete the action.": "انجام این عملیات ممکن نشد.",

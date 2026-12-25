@@ -34,6 +34,11 @@ test("edit and reopen offline, import and export Persian Markdown", async ({ pag
 });
 
 test("reloads clean tabs and protects competing edits in dirty tabs", async ({ page, context }) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    nativeDialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
   await page.goto("/");
   const title = page.getByLabel("Note title");
   await title.fill("Other note");
@@ -52,21 +57,104 @@ test("reloads clean tabs and protects competing edits in dirty tabs", async ({ p
   await title.fill("Local copy");
   await otherTitle.fill("Remote winner");
   await other.keyboard.press("Control+s");
+  await page.bringToFront();
   await expect(page.getByRole("alert")).toContainText("another tab");
   await expect(title).toHaveValue("Local copy");
   await expect(otherTitle).toHaveValue("Remote winner");
   const previous = page.getByRole("navigation").getByText("Other note", { exact: true });
-  const cancel = page.waitForEvent("dialog").then((dialog) => {
-    expect(dialog.message()).toContain("Discard and leave this note");
-    return dialog.dismiss();
-  });
+  const alertDialog = page.getByRole("alertdialog");
   await previous.click();
-  await cancel;
+  await expect(alertDialog).toContainText("Discard and leave this note");
+  await alertDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
   await expect(title).toHaveValue("Local copy");
-  page.once("dialog", (dialog) => dialog.accept());
+
+  await previous.click();
+  await expect(alertDialog).toContainText("Discard and leave this note");
+  await page.keyboard.press("Escape");
+  await expect(alertDialog).toBeHidden();
+  await expect(title).toHaveValue("Local copy");
+
   await page.getByRole("button", { name: "Reload latest version" }).click();
+  await expect(alertDialog).toContainText("Discard this draft and reload the latest version?");
+  await alertDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
+  await expect(title).toHaveValue("Local copy");
+
+  await page.getByRole("button", { name: "Reload latest version" }).click();
+  await expect(alertDialog).toContainText("Discard this draft and reload the latest version?");
+  await page.keyboard.press("Escape");
+  await expect(alertDialog).toBeHidden();
+  await expect(title).toHaveValue("Local copy");
+
+  await page.getByRole("button", { name: "Reload latest version" }).click();
+  await alertDialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
   await expect(title).toHaveValue("Remote winner");
   await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(nativeDialogs).toEqual([]);
+});
+
+test("workspace switch discard dialog preserves edits on cancel and switches on discard", async ({ page, context }) => {
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    nativeDialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.goto("/");
+  const title = page.getByLabel("Note title");
+  await title.fill("Initial");
+  await expect(page.getByText("Saved locally")).toBeVisible();
+
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "New browser workspace" }).click();
+  const nameDialog = page.getByRole("dialog", { name: "New browser workspace" });
+  await nameDialog.getByLabel("Workspace name").fill("Other");
+  await nameDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Workspaces" })).toContainText("Other");
+
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "Browser", exact: true }).click();
+  await expect(title).toHaveValue("Initial");
+
+  const otherTab = await context.newPage();
+  await otherTab.goto("/");
+  const otherTitle = otherTab.getByLabel("Note title");
+  await expect(otherTitle).toHaveValue("Initial");
+  await title.fill("Local unsaved");
+  await otherTitle.fill("Remote saved");
+  await otherTab.keyboard.press("Control+s");
+  await page.bringToFront();
+  await expect(page.getByRole("alert")).toContainText("another tab");
+
+  const alertDialog = page.getByRole("alertdialog");
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  await expect(alertDialog).toContainText("Discard and switch workspaces?");
+  await alertDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Workspaces" })).toContainText("Browser");
+  await expect(title).toHaveValue("Local unsaved");
+
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  await expect(alertDialog).toContainText("Discard and switch workspaces?");
+  await page.keyboard.press("Escape");
+  await expect(alertDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Workspaces" })).toContainText("Browser");
+  await expect(title).toHaveValue("Local unsaved");
+
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  await expect(alertDialog).toContainText("Discard and switch workspaces?");
+  await alertDialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(alertDialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Workspaces" })).toContainText("Other");
+
+  await page.getByRole("button", { name: "Workspaces" }).click();
+  await page.getByRole("button", { name: "Browser", exact: true }).click();
+  await expect(title).toHaveValue("Remote saved");
+  expect(nativeDialogs).toEqual([]);
 });
 
 test("reports invalid UTF-8 by filename and imports the valid files", async ({ page }) => {
