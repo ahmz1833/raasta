@@ -336,3 +336,24 @@ test("the bars and line numbers do not take the color of pop-ups", async ({ laun
     "linear-gradient(rgb(32, 32, 32), rgb(32, 32, 32))",
   ]);
 });
+
+test("Ctrl+F and Ctrl+H open Raasta's box only, which can replace", async ({ launch }) => {
+  const bench = await launch({ files: { "a.md": "one two one\n" } });
+  const view = await bench.open("a.md");
+  const builtIn = bench.page.locator(".simple-find-part.visible");
+  await view.frame.locator(".rst-engine-host [contenteditable]").first().click();
+  await bench.page.keyboard.press("Control+f");
+  await bench.page.keyboard.type("one");
+  const box = view.frame.locator(".rst-find");
+  await expect(box.locator(".rst-find-count")).toHaveText(/ of 2$/);
+  await bench.page.keyboard.press("Control+h");
+  await bench.page.keyboard.type("1");
+  await bench.page.keyboard.press("Control+Alt+Enter");
+  await expect.poll(async () => (await bench.document("a.md"))?.text).toBe("1 two 1\n");
+  await expect(builtIn).toHaveCount(0);
+  await bench.page.keyboard.press("Escape");
+  await expect(box).toBeHidden();
+  // Proves that the locator above finds VS Code's own box.
+  await bench.host(async (vscode) => void (await vscode.commands.executeCommand("editor.action.webvieweditor.showFind")));
+  await expect(builtIn).toHaveCount(1);
+});
