@@ -181,6 +181,22 @@ test("changes language and closes when it is turned off", async ({ page }) => {
   await expect(page.locator(MATCH)).toHaveCount(0);
 });
 
+test("a line break in a replacement stays out of headings", async ({ page }) => {
+  await start(page, "# a-b\n\n```txt\na-b\n```\n", { mode: "wysiwyg" });
+  await search(page, "-");
+  await page.keyboard.press("Alt+r");
+  await page.keyboard.press("ControlOrMeta+h");
+  await page.keyboard.insertText("\\n");
+  await page.keyboard.press("ControlOrMeta+Alt+Enter");
+  await expect.poll(() => getValue(page)).toBe("# a b\n\n```txt\na\nb\n```\n");
+});
+
+test("does not claim an exact count for a huge number of matches", async ({ page }) => {
+  await start(page, "a ".repeat(10_050), { mode: "source" });
+  await search(page, "a");
+  await expect(count(page)).toHaveText(/ of 10,000\+$/);
+});
+
 test("never deletes an image or a line break between two words", async ({ page }) => {
   const text = "a ![pic](https://example.com/a.png) b $x$ c\n";
   await start(page, text, { mode: "wysiwyg" });

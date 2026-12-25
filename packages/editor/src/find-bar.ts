@@ -1,4 +1,4 @@
-import type { EngineFind, FindQuery } from "@raasta/core";
+import { MAX_FIND_MATCHES, type EngineFind, type FindQuery } from "@raasta/core";
 import { formatShortcut, h, icon, isMac, matchKey, schedule } from "./dom.js";
 import { ICONS } from "./icons.js";
 
@@ -242,6 +242,8 @@ export class FindBar {
     if (!this.isOpen) return;
     const { total, current, valid } = this.ctx.find()?.getState() ?? { total: 0, current: 0, valid: true };
     const n = (value: number) => new Intl.NumberFormat(this.ctx.locale()).format(value);
+    // The engines stop counting there.
+    const all = total < MAX_FIND_MATCHES ? n(total) : `${n(total)}+`;
     const text = !this.query.text
       ? ""
       : !valid
@@ -249,8 +251,8 @@ export class FindBar {
         : !total
           ? this.ctx.t("find.none")
           : current
-            ? this.ctx.t("find.count", { current: n(current), total: n(total) })
-            : this.ctx.t("find.total", { total: n(total) });
+            ? this.ctx.t("find.count", { current: n(current), total: all })
+            : this.ctx.t("find.total", { total: all });
     // Rewriting the same text would make a screen reader say it again.
     if (this.count.textContent !== text) this.count.textContent = text;
     this.count.toggleAttribute("data-empty", !!text && !total);

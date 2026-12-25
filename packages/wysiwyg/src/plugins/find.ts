@@ -60,7 +60,9 @@ function applyMatch(tr: Transaction, { from, to, insert }: FindMatch): void {
     return;
   }
   const marks = tr.doc.nodeAt(from)!.marks;
-  tr.replaceWith(from, to, tr.doc.type.schema.text(insert, marks));
+  // Only code keeps line breaks; in a heading or a table one would end the block.
+  const text = tr.doc.resolve(from).parent.type.spec.code ? insert : insert.replace(/\n/g, " ");
+  tr.replaceWith(from, to, tr.doc.type.schema.text(text, marks));
 }
 
 export class WysiwygFind implements EngineFind {
