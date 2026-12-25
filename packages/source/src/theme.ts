@@ -74,7 +74,14 @@ export const sourceTheme = EditorView.theme({
     userSelect: "none",
   },
   ".cm-lineNumbers": { direction: "ltr" },
-  ".cm-activeLine": {
+  // Painted under the selection layer, which a solid color would hide.
+  ".cm-activeLine": { position: "relative", backgroundColor: "transparent" },
+  ".cm-activeLine::before": {
+    content: '""',
+    position: "absolute",
+    inset: "0",
+    zIndex: "-10",
+    pointerEvents: "none",
     backgroundColor: "var(--rst-active-line, color-mix(in srgb, var(--rst-fg, #111827) 5%, transparent))",
   },
   ".cm-activeLineGutter": {

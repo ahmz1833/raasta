@@ -161,3 +161,41 @@ test("typing across the document threshold changes sides without changing line d
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => getValue(page)).not.toContain("majority");
 });
+
+test("a solid current line color does not hide the selection", async ({ page }) => {
+  await openWorkbench(page, { mode: "source" });
+  await loadText(page, "one          two\n\nlast");
+  await page.addStyleTag({
+    content:
+      ".rst-editor { --rst-active-line: rgb(0, 0, 255) !important; --rst-selection: rgb(255, 0, 0) !important; }",
+  });
+  const line = page.locator(SEL.sourceLine).first();
+  /** The painted color between the two words, and at the far end of the line. */
+  const colors = async () => {
+    const gap = await line.evaluate((el) => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.setStart(text, 5);
+      range.setEnd(text, 11);
+      const [a, b] = [range.getBoundingClientRect(), el.getBoundingClientRect()];
+      return { x: (a.left + a.right) / 2 - b.left, end: b.width - 4, y: b.height / 2 };
+    });
+    const png = (await line.screenshot()).toString("base64");
+    return page.evaluate(
+      async ({ png, gap }) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        canvas.drawImage(image, 0, 0);
+        return [gap.x, gap.end].map((x) => [...canvas.getImageData(x, gap.y, 1, 1).data.slice(0, 3)].join());
+      },
+      { png, gap },
+    );
+  };
+  await line.click();
+  await expect.poll(colors).toEqual(["0,0,255", "0,0,255"]);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await expect.poll(colors).toEqual(["255,0,0", "0,0,255"]);
+});
