@@ -300,7 +300,7 @@ jobs:
         run: |
           pnpm --filter raasta-notes exec playwright install --with-deps chromium
           docker run -d --name notes -p 127.0.0.1:4187:80 raasta-notes:ci
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 "$NOTES_CONTAINER_URL/" | grep -q '<title>Raasta Notes</title>'
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 "$NOTES_CONTAINER_URL/" | grep -q '<title>Raasta Notes</title>'
           pnpm --filter raasta-notes e2e
       - name: Save tested image
         if: inputs.upload-notes-image
