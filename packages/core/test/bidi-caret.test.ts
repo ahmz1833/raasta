@@ -406,6 +406,44 @@ describe("stepVisualRowCaret", () => {
   });
 });
 
+it("walks always reach the edge of a wrapped line, wherever its rows break", () => {
+  const stuck: string[] = [];
+  for (const [text, dir] of [
+    ["سلام abcdefgh خوب", "rtl"],
+    ["سل ab-cd ef، گل 12 x", "rtl"],
+    ["abcd سلام", "rtl"],
+    ["hi سلامدنیا ok (ab)", "ltr"],
+    ["ab سل cd گل", "ltr"],
+  ] as const) {
+    const runs = resolveBidiRuns(text, dir);
+    const stops = buildVisualCaretStops(text, runs, dir);
+    // Every pair of row breaks, including rows that end inside a word.
+    for (let x = 1; x < text.length; x++)
+      for (let y = x; y < text.length; y++) {
+        const row = (i: number) => (i < x ? 0 : i < y ? 1 : 2);
+        const line = { text, runs, baseDir: dir, sameRow: (a: number, b: number) => row(a) === row(b) };
+        for (const delta of [-1, 1] as const)
+          for (const [kind, step] of [
+            ["char", (at: VisualCaretStop) => stepVisualRowCaret(line, at.boundaryFlag ? at : { ...at, assoc: 1 }, delta)],
+            ["word", (at: VisualCaretStop) => stepVisualWord(line, at, delta)],
+            ["select", (at: VisualCaretStop) => stepVisualWord(line, at, delta, true)],
+          ] as const) {
+            let at = delta === 1 ? stops[0]! : stops.at(-1)!;
+            const seen = new Set<string>();
+            for (let next; (next = step(at)); ) {
+              // As visual mode keeps it: a stop of the whole line.
+              at = caretStopAt(stops, next.offset, next.assoc)!;
+              const key = `${at.offset}/${at.assoc}`;
+              if (seen.has(key)) break;
+              seen.add(key);
+            }
+            if (at !== (delta === 1 ? stops.at(-1)! : stops[0]!)) stuck.push(`${kind} ${delta} ${x},${y} ${text}`);
+          }
+      }
+  }
+  expect(stuck).toEqual([]);
+});
+
 it("findAttachedSymbols stays fast on long runs of symbols", () => {
   const started = performance.now();
   for (const part of [".", "-", "<a", "a.", "1_", "<!", "#a "]) findAttachedSymbols(`سلام ${part.repeat(50_000)}`, "rtl");

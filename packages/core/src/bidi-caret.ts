@@ -785,6 +785,11 @@ function rowStops({ text, runs, baseDir }: VisualWordLine, row: TextRange): Visu
     .filter((s) => !s.edge || s.offset === (s.edge === "start" ? 0 : text.length));
 }
 
+/** Whether the run that ends at `offset` borders one of the other direction there. */
+function endsAtSeam(lineStops: ReadonlyArray<VisualCaretStop>, offset: number): boolean {
+  return lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag !== null);
+}
+
 /**
  * `stepVisualCaret` for a line that may wrap: at the end of a row it goes on to the next one.
  * `at.assoc` tells which row a place between two rows is on. Returns `null` at the visual edge
@@ -798,7 +803,6 @@ export function stepVisualRowCaret(
   const { text, runs, baseDir } = line;
   const lineStops = buildVisualCaretStops(text, runs, baseDir);
   if (!line.sameRow) return stepVisualCaret(lineStops, at.offset, at.assoc, visualDelta, at.level);
-  const isSeam = (offset: number) => lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, at.assoc === -1 ? at.offset - 1 : at.offset)));
   let stops = rowStops(line, row);
@@ -808,7 +812,7 @@ export function stepVisualRowCaret(
       const { offset } = stops[i]!;
       // The end of a row is the start of the next one, unless the direction changes between them.
       const repeated = offset === at.offset || (offset === row.to && offset < text.length);
-      if (!repeated || isSeam(offset)) return stops[i]!;
+      if (!repeated || endsAtSeam(lineStops, offset)) return stops[i]!;
     }
     if (forward ? row.to === text.length : row.from === 0) return null;
     row = rowAround(line, forward ? row.to : row.from - 1);
@@ -835,21 +839,25 @@ export function stepVisualWord(
   const words = line.words ?? wordIndex(text);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   const ahead = visualDelta === 1 ? "left" : "right";
+  const lineStops = buildVisualCaretStops(text, line.runs, baseDir);
+  const stopsOf = (r: TextRange) => {
+    if (forward || r.to === text.length || endsAtSeam(lineStops, r.to)) return rowStops(line, r);
+    // The end of this row is drawn on the next one, so going back up it would never get past that place.
+    return rowStops(line, { from: r.from, to: graphemeBoundaries(text, r.from, r.to).at(-2)! });
+  };
   let { assoc } = at;
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, assoc === -1 ? at.offset - 1 : at.offset)));
-  if (row.to === at.offset && row.to < text.length) {
+  if (row.to === at.offset && row.to < text.length && !endsAtSeam(lineStops, row.to)) {
     // A place between two rows is drawn at the start of the second one.
     assoc = 1;
     row = rowAround(line, at.offset);
   }
-  let stops = rowStops(line, row);
+  let stops = stopsOf(row);
   let i = findVisualCaretStopIndex(stops, at.offset, assoc, at.level);
-  let moved = false;
   for (;;) {
     let word = -1;
     for (let next = i + visualDelta; next >= 0 && next < stops.length; i = next, next += visualDelta) {
       const [a, b] = [stops[i]!, stops[next]!];
-      moved = true;
       // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
       if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
         if (word >= 0 && !b.edge) return extend && a.dir !== baseDir && b.dir === baseDir ? b : a;
@@ -860,9 +868,13 @@ export function stepVisualWord(
       word = crossed;
     }
     const last = forward ? row.to === text.length : row.from === 0;
-    if (word >= 0 || last) return moved ? stops[i]! : null;
+    if (last) {
+      const edge = paragraphEdgeStop(lineStops, baseDir, forward ? "end" : "start");
+      return edge.offset === at.offset && edge.assoc === at.assoc ? null : edge;
+    }
+    if (word >= 0) return stops[i]!;
     row = rowAround(line, forward ? row.to : row.from - 1);
-    stops = rowStops(line, row);
+    stops = stopsOf(row);
     i = visualDelta === 1 ? 0 : stops.length - 1;
   }
 }
