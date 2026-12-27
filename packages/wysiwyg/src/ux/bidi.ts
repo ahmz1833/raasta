@@ -25,17 +25,22 @@
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import type { Node as PMNode, ResolvedPos } from "prosemirror-model";
+import type { Mark, Node as PMNode, ResolvedPos } from "prosemirror-model";
 import {
   buildVisualCaretStops,
   caretStopAt,
   countStrongDirections,
   detectMajorityDirection,
+  findAttachedSymbols,
   leadingDirMarkSpan,
   paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualWord,
+  stepWordOffset,
+  type AttachedSymbols,
   type BidiIsolate,
+  type BidiRun,
   type CaretBoundaryFlag,
   type DirectionCounts,
   type ParagraphEdge,
@@ -74,7 +79,7 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(nav
 const CARET_ASSOC_META = "rst-bidi-caret-assoc";
 
 type DecoSpec = [from: number, to: number, dir: TextDirection];
-type InlineRange = [from: number, to: number];
+type InlineRange = [from: number, to: number, attached?: TextDirection];
 
 interface Computed {
   dir: TextDirection;
@@ -99,6 +104,7 @@ interface SegmentInfo {
   text: string;
   /** True when the segment has more than one visual BiDi run. */
   mixed: boolean;
+  runs: BidiRun[];
   /** Visual stops ordered left-to-right. */
   stops: VisualCaretStop[];
 }
@@ -197,6 +203,33 @@ export function ownDirection(node: PMNode): TextDirection | null {
   return result;
 }
 
+/** `findAttachedSymbols` for a textblock. Code, atoms and links are separate runs, so nothing attaches across them. */
+function attachedSymbols(textblock: PMNode, dir: TextDirection): AttachedSymbols[] {
+  const urls = urlLinkRanges(textblock.content);
+  const out: AttachedSymbols[] = [];
+  let text = "";
+  let link = "";
+  let linkMark: Mark | undefined;
+  const closeLink = () => {
+    const from = text.length - link.length;
+    if (link && !urls.some(([start]) => start === from))
+      for (const r of findAttachedSymbols(link, dir)) out.push({ ...r, from: from + r.from, to: from + r.to });
+    link = "";
+  };
+  textblock.forEach((child) => {
+    const masked = "\uFFFC".repeat(child.nodeSize);
+    const own = child.isText && !child.marks.some((m) => m.type.spec.code) ? child.text! : masked;
+    const mark = child.marks.find((m) => m.type.name === "link");
+    if (!mark || mark !== linkMark) closeLink();
+    linkMark = mark;
+    if (mark) link += own;
+    text += child.type.name === "hard_break" ? "\n" : mark ? masked : own;
+  });
+  closeLink();
+  out.push(...findAttachedSymbols(text, dir));
+  return out;
+}
+
 function compute(node: PMNode, inherited: TextDirection): Computed {
   let entry = computeCache.get(node);
   const hit = entry?.[inherited];
@@ -207,6 +240,7 @@ function compute(node: PMNode, inherited: TextDirection): Computed {
   if (DIRECTIONAL.has(node.type.name)) decos.push([0, node.nodeSize, dir]);
   if (node.isTextblock) {
     for (const [from, to] of urlLinkRanges(node.content)) inlines.push([from + 1, to + 1]);
+    for (const r of attachedSymbols(node, dir)) inlines.push([r.from + 1, r.to + 1, r.dir]);
   } else if (!node.isLeaf) {
     const resetEach = NO_SIBLING_INHERIT.has(node.type.name);
     // Rows are not directional: cells fall back to the table's direction.
@@ -216,7 +250,7 @@ function compute(node: PMNode, inherited: TextDirection): Computed {
       if (!participates(child)) return;
       const r = compute(child, resetEach ? childBase : prev);
       for (const [f, t, d] of r.decos) decos.push([f + offset + 1, t + offset + 1, d]);
-      for (const [f, t] of r.inlines) inlines.push([f + offset + 1, t + offset + 1]);
+      for (const [f, t, d] of r.inlines) inlines.push([f + offset + 1, t + offset + 1, d]);
       if (!resetEach) prev = r.dir;
     });
   }
@@ -230,12 +264,12 @@ function makeDecos(r: Computed, offset: number): Decoration[] {
   const out: Decoration[] = r.decos.map(([f, t, d]) =>
     Decoration.node(f + offset, t + offset, { dir: d, "data-rst-dir": d }, { rstDir: d }),
   );
-  for (const [f, t] of r.inlines) {
+  for (const [f, t, attached] of r.inlines) {
     out.push(
       Decoration.inline(
         f + offset,
         t + offset,
-        { dir: "ltr", class: "rst-ltr-isolate" },
+        attached ? { class: `rst-attached-${attached}` } : { dir: "ltr", class: "rst-ltr-isolate" },
         { rstUrlLtr: true, inclusiveStart: false, inclusiveEnd: false },
       ),
     );
@@ -259,6 +293,7 @@ export const bidiKey = new PluginKey<BidiState>("rst-bidi");
  */
 function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[] {
   const urls = urlLinkRanges(textblock.content);
+  const attached = attachedSymbols(textblock, dir);
   const rawSegments: Array<{ start: number; end: number; text: string; isolates: BidiIsolate[] }> = [];
 
   let segStart = 0;
@@ -332,7 +367,12 @@ function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[]
   void offset;
 
   return rawSegments.map((seg) => {
-    const runs = resolveBidiRuns(seg.text, dir, seg.isolates);
+    const runs = resolveBidiRuns(
+      seg.text,
+      dir,
+      seg.isolates,
+      attached.map((r) => ({ ...r, from: r.from - seg.start, to: r.to - seg.start })),
+    );
     const stops = buildVisualCaretStops(seg.text, runs, dir);
     const hasSeam = stops.some((s) => s.boundaryFlag !== null);
     const hasOppositeRun = runs.some((r) => r.dir !== dir);
@@ -341,6 +381,7 @@ function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[]
       end: seg.end,
       text: seg.text,
       mixed: runs.length > 1 || hasSeam || hasOppositeRun,
+      runs,
       stops,
     };
   });
@@ -577,6 +618,10 @@ function crossTextblock(
 export interface HorizontalMotionOptions {
   /** Move only the selection head (Shift). */
   extend?: boolean;
+  /** Move by word (Ctrl, or Option on macOS). */
+  word?: boolean;
+  /** With `word`: whether the characters after two document positions are drawn on one row. */
+  sameRow?: (a: number, b: number) => boolean;
   /** The key event is an auto-repeat of a held key. */
   repeat?: boolean;
 }
@@ -592,7 +637,7 @@ export function moveVisualHorizontal(
   state: EditorState,
   key: "ArrowLeft" | "ArrowRight",
   base: TextDirection,
-  { extend = false, repeat = false }: HorizontalMotionOptions = {},
+  { extend = false, word = false, sameRow, repeat = false }: HorizontalMotionOptions = {},
 ): Transaction | "blocked" | null {
   const ctx = state.selection.empty || extend ? caretContext(state, base) : null;
   if (!ctx) return null;
@@ -603,7 +648,15 @@ export function moveVisualHorizontal(
   const forward = (visualDelta === 1) === (dir === "ltr");
 
   if (handled) {
-    const next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
+    let next: VisualCaretStop | null;
+    if (word && extend) {
+      const offset = stepWordOffset(seg.text, stop.offset, forward);
+      next = offset === null ? null : caretStopAt(seg.stops, offset, forward ? -1 : 1);
+    } else if (word) {
+      const from = blockStart + seg.start;
+      const onRow = sameRow && ((a: number, b: number) => sameRow(from + a, from + b));
+      next = stepVisualWord({ text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow }, stop, visualDelta);
+    } else next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
     if (next) return moveToStop(state, blockStart + seg.start, next, extend);
     const targetSeg = segments[index + (forward ? 1 : -1)];
     if (targetSeg) return moveToSegmentEdge(state, ctx, targetSeg, forward ? "start" : "end", extend);
@@ -616,24 +669,6 @@ export function moveVisualHorizontal(
 
 /** Backwards-compatible alias kept for callers/tests referencing the previous name. */
 export const moveLogicalHorizontal = moveVisualHorizontal;
-
-/**
- * Word motion is native inside a block. Leaving the block from its logical edge follows the same
- * rules as the plain arrows, so it always lands on the next block's paragraph edge.
- */
-function moveWordAcrossBlocks(
-  state: EditorState,
-  key: "ArrowLeft" | "ArrowRight",
-  base: TextDirection,
-  options: { extend: boolean; repeat: boolean },
-): Transaction | "blocked" | null {
-  const ctx = state.selection.empty || options.extend ? caretContext(state, base) : null;
-  if (!ctx) return null;
-  const forward = (key === "ArrowRight") === (ctx.dir === "ltr");
-  const { parentOffset, parent } = state.selection.$head;
-  if (parentOffset !== (forward ? parent.content.size : 0)) return null;
-  return crossTextblock(state, base, ctx.dir, forward, options) ?? (ctx.mixed ? "blocked" : null);
-}
 
 /**
  * Home/End in a mixed segment. Returns `null` when the caret's visual row is not the segment's
@@ -711,7 +746,7 @@ function findTextPoint(view: EditorView, pmPos: number, blockDom: Node): { node:
 
 function graphemeRangeForStop(stops: VisualCaretStop[], stop: VisualCaretStop): [number, number] | null {
   // Find the adjacent stop in the same run to bound the exact grapheme cluster (handles ZWNJ/surrogates).
-  const idx = stops.indexOf(stop);
+  const idx = stops.findIndex((s) => s.offset === stop.offset && s.runIndex === stop.runIndex);
   if (idx < 0) return null;
   const neighbor =
     stop.assoc === -1
@@ -737,6 +772,21 @@ interface CaretRect {
 function sameRow(a: CaretRect, b: CaretRect): boolean {
   const mid = a.top + a.height / 2;
   return mid > b.top && mid < b.top + b.height;
+}
+
+function rowCheck(view: EditorView): (a: number, b: number) => boolean {
+  const rectAt = (pos: number): CaretRect | null => {
+    try {
+      const { left, top, bottom } = view.coordsAtPos(pos, 1);
+      return { x: left, top, height: bottom - top };
+    } catch {
+      return null;
+    }
+  };
+  return (a, b) => {
+    const [x, y] = [rectAt(a), rectAt(b)];
+    return !x || !y || sameRow(x, y) || sameRow(y, x);
+  };
 }
 
 /**
@@ -907,7 +957,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         if (flag && caret) editorView.dom.dataset.bidiDir = caret.runDir;
         else delete editorView.dom.dataset.bidiDir;
 
-        if (!flag || !caret || !host || !editorView.hasFocus() || editorView.composing) {
+        if (!caret || !host || !editorView.hasFocus() || editorView.composing) {
           hideOverlay();
           return;
         }
@@ -922,12 +972,21 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const segments = textblockSegments($c.parent, dir);
         const { seg } = segmentAtOffset(segments, $c.parentOffset);
         const stop = caretStopAt(seg.stops, $c.parentOffset - seg.start, caret.assoc, caret.level);
-        if (!stop || !stop.boundaryFlag) {
+        // Browsers draw a caret at the start of a wrapped row on the paragraph's side, even inside
+        // a run of the other direction.
+        const rowStart =
+          !readOnly &&
+          stop?.boundaryFlag === null &&
+          stop.dir !== dir &&
+          stop.offset > 0 &&
+          !rowCheck(editorView)($c.pos - 1, $c.pos);
+        if (!stop || (!flag && !rowStart)) {
           hideOverlay();
           return;
         }
 
-        const rect = measureCaretStopRect(editorView, $c.start(), seg, stop);
+        const drawn: VisualCaretStop = rowStart ? { ...stop, assoc: 1 } : stop;
+        const rect = measureCaretStopRect(editorView, $c.start(), seg, drawn);
         if (!rect) {
           hideOverlay();
           return;
@@ -940,7 +999,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         overlay.style.left = `${rect.x - opRect.left - op.clientLeft + op.scrollLeft}px`;
         overlay.style.top = `${rect.top - opRect.top - op.clientTop + op.scrollTop}px`;
         overlay.style.height = `${rect.height}px`;
-        overlay.dataset.flag = stop.boundaryFlag;
+        overlay.dataset.flag = stop.boundaryFlag ?? "";
         overlay.dataset.dir = stop.dir;
         if (restartBlink) {
           blinkToggle = !blinkToggle;
@@ -1082,7 +1141,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const arrow = key === "ArrowLeft" || key === "ArrowRight";
         let tr: Transaction | "blocked" | null = null;
         if (arrow && modifiers === (IS_MAC ? "alt" : "ctrl"))
-          tr = moveWordAcrossBlocks(view.state, key, base, { extend, repeat });
+          tr = moveVisualHorizontal(view.state, key, base, { extend, word: true, sameRow: rowCheck(view), repeat });
         else if (arrow && IS_MAC && modifiers === "meta") {
           // macOS keyboards have no Home/End; Cmd+arrow is the visual side of the line.
           const ltr = directionAt(view.state, view.state.selection.head, base) === "ltr";

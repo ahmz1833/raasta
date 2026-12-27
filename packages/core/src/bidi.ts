@@ -214,6 +214,56 @@ export function findLtrIslands(line: string): TextRange[] {
   return out;
 }
 
+export interface AttachedSymbols extends TextRange {
+  dir: TextDirection;
+}
+
+const RTL_LETTER = "(?=[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefe])\\p{L}";
+const LTR_LETTER = "(?![\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefe])\\p{L}";
+// Sentence punctuation, quotes and brackets are left out: they belong to the paragraph.
+const SYMBOLS = "<>*/\\\\~@#$%&+=_^|\\-";
+const SYMBOL_RE = new RegExp(`[${SYMBOLS}]`);
+/** Letters and symbols with nothing between them, so symbols can only be attached at its two ends. */
+const CHUNK_RE = new RegExp(`(?:<!|[\\p{L}\\p{M}\\p{N}\\u200c\\ufffc${SYMBOLS}.])+`, "gu");
+const PREFIX_RE = new RegExp(`^(?:<!|[${SYMBOLS}.])+`);
+const WORD_TAIL_RE = /[\p{M}\p{N}\u200c_.-]/u;
+
+const attachedRes = (letter: string, other: string) => ({
+  tag: new RegExp(`<\\/?${letter}(?:(?!${other})[^<>\\n])*>`, "gu"),
+  letter: new RegExp(letter, "u"),
+  start: new RegExp(`\\p{N}*${letter}`, "uy"),
+});
+const ATTACHED_RE = { ltr: attachedRes(LTR_LETTER, RTL_LETTER), rtl: attachedRes(RTL_LETTER, LTR_LETTER) };
+
+/**
+ * Symbols written against a word of the direction opposite to `base`, with no space between.
+ * Plain UAX #9 gives them the paragraph's direction, which moves them to the wrong side of
+ * the word. Symbols that touch both directions stay with the paragraph.
+ */
+export function findAttachedSymbols(text: string, base: TextDirection): AttachedSymbols[] {
+  const dir: TextDirection = base === "rtl" ? "ltr" : "rtl";
+  const { tag, letter, start } = ATTACHED_RE[dir];
+  const out: AttachedSymbols[] = [];
+  const rest = text.replace(tag, (match, at: number) => {
+    out.push({ from: at, to: at + match.length, dir });
+    return "\ufffc".repeat(match.length);
+  });
+  for (const { 0: chunk, index } of rest.matchAll(CHUNK_RE)) {
+    const prefix = PREFIX_RE.exec(chunk)?.[0].length ?? 0;
+    start.lastIndex = prefix;
+    if (prefix && start.test(chunk)) out.push({ from: index, to: index + prefix, dir });
+
+    let to = chunk.length;
+    while (to > prefix && chunk[to - 1] === ".") to--;
+    let from = to;
+    while (from > prefix && (chunk[from - 1] === "." || SYMBOL_RE.test(chunk[from - 1]!))) from--;
+    let word = from;
+    while (word > prefix && WORD_TAIL_RE.test(chunk[word - 1]!)) word--;
+    if (from < to && word > prefix && letter.test(chunk[word - 1]!)) out.push({ from: index + from, to: index + to, dir });
+  }
+  return out.sort((a, b) => a.from - b.from);
+}
+
 const CONTAINER_RE = /[ \t]*(?:>|[-*+](?=[ \t]|$)|\d{1,9}[.)](?=[ \t]|$))[ \t]*/y;
 const TASK_RE = /\[[ xX]\](?:[ \t]+|$)/y;
 const CALLOUT_RE = /\[![A-Za-z][\w-]*\][+-]?(?:[ \t]+|$)/y;

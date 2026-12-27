@@ -38,9 +38,11 @@ export {
   detectSourceLineDirections,
   blockPrefixLength,
   stripBlockPrefix,
+  findAttachedSymbols,
   findLtrIslands,
   hasRtl,
   resolveDirection,
+  type AttachedSymbols,
   type DirectionCounts,
   type LeadingDirMarkSpan,
   type LineDirectionMarkResult,
@@ -51,6 +53,8 @@ export {
   buildVisualCaretStops,
   findVisualCaretStopIndex,
   stepVisualCaret,
+  stepVisualWord,
+  stepWordOffset,
   caretStopAt,
   paragraphEdgeStop,
   type BidiRun,
@@ -58,6 +62,7 @@ export {
   type CaretBoundaryFlag,
   type ParagraphEdge,
   type VisualCaretStop,
+  type VisualWordLine,
 } from "./bidi-caret.js";
 export {
   ZWNJ,

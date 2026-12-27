@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Ctrl+← and Ctrl+→ (Option on macOS) always move the way they point in visual mode, also through mixed Persian and English text, inline code and links. Before, the caret could jump back and forth. With Shift, each press selects one more word. In both modes it also follows the rows of a wrapped paragraph.
+- Visual mode: the caret is drawn next to the right word at the start of a wrapped row of English inside Persian text.
+- Symbols attached to a word of the other direction stay on their side of it, in every mode and in the preview: `<div`, `div>`, `C++` and `*.example.com` in Persian text, `#سلام` in English text. Brackets, quotes and sentence punctuation work as before.
+
 ## [v0.10.0](https://github.com/ahmz1833/raasta/releases/tag/v0.10.0) — 2026-12-25
 
 - Find and replace: a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all. Open it with Ctrl+F or Ctrl+H, or with `editor.openFind()`. Persian and Arabic forms of ی and ک match each other.

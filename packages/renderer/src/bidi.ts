@@ -1,7 +1,8 @@
-import type { Element, ElementContent, Nodes } from "hast";
+import type { Element, ElementContent, Nodes, Text } from "hast";
 import {
   countStrongDirections,
   detectMajorityDirection,
+  findAttachedSymbols,
   leadingDirMark,
   type DirectionCounts,
   type TextDirection,
@@ -156,4 +157,62 @@ export function applyDirections(tree: Nodes, fallback: TextDirection): TextDirec
   };
   visit(tree);
   return last;
+}
+
+const FLOWING = new Set(["em", "strong", "del", "s", "b", "i", "u", "ins", "mark", "sub", "sup", "small", "span", "q", "cite", "abbr"]);
+const NOT_INLINE = new Set(["ul", "ol", "table", "div", "hr", "br"]);
+
+/** Wrap symbols that belong to a word of the other direction, so CSS can keep them beside it. Safe to repeat. */
+export function wrapAttachedSymbols(tree: Nodes): void {
+  if (tree.type !== "element" && tree.type !== "root") return;
+  const dir = tree.type === "element" && isBlock(tree) ? tree.properties.dir : undefined;
+  if (dir === "rtl" || dir === "ltr") wrapInline(tree as Element, dir);
+  for (const child of tree.children as Nodes[]) wrapAttachedSymbols(child);
+}
+
+function wrapInline(container: Element, dir: TextDirection): void {
+  let text = "";
+  const parts: Array<{ node: Text; parent: Element; from: number }> = [];
+  const walk = (parent: Element) => {
+    for (const child of parent.children) {
+      if (child.type === "text") {
+        if (!classes(parent).some((c) => c.startsWith("rst-attached-"))) parts.push({ node: child, parent, from: text.length });
+        text += child.value;
+      } else if (child.type !== "element") {
+        continue;
+      } else if (isBlock(child) || NOT_INLINE.has(child.tagName)) {
+        text += "\n";
+      } else if (FLOWING.has(child.tagName) && child.properties.dir == null && !isLtrIsland(child)) {
+        walk(child);
+      } else {
+        // Code, math, images and links are separate runs, so nothing attaches across them.
+        text += "\ufffc";
+        if (child.tagName === "a" && child.properties.dir == null) wrapInline(child, dir);
+      }
+    }
+  };
+  walk(container);
+
+  const found = findAttachedSymbols(text, dir);
+  if (!found.length) return;
+  for (const { node, parent, from } of parts) {
+    const pieces: ElementContent[] = [];
+    let end = 0;
+    for (const r of found) {
+      const start = Math.max(r.from - from, 0);
+      const stop = Math.min(r.to - from, node.value.length);
+      if (stop <= start) continue;
+      if (start > end) pieces.push({ type: "text", value: node.value.slice(end, start) });
+      pieces.push({
+        type: "element",
+        tagName: "span",
+        properties: { className: [`rst-attached-${r.dir}`] },
+        children: [{ type: "text", value: node.value.slice(start, stop) }],
+      });
+      end = stop;
+    }
+    if (!pieces.length) continue;
+    if (end < node.value.length) pieces.push({ type: "text", value: node.value.slice(end) });
+    parent.children.splice(parent.children.indexOf(node), 1, ...pieces);
+  }
 }

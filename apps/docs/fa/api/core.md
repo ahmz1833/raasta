@@ -67,11 +67,12 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | `leadingDirMark`، `leadingDirMarkSpan`، `applyLeadingDirMark`، `stripLeadingDirMarks`، `applyLineDirectionMark` | خواندن و نوشتن نویسهٔ نامرئی‌ای که جهت را ثابت می‌کند |
 | `blockPrefixLength`، `stripBlockPrefix`                                                                         | رد شدن از نشانه‌های Markdown در ابتدای سطر           |
 | `findLtrIslands`                                                                                                | پیدا کردن بخش‌های چپ‌به‌راست، مثل کد                 |
+| `findAttachedSymbols(text, base)`                                                                               | پیدا کردن نمادهای چسبیده به کلمه‌ای با جهت دیگر      |
 | `languageDirection(language, fallback)`                                                                         | جهت یک زبان                                          |
 
 ## مکان‌نما در متن ترکیبی {#caret-in-mixed-text}
 
-`buildVisualCaretStops` جاهایی را که مکان‌نما می‌تواند در یک سطر بایستد فهرست می‌کند و `stepVisualCaret` بین آن‌ها حرکت می‌کند. `resolveBidiRuns`، `findVisualCaretStopIndex`، `caretStopAt` و `paragraphEdgeStop` به این دو کمک می‌کنند. با این تابع‌ها می‌توانید ویرایشگر خودتان را با همین قواعد بسازید.
+`buildVisualCaretStops` جاهایی را که مکان‌نما می‌تواند در یک سطر بایستد فهرست می‌کند و `stepVisualCaret` و `stepVisualWord` نویسه‌به‌نویسه و کلمه‌به‌کلمه بین آن‌ها حرکت می‌کنند. `stepWordOffset` برای انتخاب متن، کلمهٔ بعدی را به ترتیب خواندن پیدا می‌کند. `resolveBidiRuns`، `findVisualCaretStopIndex`، `caretStopAt` و `paragraphEdgeStop` به این دو کمک می‌کنند. با این تابع‌ها می‌توانید ویرایشگر خودتان را با همین قواعد بسازید.
 
 ## تنظیمات {#settings}
 

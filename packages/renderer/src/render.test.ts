@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MdxComponentSpec } from "@raasta/core";
 import { createPipeline } from "@raasta/core";
+import { wrapAttachedSymbols } from "./bidi.js";
 import { blockSpacing, katexCss, KATEX_FONTS_CDN, rendererCss, renderToDom, renderToHtml, toHast } from "./index.js";
 
 /** Collapse KaTeX markup so snapshots stay readable and stable across KaTeX patch releases. */
@@ -417,4 +418,32 @@ it("exposes the document language and fallback direction independently of the UI
   const wrapper = new DOMParser().parseFromString(html, "text/html").querySelector(".rst-content")!;
   expect(wrapper.getAttribute("lang")).toBe("de-AT");
   expect(wrapper.getAttribute("dir")).toBe("ltr");
+});
+
+describe("symbols attached to a word of the other direction", () => {
+  const wrapped = (md: string) => {
+    const html = new DOMParser().parseFromString(renderToHtml(md), "text/html");
+    return [...html.querySelectorAll("[class^=rst-attached]")].map((el) => `${el.className.slice(13)} ${el.textContent}`);
+  };
+
+  it("wraps them without changing the text", () => {
+    const md = "سلام \\<div و *.divar.cloud و **C++** خوب";
+    expect(wrapped(md)).toEqual(["ltr <", "ltr *.", "ltr ++"]);
+    expect(new DOMParser().parseFromString(renderToHtml(md), "text/html").body.textContent!.trim()).toBe(
+      "سلام <div و *.divar.cloud و C++ خوب",
+    );
+    expect(wrapped("- سلام C++\n  - here is the #سلام tag")).toEqual(["ltr ++", "rtl #"]);
+  });
+
+  it("leaves brackets, punctuation, code and links alone", () => {
+    expect(wrapped("سلام (React) و foo() و React. و `x`/y و [متن](/a)/y و C`++`")).toEqual([]);
+    expect(wrapped("سلام [C++ خوب](/a)")).toEqual(["ltr ++"]);
+  });
+
+  it("wraps once when the same tree is rendered again", () => {
+    const tree = toHast("سلام C++");
+    const before = JSON.stringify(tree);
+    wrapAttachedSymbols(tree);
+    expect(JSON.stringify(tree)).toBe(before);
+  });
 });

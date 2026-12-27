@@ -790,7 +790,9 @@ for (const engine of ENGINES) {
             await page.keyboard.press(startKey);
             const parts = modifier.split("+");
             for (const m of parts) await page.keyboard.down(m);
-            const seen = settle((await hold(page, engine, key, 30)).map((s) => s.replace(/[a-z].*/, "")));
+            const held = await hold(page, engine, key, 30);
+            // Both sides of a word that starts a line can be offset 0; the flag tells them apart.
+            const seen = settle(modifier === "Control" ? held : held.map((s) => s.replace(/[a-z].*/, "")));
             for (const m of parts) await page.keyboard.up(m);
             expect(new Set(seen).size, `${startKey} ${key}: ${seen.join(" ")}`).toBe(seen.length);
           }

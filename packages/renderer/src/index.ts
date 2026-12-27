@@ -8,6 +8,7 @@ import type { Root as HastRoot } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { resolveRenderContext, type RenderOptions } from "./options.js";
 import { buildHast, parseInput, wrap } from "./render.js";
+import { wrapAttachedSymbols } from "./bidi.js";
 import { hastToFragment, hydrate } from "./dom.js";
 
 export type { RenderOptions } from "./options.js";
@@ -27,7 +28,9 @@ export { isSafeUrl } from "./sanitize.js";
 
 export function toHast(input: string | Root, options?: RenderOptions): HastRoot {
   const ctx = resolveRenderContext(options);
-  return wrap(buildHast(parseInput(input, ctx), ctx, "html").tree, ctx);
+  const { tree } = buildHast(parseInput(input, ctx), ctx, "html");
+  wrapAttachedSymbols(tree);
+  return wrap(tree, ctx);
 }
 
 export function renderToHtml(input: string | Root, options?: RenderOptions): string {

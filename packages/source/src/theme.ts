@@ -37,7 +37,7 @@ export const sourceTheme = EditorView.theme({
   ".cm-line.rst-line-h3": { fontSize: "1.2em", fontWeight: "650" },
   ".cm-line.rst-line-h4": { fontSize: "1.1em", fontWeight: "650" },
   ".cm-line.rst-line-h5, .cm-line.rst-line-h6": { fontWeight: "650" },
-  ".rst-isolate": { unicodeBidi: "isolate", direction: "ltr" },
+  ".rst-isolate": { unicodeBidi: "isolate" },
   ".cm-cursor, .cm-dropCursor": {
     borderLeftColor: "var(--rst-fg, #111827)",
     borderRightColor: "var(--rst-fg, #111827)",
@@ -224,7 +224,8 @@ export const sourceCss = `@layer raasta {
   .rst-source .cm-content { direction: inherit !important; }
   .rst-source .cm-line { text-align: start !important; unicode-bidi: isolate !important; }
   .rst-source .cm-line[data-rst-dir="rtl"] { direction: rtl !important; }
-  .rst-source :is(.cm-line[data-rst-dir="ltr"], .rst-isolate) { direction: ltr !important; }
+  .rst-source :is(.cm-line[data-rst-dir="ltr"], .rst-isolate[dir="ltr"]) { direction: ltr !important; }
+  .rst-source .rst-isolate[dir="rtl"] { direction: rtl !important; }
   .rst-source[data-readonly="true"] .cm-cursor {
     display: none;
   }

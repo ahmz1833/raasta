@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import {
+  CharCategory,
   EditorSelection,
   EditorState,
   Facet,
@@ -27,11 +28,14 @@ import {
   buildVisualCaretStops,
   caretStopAt,
   detectLineDirection,
+  findAttachedSymbols,
   findLtrIslands,
   hasRtl,
   paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualWord,
+  type BidiIsolate,
   type BidiRun,
   type ParagraphEdge,
   type TextDirection,
@@ -216,6 +220,56 @@ export function lineIsolates(tree: Tree, text: string, lineFrom: number): TextRa
   return out;
 }
 
+interface LineBidi {
+  runs: BidiRun[];
+  /** Ranges the browser and CodeMirror must isolate to lay the line out as `runs`. */
+  isolates: BidiIsolate[];
+}
+
+/**
+ * CodeMirror knows no way to change the direction of single characters, so a run with attached
+ * symbols (`<div`, `C++`) is isolated as a whole.
+ */
+function lineBidi(tree: Tree, text: string, lineFrom: number, dir: TextDirection): LineBidi {
+  if (!hasRtl(text)) return { runs: resolveBidiRuns(text, dir), isolates: [] };
+  const islands = lineIsolates(tree, text, lineFrom).map((r) => ({
+    from: r.from - lineFrom,
+    to: r.to - lineFrom,
+    dir: "ltr" as const,
+  }));
+  const masked = text.split("");
+  const mask = (from: number, to: number, char: string) => masked.fill(char, from, to);
+  // Markdown's own markers are not symbols of the text.
+  tree.iterate({
+    from: lineFrom,
+    to: lineFrom + text.length,
+    enter(node) {
+      if (/(?:Mark|Delimiter)$/.test(node.name) && node.to > node.from)
+        mask(Math.max(node.from - lineFrom, 0), Math.min(node.to - lineFrom, text.length), " ");
+    },
+  });
+  for (const r of islands) mask(r.from, r.to, "\ufffc");
+  const attached = findAttachedSymbols(masked.join(""), dir);
+  const runs = resolveBidiRuns(text, dir, islands, attached);
+  if (!attached.length) return { runs, isolates: islands };
+
+  const phrases: BidiIsolate[] = [];
+  for (const run of [...runs].sort((a, b) => a.from - b.from)) {
+    if (run.level <= (dir === "rtl" ? 1 : 0)) continue;
+    const last = phrases[phrases.length - 1];
+    if (last?.to === run.from) last.to = run.to;
+    else phrases.push({ from: run.from, to: run.to, dir: dir === "rtl" ? "ltr" : "rtl" });
+  }
+  const isolates = [...islands, ...phrases.filter((p) => attached.some((r) => r.from < p.to && r.to > p.from))];
+  return { runs, isolates: isolates.sort((a, b) => a.from - b.from || b.to - a.to) };
+}
+
+const rtlIsolate = Decoration.mark({
+  class: "rst-isolate",
+  attributes: { dir: "rtl" },
+  bidiIsolate: Direction.RTL,
+});
+
 const ltrIsolate = Decoration.mark({
   class: "rst-isolate",
   attributes: { dir: "ltr" },
@@ -260,8 +314,9 @@ function buildDecorations(view: EditorView): BidiDecorations {
       const info = infos[n - first]!;
       const line = state.doc.line(n);
       lines.add(line.from, line.from, lineDeco(info));
-      if (info.kind !== "code" && hasRtl(line.text)) {
-        for (const r of lineIsolates(tree, line.text, line.from)) isolates.add(r.from, r.to, ltrIsolate);
+      if (info.kind !== "code") {
+        for (const r of lineBidi(tree, line.text, line.from, info.dir).isolates)
+          isolates.add(line.from + r.from, line.from + r.to, r.dir === "rtl" ? rtlIsolate : ltrIsolate);
       }
     }
     lastLine = last;
@@ -269,7 +324,7 @@ function buildDecorations(view: EditorView): BidiDecorations {
   return { lines: lines.finish(), isolates: isolates.finish() };
 }
 
-function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
+function lineRuns(view: EditorView, line: Line): { runs: BidiRun[]; baseDir: TextDirection } {
   const dir = view.textDirectionAt(line.from);
   const spans = view.bidiSpans(line);
   // CodeMirror orders spans in paragraph reading direction; reverse for RTL so stops run left-to-right.
@@ -280,22 +335,23 @@ function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
     level: s.level,
     dir: s.dir === Direction.RTL ? "rtl" : "ltr",
   }));
-  return buildVisualCaretStops(line.text, runs, dir === Direction.RTL ? "rtl" : "ltr");
+  return { runs, baseDir: dir === Direction.RTL ? "rtl" : "ltr" };
+}
+
+function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
+  const { runs, baseDir } = lineRuns(view, line);
+  return buildVisualCaretStops(line.text, runs, baseDir);
 }
 
 /** Pure-state visual stops (safe inside `ViewPlugin` constructor/update without reading layout). */
 function stateLineVisualStops(state: EditorState, line: Line): VisualCaretStop[] {
   const tree = syntaxTree(state);
   const info = lineInfoAt(state, tree, line.number);
-  const isolates =
-    info.kind !== "code" && hasRtl(line.text)
-      ? lineIsolates(tree, line.text, line.from).map((r) => ({
-          from: r.from - line.from,
-          to: r.to - line.from,
-          dir: "ltr" as const,
-        }))
-      : undefined;
-  return buildVisualCaretStops(line.text, resolveBidiRuns(line.text, info.dir, isolates), info.dir);
+  const runs =
+    info.kind === "code"
+      ? resolveBidiRuns(line.text, info.dir)
+      : lineBidi(tree, line.text, line.from, info.dir).runs;
+  return buildVisualCaretStops(line.text, runs, info.dir);
 }
 
 function boundaryStopForState(state: EditorState): VisualCaretStop | null {
@@ -394,8 +450,37 @@ function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta
   return crossLine(view, line, (visualDelta === 1) === (motionDirection(view, line) === "ltr")) ?? range;
 }
 
+/** CodeMirror's word groups, one number per group and `-1` for spaces. */
+function wordGroups(state: EditorState, line: Line): number[] {
+  const category = state.charCategorizer(line.from);
+  const out: number[] = [];
+  let previous: CharCategory | null = null;
+  let group = -1;
+  for (const char of line.text) {
+    const current = char === "\u200c" ? CharCategory.Word : category(char);
+    if (current !== previous) group++;
+    previous = current;
+    for (let i = 0; i < char.length; i++) out.push(current === CharCategory.Space ? -1 : group);
+  }
+  return out;
+}
+
+/** Word motion in a line with both directions. CodeMirror's own goes back up through a run that wraps. */
+function mixedLineWord(view: EditorView, line: Line, visualDelta: -1 | 1): SelectionRange | null {
+  const { head, assoc, bidiLevel } = view.state.selection.main;
+  const sameRow = (a: number, b: number) => {
+    const [x, y] = [view.coordsAtPos(line.from + a, 1), view.coordsAtPos(line.from + b, 1)];
+    return !x || !y || (x.top < y.bottom && x.bottom > y.top);
+  };
+  const { runs, baseDir } = lineRuns(view, line);
+  const from = caretStopAt(buildVisualCaretStops(line.text, runs, baseDir), head - line.from, assoc, bidiLevel)!;
+  const words = wordGroups(view.state, line);
+  const stop = stepVisualWord({ text: line.text, runs, baseDir, sameRow, words }, from, visualDelta);
+  return stop && EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
+}
+
 /**
- * Word motion is CodeMirror's inside a line. Leaving the line from its logical edge follows the
+ * Word motion is CodeMirror's inside a line of one direction, and when selecting. Leaving the line from its logical edge follows the
  * same rules as the plain arrows, so it always lands on the next line's paragraph edge.
  */
 function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
@@ -404,13 +489,14 @@ function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
     if (ranges.length > 1 || (!main.empty && !extend)) return false;
     const line = view.state.doc.lineAt(main.head);
     const forward = (visualDelta === 1) === (motionDirection(view, line) === "ltr");
-    if (main.head !== (forward ? line.to : line.from)) return false;
-    const head = crossLine(view, line, forward, true);
+    const mixed = !extend && line.length > 0 && view.bidiSpans(line).length > 1;
+    if (!mixed && main.head !== (forward ? line.to : line.from)) return false;
+    const head = (mixed && mixedLineWord(view, line, visualDelta)) || crossLine(view, line, forward, true);
     if (head) {
       const selection = extend
         ? EditorSelection.range(main.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
         : head;
-      view.dispatch({ selection, scrollIntoView: true, userEvent: "select" });
+      view.dispatch({ selection: EditorSelection.create([selection]), scrollIntoView: true, userEvent: "select" });
     }
     return true;
   };
@@ -430,8 +516,8 @@ function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
   const dir = motionDirection(view, line);
   if ((event.key === "ArrowRight") === (dir === "ltr")) return false;
   if (motionDirection(view, view.state.doc.line(line.number - 1)) === dir) return false;
-  // Word motion leaves the line from either stop at its start.
-  if (event.ctrlKey || event.altKey) return true;
+  // Selecting by word leaves the line from either stop at its start.
+  if (event.shiftKey && (event.ctrlKey || event.altKey)) return true;
   return stepVisualCaret(lineVisualStops(view, line), 0, main.assoc, dir === "ltr" ? -1 : 1, main.bidiLevel) === null;
 }
 
@@ -655,7 +741,9 @@ const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
           oldInfo.kind !== "code" && hasRtl(line.text)
             ? findLtrIslands(line.text).map((iso) => ({ from: iso.from, to: iso.to, dir: "ltr" as const }))
             : undefined;
-        const newStops = buildVisualCaretStops(line.text, resolveBidiRuns(line.text, newDir, newIsolates), newDir);
+        const attached = oldInfo.kind === "code" ? [] : findAttachedSymbols(line.text, newDir);
+        const newRuns = resolveBidiRuns(line.text, newDir, newIsolates, attached);
+        const newStops = buildVisualCaretStops(line.text, newRuns, newDir);
         const rel = r.head - line.from;
         const matches = newStops.filter((s) => s.offset === rel);
         const sameDir = matches.length > 1 ? matches.find((s) => s.dir === oldStop.dir) : undefined;
