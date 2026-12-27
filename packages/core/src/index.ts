@@ -53,6 +53,7 @@ export {
   buildVisualCaretStops,
   findVisualCaretStopIndex,
   stepVisualCaret,
+  stepVisualRowCaret,
   stepVisualWord,
   stepWordOffset,
   caretStopAt,

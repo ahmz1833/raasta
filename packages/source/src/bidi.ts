@@ -34,6 +34,7 @@ import {
   paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualRowCaret,
   stepVisualWord,
   type BidiIsolate,
   type BidiRun,
@@ -437,6 +438,14 @@ function crossLine(view: EditorView, line: Line, forward: boolean, skipEmpty = f
   return lineEdgeCursor(view, doc.line(n), forward ? "start" : "end");
 }
 
+/** Whether two characters of `line`, by offset, are drawn on one row. */
+function rowCheck(view: EditorView, line: Line): (a: number, b: number) => boolean {
+  return (a, b) => {
+    const [x, y] = [view.coordsAtPos(line.from + a, 1), view.coordsAtPos(line.from + b, 1)];
+    return !x || !y || (x.top < y.bottom && x.bottom > y.top);
+  };
+}
+
 /**
  * Step one visual stop left (`visualDelta = -1`) or right (`visualDelta = +1`),
  * pausing at both sides of every opposite-direction seam before crossing into the
@@ -444,8 +453,10 @@ function crossLine(view: EditorView, line: Line, forward: boolean, skipEmpty = f
  */
 function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta: -1 | 1): SelectionRange {
   const line = view.state.doc.lineAt(range.head);
-  const stops = lineVisualStops(view, line);
-  const next = stepVisualCaret(stops, range.head - line.from, range.assoc, visualDelta, range.bidiLevel);
+  const { runs, baseDir } = lineRuns(view, line);
+  const sameRow = view.lineWrapping && runs.length > 1 ? rowCheck(view, line) : undefined;
+  const at = { offset: range.head - line.from, assoc: range.assoc, level: range.bidiLevel };
+  const next = stepVisualRowCaret({ text: line.text, runs, baseDir, sameRow }, at, visualDelta);
   if (next) return EditorSelection.cursor(line.from + next.offset, next.assoc, next.level);
   return crossLine(view, line, (visualDelta === 1) === (motionDirection(view, line) === "ltr")) ?? range;
 }
@@ -468,10 +479,7 @@ function wordGroups(state: EditorState, line: Line): number[] {
 /** Word motion in a line with both directions. CodeMirror's own goes back up through a run that wraps. */
 function mixedLineWord(view: EditorView, line: Line, visualDelta: -1 | 1): SelectionRange | null {
   const { head, assoc, bidiLevel } = view.state.selection.main;
-  const sameRow = (a: number, b: number) => {
-    const [x, y] = [view.coordsAtPos(line.from + a, 1), view.coordsAtPos(line.from + b, 1)];
-    return !x || !y || (x.top < y.bottom && x.bottom > y.top);
-  };
+  const sameRow = rowCheck(view, line);
   const { runs, baseDir } = lineRuns(view, line);
   const from = caretStopAt(buildVisualCaretStops(line.text, runs, baseDir), head - line.from, assoc, bidiLevel)!;
   const words = wordGroups(view.state, line);

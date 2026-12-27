@@ -6,6 +6,7 @@ import {
   findVisualCaretStopIndex,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualRowCaret,
   stepVisualWord,
   stepWordOffset,
   type VisualCaretStop,
@@ -365,6 +366,42 @@ it("stepVisualWord crosses each row of a wrapped line on its own", () => {
   };
   expect(walk(0, 1, -1)).toEqual([4, 11, 5, 22, 16, 31]);
   expect(walk(text.length, -1, 1)).toEqual([28, 21, 27, 10, 15, 0]);
+});
+
+describe("stepVisualRowCaret", () => {
+  const walk = (text: string, breaks: number[], delta: -1 | 1) => {
+    const row = (i: number) => breaks.filter((b) => b <= i).length;
+    const runs = resolveBidiRuns(text, "rtl");
+    const line = { text, runs, baseDir: "rtl" as const, sameRow: (a: number, b: number) => row(a) === row(b) };
+    const stops = buildVisualCaretStops(text, runs, "rtl");
+    const seen: number[] = [];
+    let at: VisualCaretStop | null = delta === 1 ? stops[0]! : stops.at(-1)!;
+    for (; at && seen.length < 100; at = stepVisualRowCaret(line, at, delta)) seen.push(at.offset);
+    return seen;
+  };
+
+  it("finishes a row before the next one, and stops once between two rows", () => {
+    // Rows: "سل ab " and "cd خو".
+    const path = [0, 1, 2, 3, 5, 4, 3, 8, 7, 6, 8, 9, 10, 11];
+    expect(walk("سل ab cd خو", [6], -1)).toEqual(path);
+    expect(walk("سل ab cd خو", [6], 1)).toEqual([...path].reverse());
+  });
+
+  it("keeps both places where the direction changes between two rows", () => {
+    // Rows: "سل " and "ab خو".
+    const path = [0, 1, 2, 3, 5, 4, 3, 5, 6, 7, 8];
+    expect(walk("سل ab خو", [3], -1)).toEqual(path);
+    expect(walk("سل ab خو", [3], 1)).toEqual([...path].reverse());
+  });
+
+  it("does not stop twice at one offset when leaving the end of a row, where End puts the caret", () => {
+    const text = "ab cd سل";
+    const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => a < 3 === b < 3 };
+    const next = stepVisualRowCaret(line, { offset: 3, assoc: -1 }, 1)!;
+    expect(next.offset).toBe(4);
+    expect(stepVisualRowCaret(line, next, -1)!.offset).toBe(3);
+    expect(stepVisualRowCaret(line, { offset: 3, assoc: -1 }, -1)!.offset).toBe(2);
+  });
 });
 
 it("findAttachedSymbols stays fast on long runs of symbols", () => {

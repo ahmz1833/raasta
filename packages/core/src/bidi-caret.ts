@@ -786,6 +786,38 @@ function rowStops({ text, runs, baseDir }: VisualWordLine, row: TextRange): Visu
 }
 
 /**
+ * `stepVisualCaret` for a line that may wrap: at the end of a row it goes on to the next one.
+ * `at.assoc` tells which row a place between two rows is on. Returns `null` at the visual edge
+ * of the line.
+ */
+export function stepVisualRowCaret(
+  line: Omit<VisualWordLine, "words">,
+  at: { offset: number; assoc: -1 | 0 | 1; level?: number | null },
+  visualDelta: -1 | 1,
+): VisualCaretStop | null {
+  const { text, runs, baseDir } = line;
+  const lineStops = buildVisualCaretStops(text, runs, baseDir);
+  if (!line.sameRow) return stepVisualCaret(lineStops, at.offset, at.assoc, visualDelta, at.level);
+  const isSeam = (offset: number) => lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag);
+  const forward = (visualDelta === 1) === (baseDir === "ltr");
+  let row = rowAround(line, Math.max(0, Math.min(text.length - 1, at.assoc === -1 ? at.offset - 1 : at.offset)));
+  let stops = rowStops(line, row);
+  let i = findVisualCaretStopIndex(stops, at.offset, at.assoc, at.level) + visualDelta;
+  for (;;) {
+    for (; i >= 0 && i < stops.length; i += visualDelta) {
+      const { offset } = stops[i]!;
+      // The end of a row is the start of the next one, unless the direction changes between them.
+      const repeated = offset === at.offset || (offset === row.to && offset < text.length);
+      if (!repeated || isSeam(offset)) return stops[i]!;
+    }
+    if (forward ? row.to === text.length : row.from === 0) return null;
+    row = rowAround(line, forward ? row.to : row.from - 1);
+    stops = rowStops(line, row);
+    i = visualDelta === 1 ? 0 : stops.length - 1;
+  }
+}
+
+/**
  * Move left or right to the far side of the next word on the screen, going on to the next row
  * at the end of one. A word also ends where the direction changes. Returns `null` at the visual
  * edge of the line.

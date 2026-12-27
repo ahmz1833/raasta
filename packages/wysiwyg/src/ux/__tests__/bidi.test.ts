@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { EditorState, TextSelection } from "prosemirror-state";
-import { bidiKey, computeDirections, isUrlLinkText, leadingBlockDirMark } from "../bidi.js";
+import { EditorState, TextSelection, type Transaction } from "prosemirror-state";
+import { bidiKey, computeDirections, isUrlLinkText, leadingBlockDirMark, moveVisualHorizontal } from "../bidi.js";
 import { schema } from "../../schema.js";
 import { bq, code, doc, h, li, makeView, p, pd, table, td, th, tr, txt, ul, type TestView } from "./harness.js";
 
@@ -290,6 +290,18 @@ describe("bidi plugin", () => {
     expect(v.press("ArrowLeft")).toBe(true);
     expect(v.view.dom.dataset.bidiFlag).toBe("left");
     expect(v.view.state.storedMarks?.some((m) => m.type.spec.code)).toBe(true);
+  });
+
+  it.each([false, true])("types outside inline code when a row starts right after it (by word: %s)", (word) => {
+    const v = (tv = makeView(doc(p("سلام ", txt("ab-", ["code"]), "دنیا خوب")), { options: { dir: "rtl" }, cursor: 1 }));
+    // Rows: "سلام ab-" and "دنیا خوب".
+    const sameRow = (a: number, b: number) => a < 9 === b < 9;
+    const press = (key: "ArrowLeft" | "ArrowRight") =>
+      v.view.dispatch(moveVisualHorizontal(v.view.state, key, "rtl", { word, sameRow }) as Transaction);
+    v.view.dispatch(v.view.state.tr.setSelection(TextSelection.create(v.view.state.doc, 11)));
+    while (v.view.state.selection.head !== 9) press("ArrowRight");
+    v.type("ژ");
+    expect(v.view.state.doc.nodeAt(9)!.marks).toEqual([]);
   });
 
   it("keeps non-inclusive link marks active across consecutive keystrokes at the inside-link BiDi seam", () => {
