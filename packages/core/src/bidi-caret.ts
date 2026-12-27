@@ -821,11 +821,15 @@ export function stepVisualRowCaret(
  * Move left or right to the far side of the next word on the screen, going on to the next row
  * at the end of one. A word also ends where the direction changes. Returns `null` at the visual
  * edge of the line.
+ *
+ * With `extend`, leaving a run of the other direction lands on the paragraph's side of its edge:
+ * the same place on the screen, but a selection up to there includes the whole run.
  */
 export function stepVisualWord(
   line: VisualWordLine,
   at: Pick<VisualCaretStop, "offset" | "assoc"> & { level?: number | null },
   visualDelta: -1 | 1,
+  extend = false,
 ): VisualCaretStop | null {
   const { text, baseDir } = line;
   const words = line.words ?? wordIndex(text);
@@ -848,7 +852,7 @@ export function stepVisualWord(
       moved = true;
       // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
       if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
-        if (word >= 0 && !b.edge) return a;
+        if (word >= 0 && !b.edge) return extend && a.dir !== baseDir && b.dir === baseDir ? b : a;
         continue;
       }
       const crossed = words[Math.min(a.offset, b.offset)]!;
@@ -861,23 +865,6 @@ export function stepVisualWord(
     stops = rowStops(line, row);
     i = visualDelta === 1 ? 0 : stops.length - 1;
   }
-}
-
-/**
- * The end of the next word, or the start of the previous one, in reading order. For selecting:
- * a step on the screen can cross a word without adding it. Returns `null` at the edge of the text.
- */
-export function stepWordOffset(text: string, offset: number, forward: boolean): number | null {
-  if (forward ? !(offset < text.length) : !(offset > 0)) return null;
-  const words = wordIndex(text);
-  const at = (i: number) => words[forward ? i : i - 1] ?? -1;
-  const step = forward ? 1 : -1;
-  const edge = forward ? text.length : 0;
-  let i = offset;
-  i = forward ? Math.max(0, Math.ceil(i)) : Math.min(text.length, Math.floor(i));
-  while (i !== edge && at(i) < 0) i += step;
-  for (const word = at(i); i !== edge && at(i) === word; ) i += step;
-  return i;
 }
 
 /** Lookup the active stop and its boundary flag at `(offset, assoc)`. */

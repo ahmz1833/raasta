@@ -37,7 +37,6 @@ import {
   resolveBidiRuns,
   stepVisualRowCaret,
   stepVisualWord,
-  stepWordOffset,
   type AttachedSymbols,
   type BidiIsolate,
   type BidiRun,
@@ -648,21 +647,15 @@ export function moveVisualHorizontal(
   const forward = (visualDelta === 1) === (dir === "ltr");
 
   if (handled) {
-    let next: VisualCaretStop | null;
-    if (word && extend) {
-      const offset = stepWordOffset(seg.text, stop.offset, forward);
-      next = offset === null ? null : caretStopAt(seg.stops, offset, forward ? -1 : 1);
-    } else {
-      const from = blockStart + seg.start;
-      const onRow = sameRow && ((a: number, b: number) => sameRow(from + a, from + b));
-      const line = { text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow };
-      // Inside a run, a place between two rows is drawn at the start of the second one.
-      next = word
-        ? stepVisualWord(line, stop, visualDelta)
-        : stepVisualRowCaret(line, stop.boundaryFlag ? stop : { ...stop, assoc: 1 }, visualDelta);
-      // A row's own stops don't show that the direction changes where the row breaks; typing depends on it.
-      next &&= caretStopAt(seg.stops, next.offset, next.assoc);
-    }
+    const from = blockStart + seg.start;
+    const onRow = sameRow && ((a: number, b: number) => sameRow(from + a, from + b));
+    const line = { text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow };
+    // Inside a run, a place between two rows is drawn at the start of the second one.
+    let next = word
+      ? stepVisualWord(line, stop, visualDelta, extend)
+      : stepVisualRowCaret(line, stop.boundaryFlag ? stop : { ...stop, assoc: 1 }, visualDelta);
+    // A row's own stops don't show that the direction changes where the row breaks; typing depends on it.
+    next &&= caretStopAt(seg.stops, next.offset, next.assoc);
     if (next) return moveToStop(state, blockStart + seg.start, next, extend);
     const targetSeg = segments[index + (forward ? 1 : -1)];
     if (targetSeg) return moveToSegmentEdge(state, ctx, targetSeg, forward ? "start" : "end", extend);

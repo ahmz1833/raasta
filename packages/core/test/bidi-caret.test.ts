@@ -8,7 +8,6 @@ import {
   stepVisualCaret,
   stepVisualRowCaret,
   stepVisualWord,
-  stepWordOffset,
   type VisualCaretStop,
 } from "../src/bidi-caret.js";
 import { findAttachedSymbols } from "../src/bidi.js";
@@ -336,17 +335,20 @@ describe("stepVisualWord", () => {
   );
 });
 
-it("stepWordOffset adds one word at a time in reading order", () => {
-  const text = "سلام React، می‌شود ";
-  const ahead: number[] = [];
-  for (let at: number | null = 0; (at = stepWordOffset(text, at, true)) !== null; ) ahead.push(at);
-  expect(ahead).toEqual([4, 10, 18, 19]);
-  const back: number[] = [];
-  for (let at: number | null = text.length; (at = stepWordOffset(text, at, false)) !== null; ) back.push(at);
-  expect(back).toEqual([12, 5, 0]);
-  // Offsets outside the text must not loop.
-  expect([stepWordOffset("abc", 9, true), stepWordOffset("abc", -4, true)]).toEqual([null, 3]);
-  expect([stepWordOffset("abc", 9, false), stepWordOffset("abc", -4, false), stepWordOffset("abc", NaN, true)]).toEqual([0, null, null]);
+it("stepVisualWord with extend goes the same way and includes each run it has left", () => {
+  const text = "سلام React Native خوب abc دنیا";
+  const line = { text, runs: resolveBidiRuns(text, "rtl"), baseDir: "rtl" as const };
+  const walk = (offset: number, assoc: -1 | 1, delta: -1 | 1, extend: boolean) => {
+    const seen: number[] = [];
+    for (let at = stepVisualWord(line, { offset, assoc }, delta, extend); at; at = stepVisualWord(line, at, delta, extend))
+      seen.push(at.offset);
+    return seen;
+  };
+  // Leaving "React Native" to the left is offset 5 or 17 at one spot; leaving "abc", 22 or 25.
+  expect(walk(0, 1, -1, false)).toEqual([4, 11, 5, 21, 22, 30]);
+  expect(walk(0, 1, -1, true)).toEqual([4, 11, 17, 21, 25, 30]);
+  expect(walk(30, -1, 1, false)).toEqual([26, 25, 18, 10, 17, 0]);
+  expect(walk(30, -1, 1, true)).toEqual([26, 22, 18, 10, 5, 0]);
 });
 
 it("stepVisualWord crosses each row of a wrapped line on its own", () => {

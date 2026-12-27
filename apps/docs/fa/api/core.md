@@ -72,7 +72,7 @@ const clean = normalizePersianText(text, { digits: "persian" });
 
 ## مکان‌نما در متن ترکیبی {#caret-in-mixed-text}
 
-`buildVisualCaretStops` جاهایی را که مکان‌نما می‌تواند در یک سطر بایستد فهرست می‌کند و `stepVisualCaret` و `stepVisualWord` نویسه‌به‌نویسه و کلمه‌به‌کلمه بین آن‌ها حرکت می‌کنند. `stepVisualRowCaret` در سطری که شکسته می‌شود نویسه‌به‌نویسه حرکت می‌کند. `stepWordOffset` برای انتخاب متن، کلمهٔ بعدی را به ترتیب خواندن پیدا می‌کند. `resolveBidiRuns`، `findVisualCaretStopIndex`، `caretStopAt` و `paragraphEdgeStop` به این دو کمک می‌کنند. با این تابع‌ها می‌توانید ویرایشگر خودتان را با همین قواعد بسازید.
+`buildVisualCaretStops` جاهایی را که مکان‌نما می‌تواند در یک سطر بایستد فهرست می‌کند و `stepVisualCaret` و `stepVisualWord` نویسه‌به‌نویسه و کلمه‌به‌کلمه بین آن‌ها حرکت می‌کنند. `stepVisualRowCaret` در سطری که شکسته می‌شود نویسه‌به‌نویسه حرکت می‌کند. هنگام انتخاب متن، `extend` را به `stepVisualWord` بدهید تا متنی که جهتش با بند فرق دارد، بعد از عبور مکان‌نما از آن در انتخاب باشد. `resolveBidiRuns`، `findVisualCaretStopIndex`، `caretStopAt` و `paragraphEdgeStop` به این دو کمک می‌کنند. با این تابع‌ها می‌توانید ویرایشگر خودتان را با همین قواعد بسازید.
 
 ## تنظیمات {#settings}
 
