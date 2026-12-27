@@ -260,6 +260,7 @@ describe("symbols attached to a word of the other direction", () => {
     ['سلام <a class="x"> خوب', '<a class="x">'],
     ["سلام (<div) خوب", "<div"],
     ["npm install --save سلام", "npm install --save"],
+    ["سلام و درود #123abc", "#123abc"],
   ])("%s keeps %s in reading order in Persian text", (text, word) => {
     expect(onScreen(text, "rtl")).toContain(word);
   });
@@ -303,11 +304,12 @@ describe("symbols attached to a word of the other direction", () => {
 
 describe("stepVisualWord", () => {
   const walk = (text: string, dir: "rtl" | "ltr", delta: -1 | 1, isolates?: { from: number; to: number }[]) => {
-    const stops = buildVisualCaretStops(text, resolveBidiRuns(text, dir, isolates), dir);
+    const line = { text, runs: resolveBidiRuns(text, dir, isolates), baseDir: dir };
+    const stops = buildVisualCaretStops(text, line.runs, dir);
     let at = delta === 1 ? stops[0]! : stops[stops.length - 1]!;
     const seen = [at];
-    for (let next; (next = stepVisualWord(text, stops, at.offset, at.assoc, delta, at.level)); at = next) seen.push(next);
-    return { seen: seen.map((s) => s.offset), order: seen.map((s) => stops.indexOf(s)), last: stops.length - 1 };
+    for (let next; (next = stepVisualWord(line, at, delta)); at = next) seen.push(next);
+    return { seen: seen.map((s) => s.offset), order: seen.map((s) => stops.findIndex((o) => o.offset === s.offset && o.assoc === s.assoc)), last: stops.length - 1 };
   };
 
   it("crosses one word at a time through a mixed line", () => {
@@ -341,4 +343,32 @@ it("stepWordOffset adds one word at a time in reading order", () => {
   const back: number[] = [];
   for (let at: number | null = text.length; (at = stepWordOffset(text, at, false)) !== null; ) back.push(at);
   expect(back).toEqual([12, 5, 0]);
+  // Offsets outside the text must not loop.
+  expect([stepWordOffset("abc", 9, true), stepWordOffset("abc", -4, true)]).toEqual([null, 3]);
+  expect([stepWordOffset("abc", 9, false), stepWordOffset("abc", -4, false), stepWordOffset("abc", NaN, true)]).toEqual([0, null, null]);
+});
+
+it("stepVisualWord crosses each row of a wrapped line on its own", () => {
+  const text = "سلام alpha beta gamma delta خوب";
+  // Rows: "سلام alpha beta " and "gamma delta خوب".
+  const line = {
+    text,
+    runs: resolveBidiRuns(text, "rtl"),
+    baseDir: "rtl" as const,
+    sameRow: (a: number, b: number) => a < 16 === b < 16,
+  };
+  const walk = (offset: number, assoc: -1 | 1, delta: -1 | 1) => {
+    const seen: number[] = [];
+    for (let at = stepVisualWord(line, { offset, assoc }, delta); at; at = stepVisualWord(line, at, delta))
+      seen.push(at.offset);
+    return seen;
+  };
+  expect(walk(0, 1, -1)).toEqual([4, 11, 5, 22, 16, 31]);
+  expect(walk(text.length, -1, 1)).toEqual([28, 21, 27, 10, 15, 0]);
+});
+
+it("findAttachedSymbols stays fast on long runs of symbols", () => {
+  const started = performance.now();
+  for (const part of [".", "-", "<a", "a.", "1_", "<!", "#a "]) findAttachedSymbols(`سلام ${part.repeat(50_000)}`, "rtl");
+  expect(performance.now() - started).toBeLessThan(2000);
 });

@@ -40,6 +40,7 @@ import {
   stepWordOffset,
   type AttachedSymbols,
   type BidiIsolate,
+  type BidiRun,
   type CaretBoundaryFlag,
   type DirectionCounts,
   type ParagraphEdge,
@@ -103,6 +104,7 @@ interface SegmentInfo {
   text: string;
   /** True when the segment has more than one visual BiDi run. */
   mixed: boolean;
+  runs: BidiRun[];
   /** Visual stops ordered left-to-right. */
   stops: VisualCaretStop[];
 }
@@ -379,6 +381,7 @@ function textblockSegments(textblock: PMNode, dir: TextDirection): SegmentInfo[]
       end: seg.end,
       text: seg.text,
       mixed: runs.length > 1 || hasSeam || hasOppositeRun,
+      runs,
       stops,
     };
   });
@@ -617,6 +620,8 @@ export interface HorizontalMotionOptions {
   extend?: boolean;
   /** Move by word (Ctrl, or Option on macOS). */
   word?: boolean;
+  /** With `word`: whether the characters after two document positions are drawn on one row. */
+  sameRow?: (a: number, b: number) => boolean;
   /** The key event is an auto-repeat of a held key. */
   repeat?: boolean;
 }
@@ -632,7 +637,7 @@ export function moveVisualHorizontal(
   state: EditorState,
   key: "ArrowLeft" | "ArrowRight",
   base: TextDirection,
-  { extend = false, word = false, repeat = false }: HorizontalMotionOptions = {},
+  { extend = false, word = false, sameRow, repeat = false }: HorizontalMotionOptions = {},
 ): Transaction | "blocked" | null {
   const ctx = state.selection.empty || extend ? caretContext(state, base) : null;
   if (!ctx) return null;
@@ -647,8 +652,11 @@ export function moveVisualHorizontal(
     if (word && extend) {
       const offset = stepWordOffset(seg.text, stop.offset, forward);
       next = offset === null ? null : caretStopAt(seg.stops, offset, forward ? -1 : 1);
-    } else if (word) next = stepVisualWord(seg.text, seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
-    else next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
+    } else if (word) {
+      const from = blockStart + seg.start;
+      const onRow = sameRow && ((a: number, b: number) => sameRow(from + a, from + b));
+      next = stepVisualWord({ text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow }, stop, visualDelta);
+    } else next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
     if (next) return moveToStop(state, blockStart + seg.start, next, extend);
     const targetSeg = segments[index + (forward ? 1 : -1)];
     if (targetSeg) return moveToSegmentEdge(state, ctx, targetSeg, forward ? "start" : "end", extend);
@@ -738,7 +746,7 @@ function findTextPoint(view: EditorView, pmPos: number, blockDom: Node): { node:
 
 function graphemeRangeForStop(stops: VisualCaretStop[], stop: VisualCaretStop): [number, number] | null {
   // Find the adjacent stop in the same run to bound the exact grapheme cluster (handles ZWNJ/surrogates).
-  const idx = stops.indexOf(stop);
+  const idx = stops.findIndex((s) => s.offset === stop.offset && s.runIndex === stop.runIndex);
   if (idx < 0) return null;
   const neighbor =
     stop.assoc === -1
@@ -764,6 +772,21 @@ interface CaretRect {
 function sameRow(a: CaretRect, b: CaretRect): boolean {
   const mid = a.top + a.height / 2;
   return mid > b.top && mid < b.top + b.height;
+}
+
+function rowCheck(view: EditorView): (a: number, b: number) => boolean {
+  const rectAt = (pos: number): CaretRect | null => {
+    try {
+      const { left, top, bottom } = view.coordsAtPos(pos, 1);
+      return { x: left, top, height: bottom - top };
+    } catch {
+      return null;
+    }
+  };
+  return (a, b) => {
+    const [x, y] = [rectAt(a), rectAt(b)];
+    return !x || !y || sameRow(x, y) || sameRow(y, x);
+  };
 }
 
 /**
@@ -934,7 +957,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         if (flag && caret) editorView.dom.dataset.bidiDir = caret.runDir;
         else delete editorView.dom.dataset.bidiDir;
 
-        if (!flag || !caret || !host || !editorView.hasFocus() || editorView.composing) {
+        if (!caret || !host || !editorView.hasFocus() || editorView.composing) {
           hideOverlay();
           return;
         }
@@ -949,12 +972,21 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const segments = textblockSegments($c.parent, dir);
         const { seg } = segmentAtOffset(segments, $c.parentOffset);
         const stop = caretStopAt(seg.stops, $c.parentOffset - seg.start, caret.assoc, caret.level);
-        if (!stop || !stop.boundaryFlag) {
+        // Browsers draw a caret at the start of a wrapped row on the paragraph's side, even inside
+        // a run of the other direction.
+        const rowStart =
+          !readOnly &&
+          stop?.boundaryFlag === null &&
+          stop.dir !== dir &&
+          stop.offset > 0 &&
+          !rowCheck(editorView)($c.pos - 1, $c.pos);
+        if (!stop || (!flag && !rowStart)) {
           hideOverlay();
           return;
         }
 
-        const rect = measureCaretStopRect(editorView, $c.start(), seg, stop);
+        const drawn: VisualCaretStop = rowStart ? { ...stop, assoc: 1 } : stop;
+        const rect = measureCaretStopRect(editorView, $c.start(), seg, drawn);
         if (!rect) {
           hideOverlay();
           return;
@@ -967,7 +999,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         overlay.style.left = `${rect.x - opRect.left - op.clientLeft + op.scrollLeft}px`;
         overlay.style.top = `${rect.top - opRect.top - op.clientTop + op.scrollTop}px`;
         overlay.style.height = `${rect.height}px`;
-        overlay.dataset.flag = stop.boundaryFlag;
+        overlay.dataset.flag = stop.boundaryFlag ?? "";
         overlay.dataset.dir = stop.dir;
         if (restartBlink) {
           blinkToggle = !blinkToggle;
@@ -1109,7 +1141,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const arrow = key === "ArrowLeft" || key === "ArrowRight";
         let tr: Transaction | "blocked" | null = null;
         if (arrow && modifiers === (IS_MAC ? "alt" : "ctrl"))
-          tr = moveVisualHorizontal(view.state, key, base, { extend, word: true, repeat });
+          tr = moveVisualHorizontal(view.state, key, base, { extend, word: true, sameRow: rowCheck(view), repeat });
         else if (arrow && IS_MAC && modifiers === "meta") {
           // macOS keyboards have no Home/End; Cmd+arrow is the visual side of the line.
           const ltr = directionAt(view.state, view.state.selection.head, base) === "ltr";

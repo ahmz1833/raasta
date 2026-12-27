@@ -1,5 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import {
+  CharCategory,
   EditorSelection,
   EditorState,
   Facet,
@@ -33,6 +34,7 @@ import {
   paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualWord,
   type BidiIsolate,
   type BidiRun,
   type ParagraphEdge,
@@ -235,10 +237,8 @@ function lineBidi(tree: Tree, text: string, lineFrom: number, dir: TextDirection
     to: r.to - lineFrom,
     dir: "ltr" as const,
   }));
-  let masked = text;
-  const mask = (from: number, to: number, char: string) => {
-    masked = masked.slice(0, from) + char.repeat(to - from) + masked.slice(to);
-  };
+  const masked = text.split("");
+  const mask = (from: number, to: number, char: string) => masked.fill(char, from, to);
   // Markdown's own markers are not symbols of the text.
   tree.iterate({
     from: lineFrom,
@@ -249,7 +249,7 @@ function lineBidi(tree: Tree, text: string, lineFrom: number, dir: TextDirection
     },
   });
   for (const r of islands) mask(r.from, r.to, "\ufffc");
-  const attached = findAttachedSymbols(masked, dir);
+  const attached = findAttachedSymbols(masked.join(""), dir);
   const runs = resolveBidiRuns(text, dir, islands, attached);
   if (!attached.length) return { runs, isolates: islands };
 
@@ -324,7 +324,7 @@ function buildDecorations(view: EditorView): BidiDecorations {
   return { lines: lines.finish(), isolates: isolates.finish() };
 }
 
-function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
+function lineRuns(view: EditorView, line: Line): { runs: BidiRun[]; baseDir: TextDirection } {
   const dir = view.textDirectionAt(line.from);
   const spans = view.bidiSpans(line);
   // CodeMirror orders spans in paragraph reading direction; reverse for RTL so stops run left-to-right.
@@ -335,7 +335,12 @@ function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
     level: s.level,
     dir: s.dir === Direction.RTL ? "rtl" : "ltr",
   }));
-  return buildVisualCaretStops(line.text, runs, dir === Direction.RTL ? "rtl" : "ltr");
+  return { runs, baseDir: dir === Direction.RTL ? "rtl" : "ltr" };
+}
+
+function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
+  const { runs, baseDir } = lineRuns(view, line);
+  return buildVisualCaretStops(line.text, runs, baseDir);
 }
 
 /** Pure-state visual stops (safe inside `ViewPlugin` constructor/update without reading layout). */
@@ -445,8 +450,37 @@ function stepVisualInSource(view: EditorView, range: SelectionRange, visualDelta
   return crossLine(view, line, (visualDelta === 1) === (motionDirection(view, line) === "ltr")) ?? range;
 }
 
+/** CodeMirror's word groups, one number per group and `-1` for spaces. */
+function wordGroups(state: EditorState, line: Line): number[] {
+  const category = state.charCategorizer(line.from);
+  const out: number[] = [];
+  let previous: CharCategory | null = null;
+  let group = -1;
+  for (const char of line.text) {
+    const current = char === "\u200c" ? CharCategory.Word : category(char);
+    if (current !== previous) group++;
+    previous = current;
+    for (let i = 0; i < char.length; i++) out.push(current === CharCategory.Space ? -1 : group);
+  }
+  return out;
+}
+
+/** Word motion in a line with both directions. CodeMirror's own goes back up through a run that wraps. */
+function mixedLineWord(view: EditorView, line: Line, visualDelta: -1 | 1): SelectionRange | null {
+  const { head, assoc, bidiLevel } = view.state.selection.main;
+  const sameRow = (a: number, b: number) => {
+    const [x, y] = [view.coordsAtPos(line.from + a, 1), view.coordsAtPos(line.from + b, 1)];
+    return !x || !y || (x.top < y.bottom && x.bottom > y.top);
+  };
+  const { runs, baseDir } = lineRuns(view, line);
+  const from = caretStopAt(buildVisualCaretStops(line.text, runs, baseDir), head - line.from, assoc, bidiLevel)!;
+  const words = wordGroups(view.state, line);
+  const stop = stepVisualWord({ text: line.text, runs, baseDir, sameRow, words }, from, visualDelta);
+  return stop && EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
+}
+
 /**
- * Word motion is CodeMirror's inside a line. Leaving the line from its logical edge follows the
+ * Word motion is CodeMirror's inside a line of one direction, and when selecting. Leaving the line from its logical edge follows the
  * same rules as the plain arrows, so it always lands on the next line's paragraph edge.
  */
 function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
@@ -455,13 +489,14 @@ function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
     if (ranges.length > 1 || (!main.empty && !extend)) return false;
     const line = view.state.doc.lineAt(main.head);
     const forward = (visualDelta === 1) === (motionDirection(view, line) === "ltr");
-    if (main.head !== (forward ? line.to : line.from)) return false;
-    const head = crossLine(view, line, forward, true);
+    const mixed = !extend && line.length > 0 && view.bidiSpans(line).length > 1;
+    if (!mixed && main.head !== (forward ? line.to : line.from)) return false;
+    const head = (mixed && mixedLineWord(view, line, visualDelta)) || crossLine(view, line, forward, true);
     if (head) {
       const selection = extend
         ? EditorSelection.range(main.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
         : head;
-      view.dispatch({ selection, scrollIntoView: true, userEvent: "select" });
+      view.dispatch({ selection: EditorSelection.create([selection]), scrollIntoView: true, userEvent: "select" });
     }
     return true;
   };
@@ -481,8 +516,8 @@ function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
   const dir = motionDirection(view, line);
   if ((event.key === "ArrowRight") === (dir === "ltr")) return false;
   if (motionDirection(view, view.state.doc.line(line.number - 1)) === dir) return false;
-  // Word motion leaves the line from either stop at its start.
-  if (event.ctrlKey || event.altKey) return true;
+  // Selecting by word leaves the line from either stop at its start.
+  if (event.shiftKey && (event.ctrlKey || event.altKey)) return true;
   return stepVisualCaret(lineVisualStops(view, line), 0, main.assoc, dir === "ltr" ? -1 : 1, main.bidiLevel) === null;
 }
 

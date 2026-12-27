@@ -62,6 +62,7 @@ export {
   type CaretBoundaryFlag,
   type ParagraphEdge,
   type VisualCaretStop,
+  type VisualWordLine,
 } from "./bidi-caret.js";
 export {
   ZWNJ,

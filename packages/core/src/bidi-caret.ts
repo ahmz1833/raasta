@@ -406,7 +406,7 @@ function resolveSectionRaw(
   to: number,
   baseLevel: number,
   isolates: BidiIsolate[],
-  attached: ReadonlyArray<AttachedSymbols>,
+  attached: ReadonlyArray<TextDirection | undefined>,
 ): BidiRun[] {
   if (from >= to) return [];
 
@@ -439,8 +439,7 @@ function resolveSectionRaw(
     const cp = text.codePointAt(pos)!;
     const len = cp > 0xffff ? 2 : 1;
     let t = bidiTypeOf(cp);
-    const symbols = isNeutral(t) && attached.find((r) => r.from <= pos && pos < r.to);
-    if (symbols) t = symbols.dir === "rtl" ? BidiType.R : BidiType.L;
+    if (attached[pos] && isNeutral(t)) t = attached[pos] === "rtl" ? BidiType.R : BidiType.L;
     units.push({ from: pos, to: pos + len });
     types.push(t);
     origTypes.push(t);
@@ -488,7 +487,9 @@ export function resolveBidiRuns(
   const baseLevel = baseDir === "rtl" ? 1 : 0;
   if (!text.length) return [{ from: 0, to: 0, level: baseLevel, dir: baseDir }];
   const normIsolates = normalizeIsolates(text.length, isolates);
-  return reorderByLevels(resolveSectionRaw(text, 0, text.length, baseLevel, normIsolates, attached));
+  const symbolDirs: TextDirection[] = [];
+  for (const r of attached) for (let i = Math.max(r.from, 0); i < r.to; i++) symbolDirs[i] = r.dir;
+  return reorderByLevels(resolveSectionRaw(text, 0, text.length, baseLevel, normIsolates, symbolDirs));
 }
 
 /** Grapheme cluster boundaries inside `text.slice(from, to)`, returning `[from, ..., to]`. */
@@ -748,36 +749,86 @@ function wordIndex(text: string): number[] {
   return out;
 }
 
+export interface VisualWordLine {
+  text: string;
+  /** The line's runs from `resolveBidiRuns`. */
+  runs: ReadonlyArray<BidiRun>;
+  baseDir: TextDirection;
+  /** Whether two characters, by offset, are drawn on one row. Leave out when the line does not wrap. */
+  sameRow?: (a: number, b: number) => boolean;
+  /** Word number per UTF-16 unit, negative between words. Defaults to Unicode word boundaries. */
+  words?: ReadonlyArray<number>;
+}
+
+/** Offsets of the row around character `at`. Rows break in reading order, whatever is drawn where. */
+function rowAround({ text, sameRow }: VisualWordLine, at: number): TextRange {
+  if (!sameRow || !text) return { from: 0, to: text.length };
+  const edge = (inside: number, outside: number) => {
+    while (Math.abs(outside - inside) > 1) {
+      const probe = (inside + outside) >> 1;
+      if (sameRow(at, probe)) inside = probe;
+      else outside = probe;
+    }
+    return inside;
+  };
+  return { from: edge(at, -1), to: edge(at, text.length) + 1 };
+}
+
+/** Caret stops of one row. Each row is laid out on its own, and only the line's real ends are paragraph edges. */
+function rowStops({ text, runs, baseDir }: VisualWordLine, row: TextRange): VisualCaretStop[] {
+  const inRow = runs
+    .map((r) => ({ ...r, from: Math.max(r.from, row.from) - row.from, to: Math.min(r.to, row.to) - row.from }))
+    .filter((r) => r.to > r.from)
+    .sort((a, b) => a.from - b.from);
+  return buildVisualCaretStops(text.slice(row.from, row.to), reorderByLevels(inRow), baseDir)
+    .map((s) => ({ ...s, offset: s.offset + row.from }))
+    .filter((s) => !s.edge || s.offset === (s.edge === "start" ? 0 : text.length));
+}
+
 /**
- * Move left or right to the far side of the next word on the screen. A word also ends where
- * the direction changes. Returns `null` at the visual edge of the line.
+ * Move left or right to the far side of the next word on the screen, going on to the next row
+ * at the end of one. A word also ends where the direction changes. Returns `null` at the visual
+ * edge of the line.
  */
 export function stepVisualWord(
-  text: string,
-  stops: ReadonlyArray<VisualCaretStop>,
-  offset: number,
-  assoc: -1 | 0 | 1,
+  line: VisualWordLine,
+  at: Pick<VisualCaretStop, "offset" | "assoc"> & { level?: number | null },
   visualDelta: -1 | 1,
-  preferredLevel?: number | null,
 ): VisualCaretStop | null {
-  if (!stops.length) return null;
-  const words = wordIndex(text);
-  const start = findVisualCaretStopIndex(stops, offset, assoc, preferredLevel);
+  const { text, baseDir } = line;
+  const words = line.words ?? wordIndex(text);
+  const forward = (visualDelta === 1) === (baseDir === "ltr");
   const ahead = visualDelta === 1 ? "left" : "right";
-  let word = -1;
-  let i = start;
-  for (let next = i + visualDelta; next >= 0 && next < stops.length; i = next, next += visualDelta) {
-    const [a, b] = [stops[i]!, stops[next]!];
-    // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
-    if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
-      if (word >= 0 && !b.edge) return a;
-      continue;
-    }
-    const crossed = words[Math.min(a.offset, b.offset)]!;
-    if (word >= 0 && crossed !== word) return a;
-    word = crossed;
+  let { assoc } = at;
+  let row = rowAround(line, Math.max(0, Math.min(text.length - 1, assoc === -1 ? at.offset - 1 : at.offset)));
+  if (row.to === at.offset && row.to < text.length) {
+    // A place between two rows is drawn at the start of the second one.
+    assoc = 1;
+    row = rowAround(line, at.offset);
   }
-  return i === start ? null : stops[i]!;
+  let stops = rowStops(line, row);
+  let i = findVisualCaretStopIndex(stops, at.offset, assoc, at.level);
+  let moved = false;
+  for (;;) {
+    let word = -1;
+    for (let next = i + visualDelta; next >= 0 && next < stops.length; i = next, next += visualDelta) {
+      const [a, b] = [stops[i]!, stops[next]!];
+      moved = true;
+      // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
+      if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
+        if (word >= 0 && !b.edge) return a;
+        continue;
+      }
+      const crossed = words[Math.min(a.offset, b.offset)]!;
+      if (word >= 0 && crossed !== word) return a;
+      word = crossed;
+    }
+    const last = forward ? row.to === text.length : row.from === 0;
+    if (word >= 0 || last) return moved ? stops[i]! : null;
+    row = rowAround(line, forward ? row.to : row.from - 1);
+    stops = rowStops(line, row);
+    i = visualDelta === 1 ? 0 : stops.length - 1;
+  }
 }
 
 /**
@@ -785,12 +836,13 @@ export function stepVisualWord(
  * a step on the screen can cross a word without adding it. Returns `null` at the edge of the text.
  */
 export function stepWordOffset(text: string, offset: number, forward: boolean): number | null {
-  if (offset === (forward ? text.length : 0)) return null;
+  if (forward ? !(offset < text.length) : !(offset > 0)) return null;
   const words = wordIndex(text);
   const at = (i: number) => words[forward ? i : i - 1] ?? -1;
   const step = forward ? 1 : -1;
   const edge = forward ? text.length : 0;
   let i = offset;
+  i = forward ? Math.max(0, Math.ceil(i)) : Math.min(text.length, Math.floor(i));
   while (i !== edge && at(i) < 0) i += step;
   for (const word = at(i); i !== edge && at(i) === word; ) i += step;
   return i;

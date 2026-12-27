@@ -66,16 +66,20 @@ test("typing a symbol next to a word shows it, and the caret, on the right side"
   expect(Math.abs(caret!.x - (symbol!.x + symbol!.width))).toBeLessThanOrEqual(3);
 });
 
-/** Caret X after a paint. Pure positions have no overlay, so the DOM selection is measured. */
-async function caretX(page: Page): Promise<number> {
+/** Caret position after a paint. Pure positions have no overlay, so the DOM selection is measured. */
+async function caretPoint(page: Page): Promise<{ x: number; y: number }> {
   return page.evaluate(async () => {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const drawn = [...document.querySelectorAll(".rst-bidi-caret, .cm-cursor-primary")].find(
       (el) => el.getBoundingClientRect().height > 0,
     );
-    return (drawn ?? getSelection()!.getRangeAt(0)).getBoundingClientRect().left;
+    // Between two rows there is a rectangle on each; the caret is drawn on the second.
+    const r = [...(drawn ?? getSelection()!.getRangeAt(0)).getClientRects()].at(-1)!;
+    return { x: r.left, y: r.top + r.height / 2 };
   });
 }
+
+const caretX = async (page: Page) => (await caretPoint(page)).x;
 
 const WORDS = {
   code: "سلام دنیای React Native و `const x` با عدد ۱۲۳ پایان",
@@ -125,3 +129,35 @@ test("Ctrl+Shift+arrow extends word by word through mixed text", async ({ page }
   }
   expect(seen).toEqual(["سلام", "سلام دنیای", "سلام دنیای React", "سلام دنیای React خوب"]);
 });
+
+for (const mode of ["wysiwyg", "source"] as const)
+  test(`Ctrl+arrows follow the rows of a wrapped paragraph: ${mode}`, async ({ page }) => {
+    await openWorkbench(page, { mode, width: 260 });
+    const text =
+      "سلام و درود به شما این متن alpha beta gamma delta epsilon zeta eta theta iota kappa پایان متن فارسی با چندین واژه دیگر";
+    await loadText(page, `${text}\n`);
+    const word = process.platform === "darwin" ? "Alt" : "Control";
+    for (const [from, key, sign] of [
+      ["ControlOrMeta+Home", "ArrowLeft", 1],
+      ["ControlOrMeta+End", "ArrowRight", -1],
+    ] as const) {
+      await page.evaluate(() => window.__raasta.editor.focus());
+      await page.keyboard.press(from);
+      if (from.endsWith("End")) await page.keyboard.press("ArrowRight");
+      const seen = [await caretPoint(page)];
+      for (let i = 0; i < 21; i++) {
+        await page.keyboard.press(`${word}+${key}`);
+        seen.push(await caretPoint(page));
+      }
+      const path = `${key}: ${seen.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ")}`;
+      const rows = new Set(seen.map((p) => Math.round(p.y / 12)));
+      expect(rows.size, path).toBeGreaterThan(2);
+      seen.forEach((p, i) => {
+        if (!i) return;
+        const down = sign * (p.y - seen[i - 1]!.y);
+        expect(down, path).toBeGreaterThan(-8);
+        // Within a row the caret keeps going the way the key points.
+        if (down < 8) expect(sign * (seen[i - 1]!.x - p.x), path).toBeGreaterThan(-3);
+      });
+    }
+  });
