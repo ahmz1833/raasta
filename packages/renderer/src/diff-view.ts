@@ -4,6 +4,7 @@ import { languageDirection } from "@raasta/core";
 import { toHtml } from "hast-util-to-html";
 import { align } from "./diff-align.js";
 import { TreeDiff, withoutIds, type DiffRow } from "./diff.js";
+import { wrapAttachedSymbols } from "./bidi.js";
 import { destroyMounted, hastToFragment, hydrate, type MountedComponent } from "./dom.js";
 import { resolveRenderContext, type RenderContext, type RenderOptions } from "./options.js";
 import { buildHast, newState, parseInput, wrap, type BuildState } from "./render.js";
@@ -136,6 +137,7 @@ export function renderDiffToHtml(input: DiffInput, options: DiffOptions = {}): s
   const result = compare(input, ctx, "html");
   const rows = result.rows.map((row) => rowTree(result, row, layout));
   const tree = wrap({ type: "root", children: layout === "split" ? [heads(ctx), ...rows] : rows }, ctx);
+  wrapAttachedSymbols(tree);
   return toHtml(box("rst-diff", tree.children as ElementContent[], { dataLayout: layout }));
 }
 

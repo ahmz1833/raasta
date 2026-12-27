@@ -214,6 +214,42 @@ export function findLtrIslands(line: string): TextRange[] {
   return out;
 }
 
+export interface AttachedSymbols extends TextRange {
+  dir: TextDirection;
+}
+
+const RTL_LETTER = "(?=[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefe])\\p{L}";
+const LTR_LETTER = "(?![\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefe])\\p{L}";
+// Sentence punctuation, quotes and brackets are left out: they belong to the paragraph.
+const SYMBOLS = "<>*/\\\\~@#$%&+=_^|\\-";
+const WORD = "\\p{L}\\p{M}\\p{N}\\u200c\\ufffc";
+
+function attachedSymbolsRe(letter: string, other: string): RegExp {
+  return new RegExp(
+    [
+      `<\\/?${letter}(?:(?!${other})[^<>\\n])*>`, // a whole tag
+      `(?<![${WORD}${SYMBOLS}.])(?:<!|[${SYMBOLS}.])+(?=${letter})`, // before a word: <div, *.example.com
+      `(?<=${letter}[\\p{M}\\p{N}\\u200c_.\\-]*)(?:[${SYMBOLS}]|\\.(?=[${SYMBOLS}]))+(?![${WORD}${SYMBOLS}])`, // after it: div>, C++
+    ].join("|"),
+    "gu",
+  );
+}
+
+const ATTACHED_SYMBOLS_RE = {
+  ltr: attachedSymbolsRe(LTR_LETTER, RTL_LETTER),
+  rtl: attachedSymbolsRe(RTL_LETTER, LTR_LETTER),
+};
+
+/**
+ * Symbols written against a word of the direction opposite to `base`, with no space between.
+ * Plain UAX #9 gives them the paragraph's direction, which moves them to the wrong side of
+ * the word. Symbols that touch both directions stay with the paragraph.
+ */
+export function findAttachedSymbols(text: string, base: TextDirection): AttachedSymbols[] {
+  const dir: TextDirection = base === "rtl" ? "ltr" : "rtl";
+  return [...text.matchAll(ATTACHED_SYMBOLS_RE[dir])].map((m) => ({ from: m.index, to: m.index + m[0].length, dir }));
+}
+
 const CONTAINER_RE = /[ \t]*(?:>|[-*+](?=[ \t]|$)|\d{1,9}[.)](?=[ \t]|$))[ \t]*/y;
 const TASK_RE = /\[[ xX]\](?:[ \t]+|$)/y;
 const CALLOUT_RE = /\[![A-Za-z][\w-]*\][+-]?(?:[ \t]+|$)/y;

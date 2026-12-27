@@ -104,6 +104,9 @@ const CONTENT_CSS = /* css */ `
   overflow-wrap: anywhere;
 }
 .rst-content a[dir="ltr"] { unicode-bidi: isolate; }
+/* Generated marks take part in bidi layout but are never selected or copied. */
+.rst-content .rst-attached-ltr::before, .rst-content .rst-attached-ltr::after { content: "\\200e"; }
+.rst-content .rst-attached-rtl::before, .rst-content .rst-attached-rtl::after { content: "\\200f"; }
 .rst-content sup, .rst-content sub { line-height: 0; }
 .rst-content img { max-width: 100%; height: auto; border-radius: var(--_radius); vertical-align: middle; }
 .rst-content p > img:only-child { display: block; margin-inline: auto; }

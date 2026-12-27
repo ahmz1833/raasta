@@ -6,8 +6,11 @@ import {
   findVisualCaretStopIndex,
   resolveBidiRuns,
   stepVisualCaret,
+  stepVisualWord,
+  stepWordOffset,
   type VisualCaretStop,
 } from "../src/bidi-caret.js";
+import { findAttachedSymbols } from "../src/bidi.js";
 
 function walk(stops: VisualCaretStop[], startOffset: number, startAssoc: -1 | 0 | 1, delta: -1 | 1) {
   const start = caretStopAt(stops, startOffset, startAssoc)!;
@@ -235,4 +238,107 @@ describe("buildVisualCaretStops", () => {
     expect(stepVisualCaret(stops, 0, 1, -1)).toBeNull();
     expect(stepVisualCaret(stops, 0, 1, 1)).toBeNull();
   });
+});
+
+/** Text in the order it appears on the screen, before mirroring. */
+function onScreen(text: string, dir: "rtl" | "ltr", attached = findAttachedSymbols(text, dir)): string {
+  return resolveBidiRuns(text, dir, undefined, attached)
+    .map((r) => (r.dir === "ltr" ? text.slice(r.from, r.to) : [...text.slice(r.from, r.to)].reverse().join("")))
+    .join("");
+}
+
+describe("symbols attached to a word of the other direction", () => {
+  it.each([
+    ["سلام <div", "<div"],
+    ["سلام div> خوب", "div>"],
+    ["سلام *.divar.cloud", "*.divar.cloud"],
+    ["زبان C++ و C# خوب", "C++"],
+    ["زبان C++ و C# خوب", "C#"],
+    ["گزینه --save را", "--save"],
+    ["پوشه src/* و", "src/*"],
+    ["زبان C++. بعد", "C++"],
+    ['سلام <a class="x"> خوب', '<a class="x">'],
+    ["سلام (<div) خوب", "<div"],
+    ["npm install --save سلام", "npm install --save"],
+  ])("%s keeps %s in reading order in Persian text", (text, word) => {
+    expect(onScreen(text, "rtl")).toContain(word);
+  });
+
+  it("does the same for a Persian word in English text", () => {
+    expect(onScreen("the #سلام tag", "ltr")).toBe("the مالس# tag");
+    expect(onScreen("the سلام# tag", "ltr")).toBe("the #مالس tag");
+  });
+
+  it.each([
+    "سلام (React) خوب",
+    "سلام (React و Vue) خوب",
+    "React(کتابخانه) و foo() خوب",
+    "سلام «React» و [Vue] و React.",
+    "با React، Vue: و Next! خوب؟",
+    "سلام React/ویو و کتاب/React",
+    "دو < سه و a < b",
+    "hello (سلام) and سلام! سلام.",
+  ])("leaves brackets, sentence punctuation and shared symbols alone: %s", (text) => {
+    for (const dir of ["rtl", "ltr"] as const) expect(onScreen(text, dir)).toBe(onScreen(text, dir, []));
+  });
+
+  it("never changes the direction of brackets around them", () => {
+    const parts = ["(", ")", "[", "]", "«", "»", " ", "<div", "C++", "*.a", "#سلام", "سلام", "React", "."];
+    let seed = 7;
+    for (let n = 0; n < 3000; n++) {
+      let text = "";
+      for (let i = 0; i < 7; i++) text += parts[(seed = (seed * 48271) % 2147483647) % parts.length];
+      for (const dir of ["rtl", "ltr"] as const) {
+        const levels = (attached: ReturnType<typeof findAttachedSymbols>) => {
+          const runs = resolveBidiRuns(text, dir, undefined, attached);
+          return [...text].map((c, i) =>
+            /[()[\]«»]/.test(c) ? runs.find((r) => r.from <= i && i < r.to)!.dir : "",
+          );
+        };
+        expect(levels(findAttachedSymbols(text, dir)), `${dir}: ${text}`).toEqual(levels([]));
+      }
+    }
+  });
+});
+
+describe("stepVisualWord", () => {
+  const walk = (text: string, dir: "rtl" | "ltr", delta: -1 | 1, isolates?: { from: number; to: number }[]) => {
+    const stops = buildVisualCaretStops(text, resolveBidiRuns(text, dir, isolates), dir);
+    let at = delta === 1 ? stops[0]! : stops[stops.length - 1]!;
+    const seen = [at];
+    for (let next; (next = stepVisualWord(text, stops, at.offset, at.assoc, delta, at.level)); at = next) seen.push(next);
+    return { seen: seen.map((s) => s.offset), order: seen.map((s) => stops.indexOf(s)), last: stops.length - 1 };
+  };
+
+  it("crosses one word at a time through a mixed line", () => {
+    expect(walk("سلام دنیای React Native خوب", "rtl", -1).seen).toEqual([0, 4, 10, 17, 11, 27]);
+    expect(walk("سلام دنیای React Native خوب", "rtl", 1).seen).toEqual([27, 24, 16, 23, 5, 0]);
+    expect(walk("hello big سلام دنیا and", "ltr", 1).seen).toEqual([0, 5, 9, 15, 10, 23]);
+  });
+
+  it("treats a word with a half-space and an inline atom as one word each", () => {
+    expect(walk("این می‌شود \ufffc خوب", "rtl", -1, [{ from: 11, to: 12 }]).seen).toEqual([0, 3, 10, 11, 16]);
+  });
+
+  it.each(["React Native یک کتابخانه", "سلام، «React» (۱۲۳) 3.5 abc", "hello سلام world", "سلامsalamسلام", " React ", ""])(
+    "only ever moves one way and reaches both edges: %s",
+    (text) => {
+      for (const dir of ["rtl", "ltr"] as const)
+        for (const delta of [-1, 1] as const) {
+          const { order, last } = walk(text, dir, delta);
+          order.forEach((o, i) => i && expect(Math.sign(o - order[i - 1]!)).toBe(delta));
+          expect(order.at(-1)).toBe(delta === 1 ? last : 0);
+        }
+    },
+  );
+});
+
+it("stepWordOffset adds one word at a time in reading order", () => {
+  const text = "سلام React، می‌شود ";
+  const ahead: number[] = [];
+  for (let at: number | null = 0; (at = stepWordOffset(text, at, true)) !== null; ) ahead.push(at);
+  expect(ahead).toEqual([4, 10, 18, 19]);
+  const back: number[] = [];
+  for (let at: number | null = text.length; (at = stepWordOffset(text, at, false)) !== null; ) back.push(at);
+  expect(back).toEqual([12, 5, 0]);
 });

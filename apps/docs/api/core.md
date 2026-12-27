@@ -67,11 +67,12 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | `leadingDirMark`, `leadingDirMarkSpan`, `applyLeadingDirMark`, `stripLeadingDirMarks`, `applyLineDirectionMark` | Read and write the invisible mark that fixes a direction |
 | `blockPrefixLength`, `stripBlockPrefix`                                                                         | Skip Markdown markers at the start of a line             |
 | `findLtrIslands`                                                                                                | Find left-to-right parts, such as code                   |
+| `findAttachedSymbols(text, base)`                                                                               | Find symbols that belong to a word of the other direction |
 | `languageDirection(language, fallback)`                                                                         | Direction of a language                                  |
 
 ## Caret in mixed text
 
-`buildVisualCaretStops` lists the places a caret can stop on a line, and `stepVisualCaret` moves between them. `resolveBidiRuns`, `findVisualCaretStopIndex`, `caretStopAt` and `paragraphEdgeStop` support them. Use these to build your own editor on the same rules.
+`buildVisualCaretStops` lists the places a caret can stop on a line, and `stepVisualCaret` and `stepVisualWord` move between them by character and by word. `stepWordOffset` finds the next word in reading order, for selecting. `resolveBidiRuns`, `findVisualCaretStopIndex`, `caretStopAt` and `paragraphEdgeStop` support them. Use these to build your own editor on the same rules.
 
 ## Settings
 

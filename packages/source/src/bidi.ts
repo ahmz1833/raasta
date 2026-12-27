@@ -27,11 +27,13 @@ import {
   buildVisualCaretStops,
   caretStopAt,
   detectLineDirection,
+  findAttachedSymbols,
   findLtrIslands,
   hasRtl,
   paragraphEdgeStop,
   resolveBidiRuns,
   stepVisualCaret,
+  type BidiIsolate,
   type BidiRun,
   type ParagraphEdge,
   type TextDirection,
@@ -216,6 +218,58 @@ export function lineIsolates(tree: Tree, text: string, lineFrom: number): TextRa
   return out;
 }
 
+interface LineBidi {
+  runs: BidiRun[];
+  /** Ranges the browser and CodeMirror must isolate to lay the line out as `runs`. */
+  isolates: BidiIsolate[];
+}
+
+/**
+ * CodeMirror knows no way to change the direction of single characters, so a run with attached
+ * symbols (`<div`, `C++`) is isolated as a whole.
+ */
+function lineBidi(tree: Tree, text: string, lineFrom: number, dir: TextDirection): LineBidi {
+  if (!hasRtl(text)) return { runs: resolveBidiRuns(text, dir), isolates: [] };
+  const islands = lineIsolates(tree, text, lineFrom).map((r) => ({
+    from: r.from - lineFrom,
+    to: r.to - lineFrom,
+    dir: "ltr" as const,
+  }));
+  let masked = text;
+  const mask = (from: number, to: number, char: string) => {
+    masked = masked.slice(0, from) + char.repeat(to - from) + masked.slice(to);
+  };
+  // Markdown's own markers are not symbols of the text.
+  tree.iterate({
+    from: lineFrom,
+    to: lineFrom + text.length,
+    enter(node) {
+      if (/(?:Mark|Delimiter)$/.test(node.name) && node.to > node.from)
+        mask(Math.max(node.from - lineFrom, 0), Math.min(node.to - lineFrom, text.length), " ");
+    },
+  });
+  for (const r of islands) mask(r.from, r.to, "\ufffc");
+  const attached = findAttachedSymbols(masked, dir);
+  const runs = resolveBidiRuns(text, dir, islands, attached);
+  if (!attached.length) return { runs, isolates: islands };
+
+  const phrases: BidiIsolate[] = [];
+  for (const run of [...runs].sort((a, b) => a.from - b.from)) {
+    if (run.level <= (dir === "rtl" ? 1 : 0)) continue;
+    const last = phrases[phrases.length - 1];
+    if (last?.to === run.from) last.to = run.to;
+    else phrases.push({ from: run.from, to: run.to, dir: dir === "rtl" ? "ltr" : "rtl" });
+  }
+  const isolates = [...islands, ...phrases.filter((p) => attached.some((r) => r.from < p.to && r.to > p.from))];
+  return { runs, isolates: isolates.sort((a, b) => a.from - b.from || b.to - a.to) };
+}
+
+const rtlIsolate = Decoration.mark({
+  class: "rst-isolate",
+  attributes: { dir: "rtl" },
+  bidiIsolate: Direction.RTL,
+});
+
 const ltrIsolate = Decoration.mark({
   class: "rst-isolate",
   attributes: { dir: "ltr" },
@@ -260,8 +314,9 @@ function buildDecorations(view: EditorView): BidiDecorations {
       const info = infos[n - first]!;
       const line = state.doc.line(n);
       lines.add(line.from, line.from, lineDeco(info));
-      if (info.kind !== "code" && hasRtl(line.text)) {
-        for (const r of lineIsolates(tree, line.text, line.from)) isolates.add(r.from, r.to, ltrIsolate);
+      if (info.kind !== "code") {
+        for (const r of lineBidi(tree, line.text, line.from, info.dir).isolates)
+          isolates.add(line.from + r.from, line.from + r.to, r.dir === "rtl" ? rtlIsolate : ltrIsolate);
       }
     }
     lastLine = last;
@@ -287,15 +342,11 @@ function lineVisualStops(view: EditorView, line: Line): VisualCaretStop[] {
 function stateLineVisualStops(state: EditorState, line: Line): VisualCaretStop[] {
   const tree = syntaxTree(state);
   const info = lineInfoAt(state, tree, line.number);
-  const isolates =
-    info.kind !== "code" && hasRtl(line.text)
-      ? lineIsolates(tree, line.text, line.from).map((r) => ({
-          from: r.from - line.from,
-          to: r.to - line.from,
-          dir: "ltr" as const,
-        }))
-      : undefined;
-  return buildVisualCaretStops(line.text, resolveBidiRuns(line.text, info.dir, isolates), info.dir);
+  const runs =
+    info.kind === "code"
+      ? resolveBidiRuns(line.text, info.dir)
+      : lineBidi(tree, line.text, line.from, info.dir).runs;
+  return buildVisualCaretStops(line.text, runs, info.dir);
 }
 
 function boundaryStopForState(state: EditorState): VisualCaretStop | null {
@@ -655,7 +706,9 @@ const typingAssocFilter = EditorState.transactionFilter.of((tr) => {
           oldInfo.kind !== "code" && hasRtl(line.text)
             ? findLtrIslands(line.text).map((iso) => ({ from: iso.from, to: iso.to, dir: "ltr" as const }))
             : undefined;
-        const newStops = buildVisualCaretStops(line.text, resolveBidiRuns(line.text, newDir, newIsolates), newDir);
+        const attached = oldInfo.kind === "code" ? [] : findAttachedSymbols(line.text, newDir);
+        const newRuns = resolveBidiRuns(line.text, newDir, newIsolates, attached);
+        const newStops = buildVisualCaretStops(line.text, newRuns, newDir);
         const rel = r.head - line.from;
         const matches = newStops.filter((s) => s.offset === rel);
         const sameDir = matches.length > 1 ? matches.find((s) => s.dir === oldStop.dir) : undefined;

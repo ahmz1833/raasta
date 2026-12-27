@@ -201,6 +201,11 @@ export const uxCss = /* css */ `
     direction: ltr;
   }
   .ProseMirror a[href] { unicode-bidi: isolate; }
+  /* Generated marks take part in bidi layout but are never selected, copied or saved. */
+  .ProseMirror .rst-attached-ltr::before,
+  .ProseMirror .rst-attached-ltr::after { content: "\\200e"; }
+  .ProseMirror .rst-attached-rtl::before,
+  .ProseMirror .rst-attached-rtl::after { content: "\\200f"; }
   .ProseMirror [dir] > li { text-align: start; }
 
   /* Directional BiDi boundary caret overlay in WYSIWYG mode. */

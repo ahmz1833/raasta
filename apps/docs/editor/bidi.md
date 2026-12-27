@@ -16,6 +16,8 @@ To choose the direction yourself, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D<
 
 A fixed direction is saved as one invisible character (LRM or RLM) at the start of the block, so other Markdown tools show it the same way. Going back to automatic removes it.
 
+Symbols typed against a word of the other language, with no space between, stay on their side of that word. `<div`, `C++` and `*.example.com` read correctly inside a Persian sentence, and so does `#سلام` inside an English one. Brackets, quotes and sentence punctuation still follow the paragraph.
+
 ## Half-space
 
 <kbd>Shift</kbd>+<kbd>Space</kbd> types a half-space (ZWNJ). <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> does the same. The status bar shows when the caret is next to one, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> shows all invisible characters.
@@ -31,7 +33,7 @@ Where Persian meets English, one spot on the screen can be two different places 
 - <kbd>←</kbd> and <kbd>→</kbd> always move the way they point.
 - <kbd>Home</kbd> and <kbd>End</kbd> go to the edge of the paragraph, even when it starts or ends in the other direction. On macOS use <kbd>Cmd</kbd>+<kbd>←</kbd> and <kbd>→</kbd>.
 - Hold <kbd>Shift</kbd> with any of these to select.
-- <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>→</kbd> move by word. Use <kbd>Option</kbd> on macOS.
+- <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>→</kbd> move by word, also always the way they point. Use <kbd>Option</kbd> on macOS.
 
 ## Cleaning pasted Persian
 

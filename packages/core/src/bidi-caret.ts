@@ -1,5 +1,5 @@
 import type { TextDirection } from "./types.js";
-import type { TextRange } from "./bidi.js";
+import type { AttachedSymbols, TextRange } from "./bidi.js";
 
 /** A single visual BiDi run inside a line (ordered left-to-right by `resolveBidiRuns`). */
 export interface BidiRun {
@@ -406,6 +406,7 @@ function resolveSectionRaw(
   to: number,
   baseLevel: number,
   isolates: BidiIsolate[],
+  attached: ReadonlyArray<AttachedSymbols>,
 ): BidiRun[] {
   if (from >= to) return [];
 
@@ -437,7 +438,9 @@ function resolveSectionRaw(
     }
     const cp = text.codePointAt(pos)!;
     const len = cp > 0xffff ? 2 : 1;
-    const t = bidiTypeOf(cp);
+    let t = bidiTypeOf(cp);
+    const symbols = isNeutral(t) && attached.find((r) => r.from <= pos && pos < r.to);
+    if (symbols) t = symbols.dir === "rtl" ? BidiType.R : BidiType.L;
     units.push({ from: pos, to: pos + len });
     types.push(t);
     origTypes.push(t);
@@ -454,7 +457,7 @@ function resolveSectionRaw(
     if (u.isolate) {
       const isoDir = u.isolate.dir ?? "ltr";
       const isoBase = isoDir === "rtl" ? (lvl % 2 === 1 ? lvl : lvl + 1) : lvl % 2 === 0 ? lvl : lvl + 1;
-      const inner = resolveSectionRaw(text, u.from, u.to, isoBase, []);
+      const inner = resolveSectionRaw(text, u.from, u.to, isoBase, [], attached);
       for (const r of inner) rawRuns.push(r);
       continue;
     }
@@ -474,16 +477,18 @@ function resolveSectionRaw(
  * Resolve a single line into visual BiDi runs ordered strictly **left to right**.
  * Optional `isolates` model CSS `unicode-bidi: isolate` spans (inline code, URLs,
  * math/JSX atoms) so visual order matches rendered DOM and CodeMirror `bidiIsolatedRanges`.
+ * `attached` symbols (see `findAttachedSymbols`) take the direction of their word.
  */
 export function resolveBidiRuns(
   text: string,
   baseDir: TextDirection,
   isolates?: ReadonlyArray<BidiIsolate>,
+  attached: ReadonlyArray<AttachedSymbols> = [],
 ): BidiRun[] {
   const baseLevel = baseDir === "rtl" ? 1 : 0;
   if (!text.length) return [{ from: 0, to: 0, level: baseLevel, dir: baseDir }];
   const normIsolates = normalizeIsolates(text.length, isolates);
-  return reorderByLevels(resolveSectionRaw(text, 0, text.length, baseLevel, normIsolates));
+  return reorderByLevels(resolveSectionRaw(text, 0, text.length, baseLevel, normIsolates, attached));
 }
 
 /** Grapheme cluster boundaries inside `text.slice(from, to)`, returning `[from, ..., to]`. */
@@ -725,6 +730,70 @@ export function stepVisualCaret(
   const next = idx + visualDelta;
   if (next < 0 || next >= stops.length) return null;
   return stops[next]!;
+}
+
+const WORD_SEGMENTER =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "word" })
+    : null;
+
+/** Word number of every UTF-16 unit, or `-1` between words. Each inline atom (`\uFFFC`) is a word. */
+function wordIndex(text: string): number[] {
+  const out = new Array<number>(text.length).fill(-1);
+  const words = WORD_SEGMENTER
+    ? [...WORD_SEGMENTER.segment(text)].filter((s) => s.isWordLike).map((s) => [s.index, s.segment.length] as const)
+    : [...text.matchAll(/[\p{L}\p{M}\p{N}_\u200c]+/gu)].map((m) => [m.index, m[0].length] as const);
+  words.forEach(([from, length], i) => out.fill(i, from, from + length));
+  for (let i = 0; i < text.length; i++) if (text[i] === "\ufffc") out[i] = words.length + i;
+  return out;
+}
+
+/**
+ * Move left or right to the far side of the next word on the screen. A word also ends where
+ * the direction changes. Returns `null` at the visual edge of the line.
+ */
+export function stepVisualWord(
+  text: string,
+  stops: ReadonlyArray<VisualCaretStop>,
+  offset: number,
+  assoc: -1 | 0 | 1,
+  visualDelta: -1 | 1,
+  preferredLevel?: number | null,
+): VisualCaretStop | null {
+  if (!stops.length) return null;
+  const words = wordIndex(text);
+  const start = findVisualCaretStopIndex(stops, offset, assoc, preferredLevel);
+  const ahead = visualDelta === 1 ? "left" : "right";
+  let word = -1;
+  let i = start;
+  for (let next = i + visualDelta; next >= 0 && next < stops.length; i = next, next += visualDelta) {
+    const [a, b] = [stops[i]!, stops[next]!];
+    // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
+    if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
+      if (word >= 0 && !b.edge) return a;
+      continue;
+    }
+    const crossed = words[Math.min(a.offset, b.offset)]!;
+    if (word >= 0 && crossed !== word) return a;
+    word = crossed;
+  }
+  return i === start ? null : stops[i]!;
+}
+
+/**
+ * The end of the next word, or the start of the previous one, in reading order. For selecting:
+ * a step on the screen can cross a word without adding it. Returns `null` at the edge of the text.
+ */
+export function stepWordOffset(text: string, offset: number, forward: boolean): number | null {
+  if (offset === (forward ? text.length : 0)) return null;
+  const words = wordIndex(text);
+  const at = (i: number) => words[forward ? i : i - 1] ?? -1;
+  const step = forward ? 1 : -1;
+  const edge = forward ? text.length : 0;
+  let i = offset;
+  while (i !== edge && at(i) < 0) i += step;
+  for (const word = at(i); i !== edge && at(i) === word; ) i += step;
+  return i;
 }
 
 /** Lookup the active stop and its boundary flag at `(offset, assoc)`. */

@@ -2,6 +2,7 @@ import type { Element as HastElement, Root as HastRoot, RootContent } from "hast
 import { toDom } from "hast-util-to-dom";
 import { fromHtml } from "hast-util-from-html";
 import type { ComponentMountHandle, ComponentRenderContext, TextDirection } from "@raasta/core";
+import { wrapAttachedSymbols } from "./bidi.js";
 import type { BuildState } from "./render.js";
 import { createCodeCopyButton } from "./code-copy.js";
 import { mountTableScroll } from "./table-scroll.js";
@@ -36,6 +37,7 @@ export function hastToFragment(tree: HastRoot, doc: Document): DocumentFragment 
     }
   };
   visit(tree.children);
+  wrapAttachedSymbols(tree);
   const frag = toDom(tree, { document: doc, fragment: true }) as DocumentFragment;
   if (styles.length) {
     for (const el of frag.querySelectorAll<HTMLElement>(`[${STYLE_MARK}]`)) {
