@@ -839,12 +839,14 @@ export function stepVisualWord(
   const words = line.words ?? wordIndex(text);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   const ahead = visualDelta === 1 ? "left" : "right";
+  const baseLevel = baseDir === "rtl" ? 1 : 0;
   const lineStops = buildVisualCaretStops(text, line.runs, baseDir);
-  const stopsOf = (r: TextRange) => {
-    if (forward || r.to === text.length || endsAtSeam(lineStops, r.to)) return rowStops(line, r);
-    // The end of this row is drawn on the next one, so going back up it would never get past that place.
-    return rowStops(line, { from: r.from, to: graphemeBoundaries(text, r.from, r.to).at(-2)! });
-  };
+  // Going back up, a run of the other direction is crossed towards the end of its row. That place
+  // is drawn on the next row, so a caret put there would never get past it.
+  const isBelow = ({ offset, assoc }: VisualCaretStop) =>
+    !forward &&
+    offset === row.to &&
+    lineStops.some((s) => s.offset === offset && s.assoc === assoc && !s.boundaryFlag && s.dir !== baseDir);
   let { assoc } = at;
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, assoc === -1 ? at.offset - 1 : at.offset)));
   if (row.to === at.offset && row.to < text.length && !endsAtSeam(lineStops, row.to)) {
@@ -852,7 +854,7 @@ export function stepVisualWord(
     assoc = 1;
     row = rowAround(line, at.offset);
   }
-  let stops = stopsOf(row);
+  let stops = rowStops(line, row);
   let i = findVisualCaretStopIndex(stops, at.offset, assoc, at.level);
   for (;;) {
     let word = -1;
@@ -860,7 +862,8 @@ export function stepVisualWord(
       const [a, b] = [stops[i]!, stops[next]!];
       // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
       if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
-        if (word >= 0 && !b.edge) return extend && a.dir !== baseDir && b.dir === baseDir ? b : a;
+        if (word >= 0 && !b.edge)
+          return (extend || isBelow(a)) && b.level === baseLevel ? b : a;
         continue;
       }
       const crossed = words[Math.min(a.offset, b.offset)]!;
@@ -872,9 +875,11 @@ export function stepVisualWord(
       const edge = paragraphEdgeStop(lineStops, baseDir, forward ? "end" : "start");
       return edge.offset === at.offset && edge.assoc === at.assoc ? null : edge;
     }
-    if (word >= 0) return stops[i]!;
+    const below = isBelow(stops[i]!);
+    const stop = below ? stops[i - visualDelta]! : stops[i]!;
+    if (word >= 0 && !(below && stop.offset === at.offset)) return stop;
     row = rowAround(line, forward ? row.to : row.from - 1);
-    stops = stopsOf(row);
+    stops = rowStops(line, row);
     i = visualDelta === 1 ? 0 : stops.length - 1;
   }
 }

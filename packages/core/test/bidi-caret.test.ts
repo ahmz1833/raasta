@@ -406,6 +406,35 @@ describe("stepVisualRowCaret", () => {
   });
 });
 
+it("stepVisualWord stops at a one-letter word that ends a row", () => {
+  const text = "hello world again a👋b سلام English end";
+  const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => a < 19 === b < 19 };
+  for (const extend of [false, true]) expect(stepVisualWord(line, { offset: 21, assoc: -1 }, -1, extend)!.offset).toBe(18);
+});
+
+it("stepVisualWord crosses a word at the end of a row from one side of it to the other", () => {
+  const text = "سلام hello خوب";
+  const line = { text, runs: resolveBidiRuns(text, "rtl"), baseDir: "rtl" as const, sameRow: (a: number, b: number) => a < 10 === b < 10 };
+  expect(stepVisualWord(line, { offset: 5, assoc: -1 }, -1)).toMatchObject({ offset: 5, assoc: 1 });
+});
+
+it("stepVisualWord stops beside every word going back up through rows that end inside English text", () => {
+  const walk = (text: string, rowEnd: number) => {
+    const runs = resolveBidiRuns(text, "rtl");
+    const sameRow = (a: number, b: number) => a < rowEnd === b < rowEnd;
+    const seen: number[] = [];
+    for (let at = buildVisualCaretStops(text, runs, "rtl")[0]!; seen.length < 20; ) {
+      const next = stepVisualWord({ text, runs, baseDir: "rtl", sameRow }, at, 1);
+      if (!next) break;
+      seen.push((at = next).offset);
+    }
+    return seen;
+  };
+  // The right side of the first row's English text is also offset 10, on the Persian side.
+  expect(walk("سلام دنیا hello a👋b cd خوب است", 17)).toEqual([28, 24, 20, 23, 15, 10, 5, 0]);
+  expect(walk("سلام دنیا helloabcd خوب است", 14)).toEqual([24, 20, 19, 10, 5, 0]);
+});
+
 it("walks always reach the edge of a wrapped line, wherever its rows break", () => {
   const stuck: string[] = [];
   for (const [text, dir] of [
@@ -414,6 +443,7 @@ it("walks always reach the edge of a wrapped line, wherever its rows break", () 
     ["abcd سلام", "rtl"],
     ["hi سلامدنیا ok (ab)", "ltr"],
     ["ab سل cd گل", "ltr"],
+    ["ab سل12 34 c", "ltr"],
   ] as const) {
     const runs = resolveBidiRuns(text, dir);
     const stops = buildVisualCaretStops(text, runs, dir);
