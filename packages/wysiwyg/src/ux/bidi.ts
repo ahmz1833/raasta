@@ -35,7 +35,7 @@ import {
   leadingDirMarkSpan,
   paragraphEdgeStop,
   resolveBidiRuns,
-  stepVisualCaret,
+  stepVisualRowCaret,
   stepVisualWord,
   stepWordOffset,
   type AttachedSymbols,
@@ -620,7 +620,7 @@ export interface HorizontalMotionOptions {
   extend?: boolean;
   /** Move by word (Ctrl, or Option on macOS). */
   word?: boolean;
-  /** With `word`: whether the characters after two document positions are drawn on one row. */
+  /** Whether the characters after two document positions are drawn on one row. */
   sameRow?: (a: number, b: number) => boolean;
   /** The key event is an auto-repeat of a held key. */
   repeat?: boolean;
@@ -652,11 +652,15 @@ export function moveVisualHorizontal(
     if (word && extend) {
       const offset = stepWordOffset(seg.text, stop.offset, forward);
       next = offset === null ? null : caretStopAt(seg.stops, offset, forward ? -1 : 1);
-    } else if (word) {
+    } else {
       const from = blockStart + seg.start;
       const onRow = sameRow && ((a: number, b: number) => sameRow(from + a, from + b));
-      next = stepVisualWord({ text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow }, stop, visualDelta);
-    } else next = stepVisualCaret(seg.stops, stop.offset, stop.assoc, visualDelta, stop.level);
+      const line = { text: seg.text, runs: seg.runs, baseDir: dir, sameRow: onRow };
+      // Inside a run, a place between two rows is drawn at the start of the second one.
+      next = word
+        ? stepVisualWord(line, stop, visualDelta)
+        : stepVisualRowCaret(line, stop.boundaryFlag ? stop : { ...stop, assoc: 1 }, visualDelta);
+    }
     if (next) return moveToStop(state, blockStart + seg.start, next, extend);
     const targetSeg = segments[index + (forward ? 1 : -1)];
     if (targetSeg) return moveToSegmentEdge(state, ctx, targetSeg, forward ? "start" : "end", extend);
@@ -1139,9 +1143,10 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         const { ctrlKey, altKey, metaKey } = event;
         const modifiers = [ctrlKey && "ctrl", altKey && "alt", metaKey && "meta"].filter(Boolean).join("+");
         const arrow = key === "ArrowLeft" || key === "ArrowRight";
+        const sameRow = rowCheck(view);
         let tr: Transaction | "blocked" | null = null;
         if (arrow && modifiers === (IS_MAC ? "alt" : "ctrl"))
-          tr = moveVisualHorizontal(view.state, key, base, { extend, word: true, sameRow: rowCheck(view), repeat });
+          tr = moveVisualHorizontal(view.state, key, base, { extend, word: true, sameRow, repeat });
         else if (arrow && IS_MAC && modifiers === "meta") {
           // macOS keyboards have no Home/End; Cmd+arrow is the visual side of the line.
           const ltr = directionAt(view.state, view.state.selection.head, base) === "ltr";
@@ -1149,7 +1154,7 @@ export function createBidiPlugin(ctx: WysiwygPluginContext): Plugin<BidiState> {
         } else if (modifiers) return false;
         else if (key === "Home" || key === "End")
           tr = moveToLineEdge(view, base, key === "Home" ? "start" : "end", extend);
-        else if (arrow) tr = moveVisualHorizontal(view.state, key, base, { extend, repeat });
+        else if (arrow) tr = moveVisualHorizontal(view.state, key, base, { extend, sameRow, repeat });
         if (!tr) return false;
         if (tr !== "blocked") view.dispatch(tr);
         return true;

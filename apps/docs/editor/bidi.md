@@ -30,7 +30,7 @@ Where Persian meets English, one spot on the screen can be two different places 
 
 ![The caret moves left through a Persian sentence containing the word React and stops twice at each side of the word.](../../../docs/images/mixed-text-caret.gif)
 
-- <kbd>←</kbd> and <kbd>→</kbd> always move the way they point.
+- <kbd>←</kbd> and <kbd>→</kbd> always move the way they point, and go through a wrapped paragraph row by row.
 - <kbd>Home</kbd> and <kbd>End</kbd> go to the edge of the paragraph, even when it starts or ends in the other direction. On macOS use <kbd>Cmd</kbd>+<kbd>←</kbd> and <kbd>→</kbd>.
 - Hold <kbd>Shift</kbd> with any of these to select.
 - <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>→</kbd> move by word, also always the way they point. Use <kbd>Option</kbd> on macOS.

@@ -161,3 +161,36 @@ for (const mode of ["wysiwyg", "source"] as const)
       });
     }
   });
+
+const WRAPPED = {
+  rtl: "سلام و درود به شما این متن alpha beta gamma delta epsilon zeta eta theta iota kappa پایان متن فارسی با چندین واژه دیگر",
+  ltr: "here is some plain English text and then سلام و درود به شما دوستان خوب و گرامی ما در این متن and this is the end of it, with a few more English words so that the paragraph keeps its direction",
+  seams: "سلام دنیا React Native خوب است alpha و beta متن دیگر gamma delta پایان `const value` متن",
+};
+
+for (const mode of ["wysiwyg", "source"] as const)
+  for (const [name, text] of Object.entries(WRAPPED))
+    for (const from of ["Home", "End"] as const)
+      test(`plain arrows follow the rows of a wrapped paragraph: ${mode}, ${name}, from ${from}`, async ({ page }) => {
+        await openWorkbench(page, { mode, width: 260 });
+        await loadText(page, `${text}\n`);
+        const key = (name === "ltr") === (from === "Home") ? "ArrowRight" : "ArrowLeft";
+        const down = from === "Home" ? 1 : -1;
+        await page.evaluate(() => window.__raasta.editor.focus());
+        await page.keyboard.press(`ControlOrMeta+${from}`);
+        if (from === "End") await page.keyboard.press(key);
+        const seen = [await caretPoint(page)];
+        for (let i = 0; i < text.length - 5; i++) {
+          await page.keyboard.press(key);
+          seen.push(await caretPoint(page));
+        }
+        const path = `${key}: ${seen.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(" ")}`;
+        expect(down * (seen.at(-1)!.y - seen[0]!.y), path).toBeGreaterThan(40);
+        const right = key === "ArrowRight" ? 1 : -1;
+        seen.forEach((p, i) => {
+          if (!i) return;
+          const rows = down * (p.y - seen[i - 1]!.y);
+          expect(rows, `step ${i} ${path}`).toBeGreaterThan(-8);
+          if (rows < 8) expect(right * (p.x - seen[i - 1]!.x), `step ${i} ${path}`).toBeGreaterThan(-3);
+        });
+      });
