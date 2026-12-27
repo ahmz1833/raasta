@@ -194,3 +194,18 @@ for (const mode of ["wysiwyg", "source"] as const)
           if (rows < 8) expect(right * (p.x - seen[i - 1]!.x), `step ${i} ${path}`).toBeGreaterThan(-3);
         });
       });
+
+test("Shift+arrows select across a row end and back again in source mode", async ({ page }) => {
+  await openWorkbench(page, { mode: "source", width: 260 });
+  await loadText(page, "hello world again and more and more and more سلام end\n");
+  await page.evaluate(() => window.__raasta.editor.focus());
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("End");
+  const selected = () => page.evaluate(() => getSelection()!.toString());
+  const sizes: number[] = [];
+  for (const key of ["ArrowRight", "ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowRight"]) {
+    await page.keyboard.press(`Shift+${key}`);
+    sizes.push((await selected()).length);
+  }
+  expect(sizes).toEqual([1, 2, 1, 0, 1, 0]);
+});

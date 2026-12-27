@@ -660,6 +660,8 @@ export function moveVisualHorizontal(
       next = word
         ? stepVisualWord(line, stop, visualDelta)
         : stepVisualRowCaret(line, stop.boundaryFlag ? stop : { ...stop, assoc: 1 }, visualDelta);
+      // A row's own stops don't show that the direction changes where the row breaks; typing depends on it.
+      next &&= caretStopAt(seg.stops, next.offset, next.assoc);
     }
     if (next) return moveToStop(state, blockStart + seg.start, next, extend);
     const targetSeg = segments[index + (forward ? 1 : -1)];

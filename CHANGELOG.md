@@ -4,6 +4,7 @@
 
 - Ctrl+← and Ctrl+→ (Option on macOS) always move the way they point in visual mode, also through mixed Persian and English text, inline code and links. Before, the caret could jump back and forth. With Shift, each press selects one more word. In both modes it also follows the rows of a wrapped paragraph.
 - ← and → go through a wrapped paragraph row by row, in visual and source mode. Before, English text that wrapped inside Persian text sent the caret down to its last row and back up.
+- Visual mode: when a row starts right after inline code, typing at the start of that row no longer continues the code.
 - Visual mode: the caret is drawn next to the right word at the start of a wrapped row of English inside Persian text.
 - Symbols attached to a word of the other direction stay on their side of it, in every mode and in the preview: `<div`, `div>`, `C++` and `*.example.com` in Persian text, `#سلام` in English text. Brackets, quotes and sentence punctuation work as before.
 

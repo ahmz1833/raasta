@@ -798,6 +798,7 @@ export function stepVisualRowCaret(
   const { text, runs, baseDir } = line;
   const lineStops = buildVisualCaretStops(text, runs, baseDir);
   if (!line.sameRow) return stepVisualCaret(lineStops, at.offset, at.assoc, visualDelta, at.level);
+  const isSeam = (offset: number) => lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, at.assoc === -1 ? at.offset - 1 : at.offset)));
   let stops = rowStops(line, row);
@@ -806,8 +807,8 @@ export function stepVisualRowCaret(
     for (; i >= 0 && i < stops.length; i += visualDelta) {
       const { offset } = stops[i]!;
       // The end of a row is the start of the next one, unless the direction changes between them.
-      if (offset !== row.to || offset === text.length) return stops[i]!;
-      if (lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag)) return stops[i]!;
+      const repeated = offset === at.offset || (offset === row.to && offset < text.length);
+      if (!repeated || isSeam(offset)) return stops[i]!;
     }
     if (forward ? row.to === text.length : row.from === 0) return null;
     row = rowAround(line, forward ? row.to : row.from - 1);

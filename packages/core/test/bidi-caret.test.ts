@@ -393,6 +393,15 @@ describe("stepVisualRowCaret", () => {
     expect(walk("سل ab خو", [3], -1)).toEqual(path);
     expect(walk("سل ab خو", [3], 1)).toEqual([...path].reverse());
   });
+
+  it("does not stop twice at one offset when leaving the end of a row, where End puts the caret", () => {
+    const text = "ab cd سل";
+    const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => a < 3 === b < 3 };
+    const next = stepVisualRowCaret(line, { offset: 3, assoc: -1 }, 1)!;
+    expect(next.offset).toBe(4);
+    expect(stepVisualRowCaret(line, next, -1)!.offset).toBe(3);
+    expect(stepVisualRowCaret(line, { offset: 3, assoc: -1 }, -1)!.offset).toBe(2);
+  });
 });
 
 it("findAttachedSymbols stays fast on long runs of symbols", () => {
