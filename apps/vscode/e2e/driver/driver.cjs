@@ -1,4 +1,5 @@
 // Lets the tests run code in the extension host. Loaded next to Raasta by the tests and never packaged.
+const { renameSync, writeFileSync } = require("node:fs");
 const http = require("node:http");
 const vscode = require("vscode");
 
@@ -16,6 +17,11 @@ exports.activate = (context) => {
       response.writeHead(500).end(String(error?.stack ?? error));
     }
   });
-  server.listen(Number(process.env.RAASTA_DRIVER_PORT), "127.0.0.1");
+  server.listen(0, "127.0.0.1", () => {
+    // Renamed, so that the tests never read a file without its content.
+    const file = process.env.RAASTA_DRIVER_PORT_FILE;
+    writeFileSync(`${file}.new`, String(server.address().port));
+    renameSync(`${file}.new`, file);
+  });
   context.subscriptions.push({ dispose: () => server.close() });
 };

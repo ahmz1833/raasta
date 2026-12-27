@@ -1,64 +1,75 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { chromium, expect, test as base, type Browser, type Frame, type Page } from "@playwright/test";
+import { isDeepStrictEqual } from "node:util";
+import { chromium, expect as baseExpect, test as base, type Browser, type Frame, type Page } from "@playwright/test";
 import type * as VSCode from "vscode";
 
 const app = resolve(import.meta.dirname, "..");
+const DRIVER_PORT = "driver-port";
 type HostFunction<A extends unknown[], R> = (vscode: typeof VSCode, ...args: A) => R | Promise<R>;
 
-export interface LaunchOptions {
+/** Playwright's own `poll` waits longer after each try, up to a second, which most tests would spend several times. */
+const poll: typeof baseExpect.poll = (actual, options) =>
+  baseExpect.poll(actual, {
+    intervals: [50, 100],
+    ...(typeof options === "string" ? { message: options } : options),
+  });
+export const expect = Object.assign(baseExpect.configure({}), { poll });
+
+/** The driver writes its port when the extension host of a window has started. */
+const waitForDriver = (dir: string) =>
+  expect
+    .poll(() => existsSync(join(dir, DRIVER_PORT)), { message: "The window did not load", timeout: 40_000 })
+    .toBe(true);
+
+export interface FolderOptions {
   files: Record<string, string | Buffer>;
   settings?: Record<string, unknown>;
-  before?(workspace: string): void;
+  /** Runs once the files exist, such as to commit them. */
+  before?(folder: string): void;
+  /** Load the window again with the folder as its workspace, for what happens or is read only at the start. */
+  restart?: boolean;
 }
 
-const freePort = () =>
-  new Promise<number>((done) => {
-    const server = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as { port: number };
-      server.close(() => done(port));
-    });
-  });
+const SETTINGS = {
+  "workbench.startupEditor": "none",
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "extensions.autoUpdate": false,
+  "extensions.autoCheckUpdates": false,
+  "chat.disableAIFeatures": true,
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "security.workspace.trust.enabled": false,
+  "git.openRepositoryInParentFolders": "never",
+  "window.dialogStyle": "custom",
+  "workbench.colorTheme": "Default Dark Modern",
+};
 
-/** A separate VS Code with its own profile, driven through real input events. */
+/**
+ * A VS Code with its own profile, driven through real input events. The tests of a worker share its window, and
+ * each has a folder of its own in the workspace, as VS Code and Raasta remember things by the path of a file.
+ */
 export class Workbench {
+  private workspace = "";
+  private folder = "";
+  private folders = 0;
+
   private constructor(
-    readonly dir: string,
+    private readonly dir: string,
     readonly page: Page,
     private readonly browser: Browser,
     private readonly process: ChildProcess,
-    private readonly driver: { port: number; token: string },
+    private readonly token: string,
   ) {}
 
-  static async launch({ files, settings = {}, before }: LaunchOptions): Promise<Workbench> {
+  static async launch(): Promise<Workbench> {
     const dir = mkdtempSync(join(tmpdir(), "raasta-vscode-"));
-    const workspace = join(dir, "work");
-    for (const [name, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(workspace, name)), { recursive: true });
-      writeFileSync(join(workspace, name), content);
-    }
     mkdirSync(join(dir, "user/User"), { recursive: true });
-    const quiet = {
-      "workbench.startupEditor": "none",
-      "telemetry.telemetryLevel": "off",
-      "update.mode": "none",
-      "extensions.autoUpdate": false,
-      "extensions.autoCheckUpdates": false,
-      "chat.disableAIFeatures": true,
-      "workbench.secondarySideBar.defaultVisibility": "hidden",
-      "security.workspace.trust.enabled": false,
-      "git.openRepositoryInParentFolders": "never",
-      "window.dialogStyle": "custom",
-      "workbench.colorTheme": "Default Dark Modern",
-    };
-    writeFileSync(join(dir, "user/User/settings.json"), JSON.stringify({ ...quiet, ...settings }));
-    before?.(workspace);
+    writeFileSync(join(dir, "user/User/settings.json"), JSON.stringify(SETTINGS));
 
-    const [port, debugPort] = [await freePort(), await freePort()];
     const token = randomUUID();
     const log = openSync(join(dir, "code.log"), "w");
     const { ELECTRON_RUN_AS_NODE: _, ...env } = process.env;
@@ -69,34 +80,32 @@ export class Workbench {
         `--extensions-dir=${join(dir, "extensions")}`,
         `--extensionDevelopmentPath=${process.env.RAASTA_EXTENSION ?? app}`,
         `--extensionDevelopmentPath=${join(app, "e2e/driver")}`,
-        `--remote-debugging-port=${debugPort}`,
+        // Chromium picks a free port and writes it to DevToolsActivePort.
+        "--remote-debugging-port=0",
         ...(process.env.RAASTA_HEADED ? [] : ["--ozone-platform=headless"]),
         "--no-sandbox",
         "--disable-gpu",
         "--password-store=basic",
         "--skip-welcome",
         "--skip-release-notes",
-        workspace,
       ],
       {
-        env: { ...env, RAASTA_DRIVER_PORT: String(port), RAASTA_DRIVER_TOKEN: token },
+        env: { ...env, RAASTA_DRIVER_PORT_FILE: join(dir, DRIVER_PORT), RAASTA_DRIVER_TOKEN: token },
         stdio: ["ignore", log, log],
         detached: true,
       },
     );
     try {
-      const request = () =>
-        fetch(`http://127.0.0.1:${port}`, {
-          method: "POST",
-          headers: { authorization: token },
-          body: '{"source":"() => 1","args":[]}',
-        });
-      await expect(async () => expect((await request()).ok).toBe(true)).toPass({ timeout: 40_000, intervals: [200] });
+      await waitForDriver(dir);
+      const [debugPort] = readFileSync(join(dir, "user/DevToolsActivePort"), "utf8").split("\n");
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debugPort}`);
-      const page = browser
-        .contexts()[0]!
-        .pages()
-        .find((p) => p.url().includes("workbench"))!;
+      const findPage = () =>
+        browser
+          .contexts()[0]!
+          .pages()
+          .find((p) => p.url().includes("workbench"));
+      await expect.poll(findPage, { timeout: 10_000 }).toBeDefined();
+      const page = findPage()!;
       page.setDefaultTimeout(10_000);
       // The headless window starts tiny, and Chromium stops drawing webviews that fall outside it.
       const session = await page.context().newCDPSession(page);
@@ -106,13 +115,93 @@ export class Workbench {
         deviceScaleFactor: 1,
         mobile: false,
       });
-      return new Workbench(dir, page, browser, child, { port, token });
+      return new Workbench(dir, page, browser, child, token);
     } catch (error) {
       Workbench.kill(child);
       throw new Error(
         `VS Code did not start: ${String(error)}\n${readFileSync(join(dir, "code.log"), "utf8").slice(-2000)}`,
       );
     }
+  }
+
+  async openFolder({ files, settings, before, restart = false }: FolderOptions): Promise<void> {
+    const shared = join(this.dir, "work");
+    this.folder = join(shared, String(++this.folders));
+    for (const [name, content] of Object.entries(files)) {
+      mkdirSync(dirname(this.path(name)), { recursive: true });
+      writeFileSync(this.path(name), content);
+    }
+    before?.(this.folder);
+
+    const workspace = restart ? this.folder : shared;
+    if (restart || this.workspace !== workspace) {
+      writeFileSync(this.settingsFile, JSON.stringify({ ...SETTINGS, ...settings }));
+      await this.load("vscode.openFolder", workspace);
+      this.workspace = workspace;
+      return;
+    }
+    await this.applySettings({ ...SETTINGS, ...settings });
+    if (existsSync(this.path(".git")))
+      await this.host(async (vscode, folder) => {
+        const git = await vscode.extensions.getExtension("vscode.git")!.activate();
+        await git.getAPI(1).openRepository(vscode.Uri.file(folder));
+      }, this.folder);
+  }
+
+  /** Close what a test left open, without a trace of its unsaved changes. */
+  async reset(): Promise<void> {
+    await this.page.keyboard.press("Escape");
+    // Resting on a button, it would show a tooltip in the next test.
+    await this.page.mouse.move(0, 0);
+    await this.host(async (vscode, folder) => {
+      const run = vscode.commands.executeCommand;
+      while (vscode.window.tabGroups.all.some((group) => group.tabs.length))
+        await run("workbench.action.revertAndCloseActiveEditor");
+      await run("notifications.clearAll");
+      // An untrusted workspace has no Git.
+      const git = await vscode.extensions.getExtension("vscode.git")?.activate();
+      if (git?.getAPI(1).getRepository(vscode.Uri.file(folder))) await run("git.close", vscode.Uri.file(folder));
+    }, this.folder);
+  }
+
+  private get settingsFile(): string {
+    return join(this.dir, "user/User/settings.json");
+  }
+
+  /** Change the settings in the open window. Unlike a change to the file, this is done when it returns. */
+  private async applySettings(settings: Record<string, unknown>): Promise<void> {
+    const current = JSON.parse(readFileSync(this.settingsFile, "utf8")) as Record<string, unknown>;
+    const changes = Object.keys({ ...current, ...settings })
+      .filter((key) => !isDeepStrictEqual(current[key], settings[key]))
+      .map((key) => ({ key, value: settings[key] }));
+    await this.host(async (vscode, changes) => {
+      const configuration = vscode.workspace.getConfiguration();
+      for (const { key, value } of changes)
+        // Older versions of VS Code refuse the settings that they do not have.
+        if (configuration.inspect(key)?.defaultValue !== undefined)
+          await configuration.update(key, value, vscode.ConfigurationTarget.Global);
+    }, changes);
+  }
+
+  reload(): Promise<void> {
+    return this.load("workbench.action.reloadWindow");
+  }
+
+  /** Run a command that loads the window again, and wait for the new extension host. */
+  private async load(command: string, folder?: string): Promise<void> {
+    const started = this.host(
+      (vscode, command, folder) => {
+        const args = folder ? [vscode.Uri.file(folder), { forceReuseWindow: true }] : [];
+        void vscode.commands.executeCommand(command, ...args);
+      },
+      command,
+      folder,
+    );
+    // The request above already has the port, so from here on the file can only come from the new extension host.
+    rmSync(join(this.dir, DRIVER_PORT));
+    // The old one may stop before it answers.
+    await started.catch(() => {});
+    await waitForDriver(this.dir);
   }
 
   private static kill(child: ChildProcess) {
@@ -130,7 +219,7 @@ export class Workbench {
   }
 
   path(file: string): string {
-    return join(this.dir, "work", file);
+    return join(this.folder, file);
   }
 
   read(file: string): Buffer {
@@ -143,9 +232,9 @@ export class Workbench {
 
   /** Run a self-contained function in the extension host. */
   async host<A extends unknown[], R>(fn: HostFunction<A, R>, ...args: A): Promise<R> {
-    const response = await fetch(`http://127.0.0.1:${this.driver.port}`, {
+    const response = await fetch(`http://127.0.0.1:${readFileSync(join(this.dir, DRIVER_PORT), "utf8")}`, {
       method: "POST",
-      headers: { authorization: this.driver.token, connection: "close" },
+      headers: { authorization: this.token, connection: "close" },
       body: JSON.stringify({ source: fn.toString(), args }),
     });
     const text = await response.text();
@@ -176,6 +265,15 @@ export class Workbench {
       line,
       character,
       text,
+    );
+  }
+
+  configure(key: string, value: unknown): Promise<void> {
+    return this.host(
+      async (vscode, key, value) =>
+        void (await vscode.workspace.getConfiguration().update(key, value, vscode.ConfigurationTarget.Global)),
+      key,
+      value,
     );
   }
 
@@ -252,6 +350,8 @@ export class EditorView {
   /** Put the caret before or after `text`, through the browser's selection. */
   async caret(text: string, side: "before" | "after" = "before"): Promise<void> {
     await this.bench.command(`workbench.action.focus${this.group === 1 ? "First" : "Second"}EditorGroup`);
+    // VS Code focuses the frame around a webview first and the webview 50 ms later. A key in between gets lost.
+    await this.bench.page.evaluate(() => new Promise((done) => setTimeout(done, 60)));
     await expect(async () => {
       await this.frame.evaluate(
         ({ text, side }) => {
@@ -294,23 +394,29 @@ export class EditorView {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export const test = base.extend<{ launch(options: LaunchOptions): Promise<Workbench> }>({
-  launch: async ({}, use, info) => {
-    const open: Workbench[] = [];
+interface Fixtures {
+  openFolder(options: FolderOptions): Promise<Workbench>;
+}
+
+export const test = base.extend<Fixtures, { workbench: Workbench }>({
+  // Playwright replaces the worker after a failed test, and VS Code with it.
+  workbench: [
+    async ({}, use) => {
+      const workbench = await Workbench.launch();
+      await use(workbench);
+      await workbench.close();
+    },
+    { scope: "worker", timeout: 60_000 },
+  ],
+  openFolder: async ({ workbench }, use, info) => {
     await use(async (options) => {
-      const bench = await Workbench.launch(options);
-      open.push(bench);
-      return bench;
+      await workbench.openFolder(options);
+      return workbench;
     });
-    for (const bench of open) {
-      if (info.status !== info.expectedStatus)
-        await info.attach("workbench", {
-          body: await bench.page.screenshot().catch(() => Buffer.alloc(0)),
-          contentType: "image/png",
-        });
-      await bench.close();
-    }
+    if (info.status === info.expectedStatus) return workbench.reset();
+    await info.attach("workbench", {
+      body: await workbench.page.screenshot().catch(() => Buffer.alloc(0)),
+      contentType: "image/png",
+    });
   },
 });
-
-export { expect };

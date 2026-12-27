@@ -13,8 +13,8 @@ async function changes(bench: Workbench, group = 1): Promise<EditorView> {
 }
 const action = (bench: Workbench, label: string) => bench.page.locator(`.editor-actions [aria-label^="${label}"]`);
 
-test("the button on a text diff shows it in Raasta, and another goes back", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "نسخهٔ قدیمی است\n", "b.md": "نسخهٔ جدید است\n" } });
+test("the button on a text diff shows it in Raasta, and another goes back", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "نسخهٔ قدیمی است\n", "b.md": "نسخهٔ جدید است\n" } });
   await compare(bench, "a.md", "b.md");
   await action(bench, "Show Changes in Raasta").click();
   const view = await changes(bench);
@@ -28,8 +28,8 @@ test("the button on a text diff shows it in Raasta, and another goes back", asyn
   expect(await bench.tabCount()).toBe(tabs);
 });
 
-test("a file is compared with its last commit, while it changes", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one two three\n" }, before: commit });
+test("a file is compared with its last commit, while it changes", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one two three\n" }, before: commit });
   const editor = await bench.open("a.md");
   await editor.caret("two");
   await bench.page.keyboard.type("new ");
@@ -39,11 +39,11 @@ test("a file is compared with its last commit, while it changes", async ({ launc
   await expect.poll(() => marks(view, "added")).toEqual(["new "]);
   await bench.edit("a.md", 0, 0, "zero ");
   await expect.poll(() => marks(view, "added")).toEqual(["zero ", "new "]);
-  expect(await bench.document("a.md")).toMatchObject({ text: "zero one new two three\n", dirty: true });
+  await expect.poll(() => bench.document("a.md")).toMatchObject({ text: "zero one new two three\n", dirty: true });
 });
 
-test("changes on disk and commits show while no editor has the file open", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one\n" }, before: commit });
+test("changes on disk and commits show while no editor has the file open", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one\n" }, before: commit });
   await expect(async () => {
     await bench.host(
       async (vscode, path) => void (await vscode.commands.executeCommand("raasta.showChanges", vscode.Uri.file(path))),
@@ -59,8 +59,8 @@ test("changes on disk and commits show while no editor has the file open", async
   await expect(view.frame.locator(".rst-diff-empty")).toBeVisible({ timeout: 15_000 });
 });
 
-test("files without an earlier version are explained", async ({ launch }) => {
-  const bench = await launch({
+test("files without an earlier version are explained", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "a\n" },
     before: (dir) => {
       commit(dir);
@@ -77,9 +77,9 @@ test("files without an earlier version are explained", async ({ launch }) => {
   expect(await bench.tabCount()).toBe(1);
 });
 
-test("the layout is saved, keys visit the changes, and hidden ones lead to the text diff", async ({ launch }) => {
+test("the layout is saved, keys visit the changes, and hidden ones lead to the text diff", async ({ openFolder }) => {
   const text = (n: number) => `---\na: ${n}\n---\n\nfirst ${n}\n\n${"same\n\n".repeat(9)}last ${n}\n`;
-  const bench = await launch({ files: { "a.md": text(1), "b.md": text(2) } });
+  const bench = await openFolder({ files: { "a.md": text(1), "b.md": text(2) } });
   await compare(bench, "a.md", "b.md");
   await bench.command("raasta.showChanges");
   const view = await changes(bench);
@@ -100,13 +100,13 @@ test("the layout is saved, keys visit the changes, and hidden ones lead to the t
   await expect.poll(() => bench.tab()).toBe("text diff");
 });
 
-test("the tab comes back after a reload", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one\n", "b.md": "two\n" } });
+test("the tab comes back after a reload", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one\n", "b.md": "two\n" } });
   await compare(bench, "a.md", "b.md");
   await bench.command("raasta.showChanges");
   await changes(bench);
   await bench.page.waitForTimeout(500);
-  await bench.command("workbench.action.reloadWindow").catch(() => {});
+  await bench.reload();
   await expect(async () => {
     const view = await bench.view();
     await expect(view.root).toHaveClass("raasta-diff", { timeout: 500 });
@@ -118,8 +118,8 @@ for (const [what, lose] of [
   ["file", (bench: Workbench) => rmSync(bench.path("a.md"))],
   ["repository", (bench: Workbench) => renameSync(bench.path(".git"), bench.path("moved"))],
 ] as const)
-  test(`a restored tab says that its ${what} is gone`, async ({ launch }) => {
-    const bench = await launch({ files: { "a.md": "one\n" }, before: commit });
+  test(`a restored tab says that its ${what} is gone`, async ({ openFolder }) => {
+    const bench = await openFolder({ files: { "a.md": "one\n" }, before: commit });
     await bench.open("a.md");
     await bench.edit("a.md", 0, 3, " two");
     await bench.command("workbench.action.files.save");
@@ -134,7 +134,7 @@ for (const [what, lose] of [
     });
     await bench.page.waitForTimeout(500);
     lose(bench);
-    await bench.command("workbench.action.reloadWindow").catch(() => {});
+    await bench.reload();
     await expect(async () => {
       const view = await bench.view();
       await expect(view.frame.locator(".raasta-notice")).toContainText("can't be compared", { timeout: 500 });
@@ -142,8 +142,8 @@ for (const [what, lose] of [
     }).toPass({ timeout: 30_000 });
   });
 
-test("a comparison that cannot be shown is explained, and comes back once it can", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one\n", "b.md": "two\n" } });
+test("a comparison that cannot be shown is explained, and comes back once it can", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one\n", "b.md": "two\n" } });
   await compare(bench, "a.md", "b.md");
   await bench.command("raasta.showChanges");
   const view = await changes(bench);
@@ -160,8 +160,8 @@ test("a comparison that cannot be shown is explained, and comes back once it can
   ).toBeVisible();
 });
 
-test("Open in Raasta opens the file whose button was clicked", async ({ launch }) => {
-  const bench = await launch({
+test("Open in Raasta opens the file whose button was clicked", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "one\n", "b.md": "two\n", "c.md": "three\n" },
     settings: { "workbench.editor.alwaysShowEditorActions": true },
   });
@@ -184,10 +184,10 @@ test("Open in Raasta opens the file whose button was clicked", async ({ launch }
   await expect.poll(label).toBe("b.md");
 });
 
-test("code in either version never runs, and the CSP holds", async ({ launch }) => {
+test("code in either version never runs, and the CSP holds", async ({ openFolder }) => {
   const evil = (n: number) =>
     `{(globalThis.ran = ${n})}\n\n<img src="x" onError="globalThis.ran = 2" />\n\n<script>globalThis.ran = 3</script>\n\n$x^${n}$\n\nEnd ${n}\n`;
-  const bench = await launch({ files: { "a.mdx": evil(1), "b.mdx": evil(2) } });
+  const bench = await openFolder({ files: { "a.mdx": evil(1), "b.mdx": evil(2) } });
   const refused: string[] = [];
   bench.page.on("console", (m) => void (/Content Security Policy/i.test(m.text()) && refused.push(m.text())));
   await compare(bench, "a.mdx", "b.mdx");

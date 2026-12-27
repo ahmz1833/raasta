@@ -1,13 +1,6 @@
 import { expect, test, type EditorView, type Workbench } from "./harness.js";
 
 const PREVIEW = "raasta.preview";
-const setting = (bench: Workbench, key: string, value: unknown) =>
-  bench.host(
-    async (vscode, key, value) =>
-      void (await vscode.workspace.getConfiguration().update(key, value, vscode.ConfigurationTarget.Global)),
-    key,
-    value,
-  );
 
 async function openPreview(bench: Workbench, file: string): Promise<EditorView> {
   await bench.host(
@@ -24,10 +17,10 @@ async function openPreview(bench: Workbench, file: string): Promise<EditorView> 
 
 const LONG = Array.from({ length: 80 }, (_, i) => `## Part ${i + 1}\n\nText ${i + 1}\n`).join("\n");
 
-test("the preview looks like the one in split mode", async ({ launch }) => {
+test("the preview looks like the one in split mode", async ({ openFolder }) => {
   const text =
     '# عنوان\n\nمتن with `code` و [link](b.md).\n\n> [!TIP]\n> نکته\n\n- [x] done\n\n| a | ب |\n| - | - |\n| 1 | ۲ |\n\n```js\nreturn 1;\n```\n\n$x^2$\n\n<Unknown a="1">متن</Unknown>\n';
-  const bench = await launch({ files: { "a.mdx": text }, settings: { "raasta.zoom": 120 } });
+  const bench = await openFolder({ files: { "a.mdx": text }, settings: { "raasta.zoom": 120 } });
   const look = async (view: EditorView) => {
     await expect(view.frame.locator(".rst-content .tok-keyword")).toBeVisible();
     return view.frame.locator(".rst-content").evaluate((content) => ({
@@ -47,8 +40,8 @@ test("the preview looks like the one in split mode", async ({ launch }) => {
   await expect.poll(() => look(view)).toEqual(split);
 });
 
-test("it shows unsaved text at once, keeps its place and never changes the document", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": `intro\n\n${LONG}` } });
+test("it shows unsaved text at once, keeps its place and never changes the document", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": `intro\n\n${LONG}` } });
   const view = await openPreview(bench, "a.md");
   const scroller = view.frame.locator(".rst-preview");
   await scroller.click({ position: { x: 300, y: 200 } });
@@ -68,8 +61,8 @@ test("it shows unsaved text at once, keeps its place and never changes the docum
   await expect.poll(() => bench.read("a.md").toString()).toContain("intro changed\n");
 });
 
-test("it follows the theme and the settings while open", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": `\`\`\`js\nreturn 1;\n\`\`\`\n\n${LONG}` } });
+test("it follows the theme and the settings while open", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": `\`\`\`js\nreturn 1;\n\`\`\`\n\n${LONG}` } });
   const view = await openPreview(bench, "a.md");
   const scroller = view.frame.locator(".rst-preview");
   const color = (selector: string) =>
@@ -82,7 +75,7 @@ test("it follows the theme and the settings while open", async ({ launch }) => {
   const place = () => scroller.evaluate((el) => +(el.scrollTop / el.scrollHeight).toFixed(2));
   expect(await place()).toBe(0.5);
 
-  await setting(bench, "workbench.colorTheme", "Default High Contrast Light");
+  await bench.configure("workbench.colorTheme", "Default High Contrast Light");
   await expect.poll(() => color(".tok-keyword")).toBe("rgb(181, 32, 13)");
   await expect.poll(() => view.root.evaluate((el) => el.style.colorScheme)).toBe("light");
   const size = () =>
@@ -90,18 +83,18 @@ test("it follows the theme and the settings while open", async ({ launch }) => {
       const { fontSize, fontFamily } = getComputedStyle(el);
       return [Math.round(parseFloat(fontSize)), fontFamily.split(",")[0]];
     });
-  await setting(bench, "raasta.zoom", 150);
-  await setting(bench, "raasta.fontFamily", "Georgia");
+  await bench.configure("raasta.zoom", 150);
+  await bench.configure("raasta.fontFamily", "Georgia");
   await expect.poll(size).toEqual([24, "Georgia"]);
-  await setting(bench, "raasta.fontFamily", "");
+  await bench.configure("raasta.fontFamily", "");
   await expect.poll(size).toEqual([24, "Vazirmatn"]);
-  await setting(bench, "raasta.interfaceLanguage", "fa");
+  await bench.configure("raasta.interfaceLanguage", "fa");
   await expect(view.root).toHaveAttribute("lang", "fa");
   expect(await place()).toBeCloseTo(0.5, 1);
 });
 
-test("links scroll to headings and footnotes, and open other files as a preview too", async ({ launch }) => {
-  const bench = await launch({
+test("links scroll to headings and footnotes, and open other files as a preview too", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: {
       "a.md": `[jump](#part-60) [هدف](#%D8%A8%D8%AE%D8%B4-%DB%B2) [other](docs/b.md) [bad](../../../etc/hostname) note[^n]\n\n${LONG}\n## بخش ۲\n\n[^n]: The note\n`,
       "docs/b.md": "# B\n",
@@ -125,17 +118,17 @@ test("links scroll to headings and footnotes, and open other files as a preview 
   await expect.poll(() => bench.tab()).toBe(PREVIEW);
 });
 
-test("images from the workspace and diagrams show", async ({ launch }) => {
+test("images from the workspace and diagrams show", async ({ openFolder }) => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7"/>';
   const files = { "docs/a.md": "![x](../img/a%20b.svg)\n\n```mermaid\ngraph TD; A-->B\n```\n", "img/a b.svg": svg };
-  const view = await openPreview(await launch({ files }), "docs/a.md");
+  const view = await openPreview(await openFolder({ files }), "docs/a.md");
   const image = view.frame.locator(".rst-content img");
   await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(7);
   await expect(view.frame.locator(".rst-mermaid svg")).toBeVisible();
 });
 
-test("switching between editor and preview keeps the tab and what was just typed", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "text\n" } });
+test("switching between editor and preview keeps the tab and what was just typed", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "text\n" } });
   const editor = await bench.open("a.md");
   await editor.caret("text");
   await bench.page.keyboard.type("new ");
@@ -151,11 +144,11 @@ test("switching between editor and preview keeps the tab and what was just typed
   await bench.command("raasta.openInTextEditor");
   await expect.poll(() => bench.tab()).toBe("text");
   expect(await bench.tabCount()).toBe(1);
-  expect(await bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
+  await expect.poll(() => bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
 });
 
-test("code in the document never runs, and the CSP holds", async ({ launch }) => {
-  const bench = await launch({
+test("code in the document never runs, and the CSP holds", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: {
       "a.mdx":
         '{(globalThis.ran = 1)}\n\n<img src="x" onError="globalThis.ran = 2" />\n\n<script>globalThis.ran = 3</script>\n\n$x^2$\n\nEnd\n',

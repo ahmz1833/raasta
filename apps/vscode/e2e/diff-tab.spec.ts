@@ -49,8 +49,9 @@ const rowTops = (view: EditorView) =>
 const scrollTop = (view: EditorView) => view.frame.locator(".rst-diff").evaluate((el) => Math.round(el.scrollTop));
 
 for (const editor of EDITORS)
-  test(`a Git diff reopened in ${editor} marks what changed on each side`, async ({ launch }) => {
-    const bench = await launch({ files: { "a.md": "نسخهٔ قدیمی است\n\nsame\n" }, before: commit });
+  // In a window that has just loaded, the diff is what starts the extension.
+  test(`a Git diff reopened in ${editor} marks what changed on each side`, async ({ openFolder }) => {
+    const bench = await openFolder({ files: { "a.md": "نسخهٔ قدیمی است\n\nsame\n" }, before: commit, restart: true });
     bench.write("a.md", "نسخهٔ جدید است\n\nsame\n\nmore\n");
     await openChange(bench, "a.md");
     await expect.poll(() => bench.tab()).toBe("text diff");
@@ -68,8 +69,8 @@ for (const editor of EDITORS)
     await expect.poll(isDirty).toBe(true);
   });
 
-test("Git diffs that open in Raasta Preview at once mark their changes", async ({ launch }) => {
-  const bench = await launch({
+test("Git diffs that open in Raasta Preview at once mark their changes", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "one\n", "b.md": "three\n" },
     settings: DEFAULT_PREVIEW,
     before: commit,
@@ -111,9 +112,9 @@ for (const [what, from, to, title, removed, added] of [
   ["the file and an older commit", "", "first", "a.md (Working Tree) ↔ a.md ({1})", "three", "one"],
   ["a commit and the renamed file", "first", "renamed", "b.md (Working Tree)", "one", "four"],
 ] as const)
-  test(`Raasta Preview as the default marks the changes between ${what}`, async ({ launch }) => {
+  test(`Raasta Preview as the default marks the changes between ${what}`, async ({ openFolder }) => {
     const hashes: Record<string, string> = {};
-    const bench = await launch({
+    const bench = await openFolder({
       files: { "a.md": "one\n", "b.md": "four\n" },
       settings: DEFAULT_PREVIEW,
       before: (dir) => {
@@ -142,8 +143,8 @@ for (const [a, b] of [
   // Both ways, the title is "a.md ↔ a.md".
   ["x/a.md", "y/a.md"],
 ] as const)
-  test(`the sides follow the text diff of ${a} and ${b}, and the next diff doesn't`, async ({ launch }) => {
-    const bench = await launch({ files: { [a]: "first\n", [b]: "second\n" }, settings: DEFAULT_PREVIEW });
+  test(`the sides follow the text diff of ${a} and ${b}, and the next diff doesn't`, async ({ openFolder }) => {
+    const bench = await openFolder({ files: { [a]: "first\n", [b]: "second\n" }, settings: DEFAULT_PREVIEW });
     const reopened = async (removed: string, added: string) => {
       await bench.command("reopenActiveEditorWith", "default");
       await expect.poll(() => bench.tab()).toBe("text diff");
@@ -167,8 +168,8 @@ for (const [a, b] of [
     await reopened("second", "first");
   });
 
-test("a proposal for a file is not shown as its old version", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "current\n" }, settings: DEFAULT_PREVIEW });
+test("a proposal for a file is not shown as its old version", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "current\n" }, settings: DEFAULT_PREVIEW });
   await bench.host(async (vscode, path) => {
     vscode.workspace.registerTextDocumentContentProvider("proposal", {
       provideTextDocumentContent: () => "proposed\n",
@@ -179,12 +180,14 @@ test("a proposal for a file is not shown as its old version", async ({ launch })
   await expectPlain(bench, "current", "proposed");
 });
 
-test("rows line up, and both halves scroll together", async ({ launch }) => {
+test("rows line up, and both halves scroll together", async ({ openFolder }) => {
   const text = (extra: string) =>
     Array.from({ length: 40 }, (_, i) => `Paragraph ${i} ${"has some text ".repeat(9)}${i % 10 ? "" : extra}\n`).join(
       "\n",
     );
-  const bench = await launch({ files: { "a.md": text(""), "b.md": text("and then even more of it ".repeat(4)) } });
+  const bench = await openFolder({
+    files: { "a.md": text(""), "b.md": text("and then even more of it ".repeat(4)) },
+  });
   await compare(bench, "a.md", "b.md");
   await bench.command("reopenActiveEditorWith", "raasta.preview");
   const { original, modified } = await halves(bench);
@@ -203,9 +206,9 @@ test("rows line up, and both halves scroll together", async ({ launch }) => {
   await expect.poll(async () => (await scrollTop(original)) - (await scrollTop(modified))).toBe(0);
 });
 
-test("changes that only the source shows lead to the text diff", async ({ launch }) => {
+test("changes that only the source shows lead to the text diff", async ({ openFolder }) => {
   const files = { "a.md": "---\na: 1\n---\n\nx\n", "b.md": "---\na: 2\n---\n\nx\n" };
-  const bench = await launch({ files, settings: DEFAULT_PREVIEW });
+  const bench = await openFolder({ files, settings: DEFAULT_PREVIEW });
   await compare(bench, "a.md", "b.md");
   await bench.command("reopenActiveEditorWith", "raasta.preview");
   const { modified } = await halves(bench);
@@ -213,8 +216,8 @@ test("changes that only the source shows lead to the text diff", async ({ launch
   await expect.poll(() => bench.tab()).toBe("text diff");
 });
 
-test("two versions of a file in tabs of their own stay as they are", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one\n" }, before: commit });
+test("two versions of a file in tabs of their own stay as they are", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one\n" }, before: commit });
   bench.write("a.md", "two\n");
   await openChange(bench, "a.md");
   await bench.host(async (vscode) => {

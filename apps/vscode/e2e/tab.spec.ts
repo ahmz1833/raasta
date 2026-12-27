@@ -7,8 +7,8 @@ const FILES = {
 };
 
 for (const mode of ["split", "wysiwyg"] as const) {
-  test(`Tab and Shift+Tab stay in the text (${mode})`, async ({ launch }) => {
-    const bench = await launch({ files: FILES });
+  test(`Tab and Shift+Tab stay in the text (${mode})`, async ({ openFolder }) => {
+    const bench = await openFolder({ files: FILES });
     const view = await bench.open("text.md");
     await view.setMode(mode);
     await view.caret("two", "after");
@@ -27,8 +27,8 @@ for (const mode of ["split", "wysiwyg"] as const) {
   });
 }
 
-test("Tab and Shift+Tab change code and quoted lists in source mode", async ({ launch }) => {
-  const bench = await launch({ files: FILES });
+test("Tab and Shift+Tab change code and quoted lists in source mode", async ({ openFolder }) => {
+  const bench = await openFolder({ files: FILES });
   const code = await bench.open("code.md");
   await code.setMode("split");
   await code.caret("one", "after");

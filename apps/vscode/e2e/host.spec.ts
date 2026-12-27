@@ -1,19 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { chmodSync, readFileSync } from "node:fs";
+import { commit } from "./diffs.js";
 import { expect, test, type Workbench } from "./harness.js";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
-
-const configure = (bench: Workbench, key: string, value: unknown) =>
-  bench.host(
-    async (vscode, key, value) =>
-      void (await vscode.workspace.getConfiguration().update(key, value, vscode.ConfigurationTarget.Global)),
-    key,
-    value,
-  );
 
 /** Color as the browser computes it, so that `var()` and hex values compare equal. */
 const colors = (view: Awaited<ReturnType<Workbench["open"]>>) =>
@@ -35,21 +27,21 @@ const colors = (view: Awaited<ReturnType<Workbench["open"]>>) =>
     };
   });
 
-test("the editor follows the VS Code theme while open", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "A [link](b.md) and `code`.\n\n```js\nreturn 1;\n```\n" } });
+test("the editor follows the VS Code theme while open", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "A [link](b.md) and `code`.\n\n```js\nreturn 1;\n```\n" } });
   const view = await bench.open("a.md");
   const matches = { background: true, link: true, inlineCode: true };
   await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "dark", keyword: "rgb(197, 134, 192)" });
-  await configure(bench, "workbench.colorTheme", "Monokai");
+  await bench.configure("workbench.colorTheme", "Monokai");
   await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "dark", keyword: "rgb(249, 38, 114)" });
-  await configure(bench, "workbench.colorTheme", "Default High Contrast Light");
+  await bench.configure("workbench.colorTheme", "Default High Contrast Light");
   await expect.poll(() => colors(view)).toEqual({ ...matches, kind: "light", keyword: "rgb(181, 32, 13)" });
   expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
 });
 
-test("lines stay visible in a theme that hides its panel borders", async ({ launch }) => {
+test("lines stay visible in a theme that hides its panel borders", async ({ openFolder }) => {
   const hidden = { "editor.background": "#1b1b1b", "panel.border": "#1b1b1b" };
-  const bench = await launch({
+  const bench = await openFolder({
     files: { "a.md": "a\n\n---\n\nb\n" },
     settings: { "workbench.colorCustomizations": hidden },
   });
@@ -73,17 +65,17 @@ test("lines stay visible in a theme that hides its panel borders", async ({ laun
   await expect.poll(contrast).toBeGreaterThan(1.4);
 });
 
-test("the interface language follows its setting", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "text\n" } });
+test("the interface language follows its setting", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "text\n" } });
   const view = await bench.open("a.md");
   await expect(view.root).toHaveAttribute("dir", "ltr");
-  await configure(bench, "raasta.interfaceLanguage", "fa");
+  await bench.configure("raasta.interfaceLanguage", "fa");
   await expect(view.root).toHaveAttribute("dir", "rtl");
 });
 
-test("zoom, spacing and fonts come from the settings, and the menu saves to them", async ({ launch }) => {
+test("zoom, spacing and fonts come from the settings, and the menu saves to them", async ({ openFolder }) => {
   const files = { "a.md": "# عنوان\n\nSome text here\n\n- one\n- two\n", "b.md": "Other text\n" };
-  const bench = await launch({ files, settings: { "raasta.zoom": 150, "raasta.fontFamily": "Georgia" } });
+  const bench = await openFolder({ files, settings: { "raasta.zoom": 150, "raasta.fontFamily": "Georgia" } });
   const setting = (name: string) =>
     bench.host((vscode, name) => vscode.workspace.getConfiguration("raasta").get<unknown>(name), name);
   await bench.open("b.md");
@@ -118,16 +110,17 @@ test("zoom, spacing and fonts come from the settings, and the menu saves to them
   expect(await text()).toMatchObject({ size: 19 });
   expect((await text()).spacing).toBeGreaterThan(compact);
 
-  await configure(bench, "raasta.zoom", 100);
+  await bench.configure("raasta.zoom", 100);
   await expect.poll(text).toMatchObject({ size: 16 });
   const other = await bench.open("b.md");
   await expect.poll(() => other.root.evaluate((root) => root.style.getPropertyValue("--rst-line-spacing"))).toBe("1.2");
   expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
 });
 
-test("the line number side is saved where it is already set", async ({ launch }) => {
-  const bench = await launch({
+test("the line number side is saved where it is already set", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "text\n", ".vscode/settings.json": '{ "raasta.lineNumberPosition": "right" }' },
+    restart: true,
   });
   const view = await bench.open("a.md");
   await expect(view.frame.locator(".rst-source")).toHaveAttribute("data-line-number-position", "right");
@@ -137,20 +130,10 @@ test("the line number side is saved where it is already set", async ({ launch })
   await expect(view.frame.locator(".rst-source")).toHaveAttribute("data-line-number-position", "left");
 });
 
-test("changes in Git open as a text diff", async ({ launch }) => {
-  const git = (cwd: string, ...args: string[]) =>
-    execFileSync(
-      "git",
-      ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args],
-      { cwd },
-    );
-  const bench = await launch({
+test("changes in Git open as a text diff", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "one\n" },
-    before: (dir) => {
-      git(dir, "init", "-q");
-      git(dir, "add", ".");
-      git(dir, "commit", "-qm", "x");
-    },
+    before: commit,
   });
   bench.write("a.md", "two\n");
   await expect(async () => {
@@ -162,8 +145,8 @@ test("changes in Git open as a text diff", async ({ launch }) => {
   }).toPass({ timeout: 20_000 });
 });
 
-test("links open workspace files, and nothing outside it", async ({ launch }) => {
-  const bench = await launch({
+test("links open workspace files, and nothing outside it", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: {
       "a.md": "[good](docs/b.md) [bad](../../../etc/hostname) [cmd](command:workbench.action.closeWindow)\n",
       "docs/b.md": "# B\n",
@@ -180,8 +163,8 @@ test("links open workspace files, and nothing outside it", async ({ launch }) =>
   expect(await bench.tabCount()).toBe(2);
 });
 
-test("local images show, pasted ones are saved next to the document, and the CSP holds", async ({ launch }) => {
-  const bench = await launch({
+test("local images show, pasted ones are saved next to the document, and the CSP holds", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "docs/a.md": "![pixel](../img/p.png)\n\n$x^2$\n\nEnd\n", "img/p.png": PIXEL, "docs/shot.png": PIXEL },
   });
   const refused: string[] = [];
@@ -236,36 +219,36 @@ test("local images show, pasted ones are saved next to the document, and the CSP
   expect(await view.frame.evaluate(() => "ran" in window)).toBe(false);
 });
 
-test("the text editor and Raasta replace each other in the same tab", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "text\n" } });
+test("the text editor and Raasta replace each other in the same tab", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "text\n" } });
   const view = await bench.open("a.md");
   await view.caret("text");
   await bench.page.keyboard.type("new ");
   await bench.command("raasta.openInTextEditor");
   await expect.poll(() => bench.tab()).toBe("text");
   expect(await bench.tabCount()).toBe(1);
-  expect(await bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
+  await expect.poll(() => bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
   await bench.command("raasta.openInRaasta");
   await expect.poll(() => bench.tab()).toBe("raasta.editor");
   await expect.poll(() => bench.tabCount()).toBe(1);
-  expect(await bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
+  await expect.poll(() => bench.document("a.md")).toMatchObject({ text: "new text\n", dirty: true });
 });
 
 for (const [name, settings] of [
   ["locked", { "files.readonlyFromPermissions": true }],
   ["listed", { "files.readonlyInclude": { "**/a.md": true } }],
 ] as const)
-  test(`a file that VS Code treats as read-only cannot be edited (${name})`, async ({ launch }) => {
+  test(`a file that VS Code treats as read-only cannot be edited (${name})`, async ({ openFolder }) => {
     const before = (dir: string) => chmodSync(`${dir}/a.md`, name === "locked" ? 0o444 : 0o644);
-    const bench = await launch({ files: { "a.md": "text\n", "b.md": "text\n" }, settings, before });
+    const bench = await openFolder({ files: { "a.md": "text\n", "b.md": "text\n" }, settings, before });
     const editable = async (file: string) =>
       (await bench.open(file)).frame.locator(".cm-content").getAttribute("contenteditable");
     await expect.poll(() => editable("a.md")).toBe("false");
     await expect.poll(() => editable("b.md")).toBe("true");
   });
 
-test("Raasta's shortcuts do not reach VS Code, and VS Code's own do", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "some word here\n" } });
+test("Raasta's shortcuts do not reach VS Code, and VS Code's own do", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "some word here\n" } });
   const view = await bench.open("a.md");
   await view.setMode("wysiwyg");
   await view.caret("word");
@@ -280,8 +263,8 @@ test("Raasta's shortcuts do not reach VS Code, and VS Code's own do", async ({ l
   await expect(bench.page.locator(".quick-input-widget")).toBeVisible();
 });
 
-test("a large file opens in the text editor", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "a line of text\n".repeat(40_000) } });
+test("a large file opens in the text editor", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "a line of text\n".repeat(40_000) } });
   const minor = await bench.host((vscode) => Number(vscode.version.split(".")[1]));
   test.skip(minor < 150, "VS Code honors maxFileSize since 1.150");
   await bench.host(
@@ -291,13 +274,14 @@ test("a large file opens in the text editor", async ({ launch }) => {
   await expect.poll(() => bench.tab()).toBe("text");
 });
 
-test("an untrusted workspace can be edited, and code in MDX never runs", async ({ launch }) => {
-  const bench = await launch({
+test("an untrusted workspace can be edited, and code in MDX never runs", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: {
       "a.mdx":
         'export const x = (globalThis.ran = 1);\n\n{(globalThis.ran = 2)}\n\n<img src="x" onError="globalThis.ran = 3" />\n\nEnd\n',
     },
     settings: { "security.workspace.trust.enabled": true, "security.workspace.trust.startupPrompt": "never" },
+    restart: true,
   });
   expect(await bench.host((vscode) => vscode.workspace.isTrusted)).toBe(false);
   const view = await bench.open("a.mdx");
@@ -311,8 +295,8 @@ test("an untrusted workspace can be edited, and code in MDX never runs", async (
   await expect.poll(async () => (await bench.document("a.mdx"))!.text).toContain("End!");
 });
 
-test("the bars and line numbers do not take the color of pop-ups", async ({ launch }) => {
-  const bench = await launch({
+test("the bars and line numbers do not take the color of pop-ups", async ({ openFolder }) => {
+  const bench = await openFolder({
     files: { "a.md": "one\n" },
     settings: {
       "workbench.colorCustomizations": {
@@ -337,8 +321,8 @@ test("the bars and line numbers do not take the color of pop-ups", async ({ laun
   ]);
 });
 
-test("Ctrl+F and Ctrl+H open Raasta's box only, which can replace", async ({ launch }) => {
-  const bench = await launch({ files: { "a.md": "one two one\n" } });
+test("Ctrl+F and Ctrl+H open Raasta's box only, which can replace", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "a.md": "one two one\n" } });
   const view = await bench.open("a.md");
   const builtIn = bench.page.locator(".simple-find-part.visible");
   await view.frame.locator(".rst-engine-host [contenteditable]").first().click();
