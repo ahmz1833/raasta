@@ -264,8 +264,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/roboto':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
@@ -1914,8 +1914,8 @@ packages:
   '@fontsource-variable/open-sans@5.3.1':
     resolution: {integrity: sha512-RUh85+SXmZSgMMB6oNyjmGtJPPaaYOlgvgMGtty+W8XDvJ/Pq9b5Pdt2sdEkEP65kkRiaIFS/P49hHs4TQgj8w==}
 
-  '@fontsource-variable/roboto@5.3.1':
-    resolution: {integrity: sha512-EwmnbMFAw4WSkTuo6P2UFdOxW5EEN/A2dVMWy1w22/NXbH2yo0opHgaN95lbdKYoGsWBv11LbTesm8oX42DijQ==}
+  '@fontsource-variable/roboto@6.0.0':
+    resolution: {integrity: sha512-KKscBNuX0itgSTeVntf+K6+3QdMtQxjkug11+aELafK9P4H/+XmuabRoegz4kv2SEPbMKAAiHO599yQfQi8Frg==}
 
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
@@ -7763,7 +7763,7 @@ snapshots:
 
   '@fontsource-variable/open-sans@5.3.1': {}
 
-  '@fontsource-variable/roboto@5.3.1': {}
+  '@fontsource-variable/roboto@6.0.0': {}
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
