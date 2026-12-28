@@ -72,7 +72,7 @@ const clean = normalizePersianText(text, { digits: "persian" });
 
 ## Caret in mixed text
 
-`buildVisualCaretStops` lists the places a caret can stop on a line, and `stepVisualCaret` and `stepVisualWord` move between them by character and by word. `stepVisualRowCaret` moves by character on a line that wraps. `stepWordOffset` finds the next word in reading order, for selecting. `resolveBidiRuns`, `findVisualCaretStopIndex`, `caretStopAt` and `paragraphEdgeStop` support them. Use these to build your own editor on the same rules.
+`buildVisualCaretStops` lists the places a caret can stop on a line, and `stepVisualCaret` and `stepVisualWord` move between them by character and by word. `stepVisualRowCaret` moves by character on a line that wraps. Pass `extend` to `stepVisualWord` when selecting, so that a word of the other direction is included once the caret has passed it. `resolveBidiRuns`, `findVisualCaretStopIndex`, `caretStopAt` and `paragraphEdgeStop` support them. Use these to build your own editor on the same rules.
 
 ## Settings
 

@@ -785,6 +785,11 @@ function rowStops({ text, runs, baseDir }: VisualWordLine, row: TextRange): Visu
     .filter((s) => !s.edge || s.offset === (s.edge === "start" ? 0 : text.length));
 }
 
+/** Whether the run that ends at `offset` borders one of the other direction there. */
+function endsAtSeam(lineStops: ReadonlyArray<VisualCaretStop>, offset: number): boolean {
+  return lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag !== null);
+}
+
 /**
  * `stepVisualCaret` for a line that may wrap: at the end of a row it goes on to the next one.
  * `at.assoc` tells which row a place between two rows is on. Returns `null` at the visual edge
@@ -798,7 +803,6 @@ export function stepVisualRowCaret(
   const { text, runs, baseDir } = line;
   const lineStops = buildVisualCaretStops(text, runs, baseDir);
   if (!line.sameRow) return stepVisualCaret(lineStops, at.offset, at.assoc, visualDelta, at.level);
-  const isSeam = (offset: number) => lineStops.some((s) => s.offset === offset && s.assoc === -1 && s.boundaryFlag);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, at.assoc === -1 ? at.offset - 1 : at.offset)));
   let stops = rowStops(line, row);
@@ -808,7 +812,7 @@ export function stepVisualRowCaret(
       const { offset } = stops[i]!;
       // The end of a row is the start of the next one, unless the direction changes between them.
       const repeated = offset === at.offset || (offset === row.to && offset < text.length);
-      if (!repeated || isSeam(offset)) return stops[i]!;
+      if (!repeated || endsAtSeam(lineStops, offset)) return stops[i]!;
     }
     if (forward ? row.to === text.length : row.from === 0) return null;
     row = rowAround(line, forward ? row.to : row.from - 1);
@@ -821,34 +825,51 @@ export function stepVisualRowCaret(
  * Move left or right to the far side of the next word on the screen, going on to the next row
  * at the end of one. A word also ends where the direction changes. Returns `null` at the visual
  * edge of the line.
+ *
+ * With `extend`, leaving a run of the other direction lands on the paragraph's side of its edge:
+ * the same place on the screen, but a selection up to there includes the whole run.
  */
 export function stepVisualWord(
   line: VisualWordLine,
   at: Pick<VisualCaretStop, "offset" | "assoc"> & { level?: number | null },
   visualDelta: -1 | 1,
+  extend = false,
 ): VisualCaretStop | null {
   const { text, baseDir } = line;
   const words = line.words ?? wordIndex(text);
   const forward = (visualDelta === 1) === (baseDir === "ltr");
   const ahead = visualDelta === 1 ? "left" : "right";
+  const baseLevel = baseDir === "rtl" ? 1 : 0;
+  const lineStops = buildVisualCaretStops(text, line.runs, baseDir);
+  // A run inside text of the other direction can be crossed towards the end of its row. That place
+  // is drawn on the next row, so a caret put there would loop or skip words.
+  const isBelow = ({ offset, assoc }: VisualCaretStop) =>
+    offset === row.to &&
+    lineStops.some(
+      (s) =>
+        s.offset === offset &&
+        s.assoc === assoc &&
+        !s.boundaryFlag &&
+        s.level !== baseLevel &&
+        (s.dir === "ltr") === (visualDelta === 1),
+    );
   let { assoc } = at;
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, assoc === -1 ? at.offset - 1 : at.offset)));
-  if (row.to === at.offset && row.to < text.length) {
+  if (row.to === at.offset && row.to < text.length && !endsAtSeam(lineStops, row.to)) {
     // A place between two rows is drawn at the start of the second one.
     assoc = 1;
     row = rowAround(line, at.offset);
   }
   let stops = rowStops(line, row);
   let i = findVisualCaretStopIndex(stops, at.offset, assoc, at.level);
-  let moved = false;
   for (;;) {
     let word = -1;
     for (let next = i + visualDelta; next >= 0 && next < stops.length; i = next, next += visualDelta) {
       const [a, b] = [stops[i]!, stops[next]!];
-      moved = true;
       // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
       if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
-        if (word >= 0 && !b.edge) return a;
+        if (word >= 0 && !b.edge)
+          return isBelow(a) || (extend && b.level === baseLevel) ? b : a;
         continue;
       }
       const crossed = words[Math.min(a.offset, b.offset)]!;
@@ -856,28 +877,17 @@ export function stepVisualWord(
       word = crossed;
     }
     const last = forward ? row.to === text.length : row.from === 0;
-    if (word >= 0 || last) return moved ? stops[i]! : null;
+    if (last) {
+      const edge = paragraphEdgeStop(lineStops, baseDir, forward ? "end" : "start");
+      return edge.offset === at.offset && edge.assoc === at.assoc ? null : edge;
+    }
+    const below = isBelow(stops[i]!);
+    const stop = below ? stops[i - visualDelta]! : stops[i]!;
+    if (word >= 0 && !(below && stop.offset === at.offset)) return stop;
     row = rowAround(line, forward ? row.to : row.from - 1);
     stops = rowStops(line, row);
     i = visualDelta === 1 ? 0 : stops.length - 1;
   }
-}
-
-/**
- * The end of the next word, or the start of the previous one, in reading order. For selecting:
- * a step on the screen can cross a word without adding it. Returns `null` at the edge of the text.
- */
-export function stepWordOffset(text: string, offset: number, forward: boolean): number | null {
-  if (forward ? !(offset < text.length) : !(offset > 0)) return null;
-  const words = wordIndex(text);
-  const at = (i: number) => words[forward ? i : i - 1] ?? -1;
-  const step = forward ? 1 : -1;
-  const edge = forward ? text.length : 0;
-  let i = offset;
-  i = forward ? Math.max(0, Math.ceil(i)) : Math.min(text.length, Math.floor(i));
-  while (i !== edge && at(i) < 0) i += step;
-  for (const word = at(i); i !== edge && at(i) === word; ) i += step;
-  return i;
 }
 
 /** Lookup the active stop and its boundary flag at `(offset, assoc)`. */

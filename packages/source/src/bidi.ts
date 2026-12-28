@@ -477,19 +477,24 @@ function wordGroups(state: EditorState, line: Line): number[] {
 }
 
 /** Word motion in a line with both directions. CodeMirror's own goes back up through a run that wraps. */
-function mixedLineWord(view: EditorView, line: Line, visualDelta: -1 | 1): SelectionRange | null {
+function mixedLineWord(
+  view: EditorView,
+  line: Line,
+  visualDelta: -1 | 1,
+  extend: boolean,
+): SelectionRange | null {
   const { head, assoc, bidiLevel } = view.state.selection.main;
   const sameRow = rowCheck(view, line);
   const { runs, baseDir } = lineRuns(view, line);
   const from = caretStopAt(buildVisualCaretStops(line.text, runs, baseDir), head - line.from, assoc, bidiLevel)!;
   const words = wordGroups(view.state, line);
-  const stop = stepVisualWord({ text: line.text, runs, baseDir, sameRow, words }, from, visualDelta);
+  const stop = stepVisualWord({ text: line.text, runs, baseDir, sameRow, words }, from, visualDelta, extend);
   return stop && EditorSelection.cursor(line.from + stop.offset, stop.assoc, stop.level);
 }
 
 /**
- * Word motion is CodeMirror's inside a line of one direction, and when selecting. Leaving the line from its logical edge follows the
- * same rules as the plain arrows, so it always lands on the next line's paragraph edge.
+ * Word motion is CodeMirror's inside a line of one direction. Leaving the line from its logical edge
+ * follows the same rules as the plain arrows, so it always lands on the next line's paragraph edge.
  */
 function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
   return (view) => {
@@ -497,9 +502,9 @@ function wordAcrossLines(visualDelta: -1 | 1, extend: boolean): Command {
     if (ranges.length > 1 || (!main.empty && !extend)) return false;
     const line = view.state.doc.lineAt(main.head);
     const forward = (visualDelta === 1) === (motionDirection(view, line) === "ltr");
-    const mixed = !extend && line.length > 0 && view.bidiSpans(line).length > 1;
+    const mixed = line.length > 0 && view.bidiSpans(line).length > 1;
     if (!mixed && main.head !== (forward ? line.to : line.from)) return false;
-    const head = (mixed && mixedLineWord(view, line, visualDelta)) || crossLine(view, line, forward, true);
+    const head = (mixed && mixedLineWord(view, line, visualDelta, extend)) || crossLine(view, line, forward, true);
     if (head) {
       const selection = extend
         ? EditorSelection.range(main.anchor, head.head, undefined, head.bidiLevel ?? undefined, head.assoc)
@@ -524,8 +529,6 @@ function blocksRepeat(view: EditorView, event: KeyboardEvent): boolean {
   const dir = motionDirection(view, line);
   if ((event.key === "ArrowRight") === (dir === "ltr")) return false;
   if (motionDirection(view, view.state.doc.line(line.number - 1)) === dir) return false;
-  // Selecting by word leaves the line from either stop at its start.
-  if (event.shiftKey && (event.ctrlKey || event.altKey)) return true;
   return stepVisualCaret(lineVisualStops(view, line), 0, main.assoc, dir === "ltr" ? -1 : 1, main.bidiLevel) === null;
 }
 

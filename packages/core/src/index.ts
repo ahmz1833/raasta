@@ -55,7 +55,6 @@ export {
   stepVisualCaret,
   stepVisualRowCaret,
   stepVisualWord,
-  stepWordOffset,
   caretStopAt,
   paragraphEdgeStop,
   type BidiRun,

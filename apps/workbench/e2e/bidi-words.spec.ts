@@ -209,3 +209,61 @@ test("Shift+arrows select across a row end and back again in source mode", async
   }
   expect(sizes).toEqual([1, 2, 1, 0, 1, 0]);
 });
+
+for (const mode of ["wysiwyg", "source"] as const)
+  test(`Ctrl+Shift+arrows select along the path of Ctrl+arrows in a wrapped paragraph: ${mode}`, async ({ page }) => {
+    await openWorkbench(page, { mode, width: 260 });
+    await loadText(page, `${WRAPPED.rtl}\n`);
+    const word = process.platform === "darwin" ? "Alt" : "Control";
+    const walk = async (start: string, keys: string, steps: number) => {
+      await page.evaluate(() => window.__raasta.editor.focus());
+      await page.keyboard.press(`ControlOrMeta+${start}`);
+      if (start === "End") await page.keyboard.press("ArrowRight");
+      const heads: number[] = [];
+      for (let i = 0; i < steps; i++) {
+        await page.keyboard.press(keys);
+        heads.push(
+          await page.evaluate(() => {
+            const { focusNode, focusOffset } = getSelection()!;
+            const before = document.createRange();
+            before.selectNodeContents(focusNode!.parentElement!.closest("p, .cm-line")!);
+            before.setEnd(focusNode!, focusOffset);
+            return before.toString().length;
+          }),
+        );
+      }
+      return heads;
+    };
+    const { rtl } = WRAPPED;
+    const [runStart, runEnd] = [rtl.indexOf("alpha"), rtl.indexOf("kappa") + "kappa".length];
+    for (const [start, key] of [
+      ["Home", "ArrowLeft"],
+      ["End", "ArrowRight"],
+    ] as const) {
+      const moved = await walk(start, `${word}+${key}`, 24);
+      const selected = await walk(start, `${word}+Shift+${key}`, 24);
+      const inside = moved.map((head) => head >= runStart && head < runEnd);
+      expect(inside.filter(Boolean).length).toBeGreaterThan(5);
+      // Leaving the English text, the same spot on the screen is the place that includes all of it.
+      const leaving = inside.lastIndexOf(true);
+      if (start === "Home") moved[leaving] = runEnd;
+      // Going up, this only happens where Persian and English share a row.
+      else if (selected[leaving] === runStart) moved[leaving] = runStart;
+      expect(selected).toEqual(moved);
+    }
+  });
+
+for (const mode of ["wysiwyg", "source"] as const)
+  test(`Ctrl+arrows get past a word that is broken between two rows: ${mode}`, async ({ page }) => {
+    await openWorkbench(page, { mode, width: 260 });
+    await loadText(page, "سلام به شما این یک متن فارسی است abcdefghijklmnopqrstuvwxyzabcdefghij خوب\n");
+    const word = process.platform === "darwin" ? "Alt" : "Control";
+    for (const keys of [word, `${word}+Shift`]) {
+      await page.evaluate(() => window.__raasta.editor.focus());
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.press("ArrowRight");
+      for (let i = 0; i < 16; i++) await page.keyboard.press(`${keys}+ArrowRight`);
+      if (keys === word) await page.keyboard.press("Shift+ControlOrMeta+End");
+      expect(await page.evaluate(() => getSelection()!.toString())).toContain("سلام به شما");
+    }
+  });

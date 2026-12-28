@@ -8,7 +8,6 @@ import {
   stepVisualCaret,
   stepVisualRowCaret,
   stepVisualWord,
-  stepWordOffset,
   type VisualCaretStop,
 } from "../src/bidi-caret.js";
 import { findAttachedSymbols } from "../src/bidi.js";
@@ -336,17 +335,20 @@ describe("stepVisualWord", () => {
   );
 });
 
-it("stepWordOffset adds one word at a time in reading order", () => {
-  const text = "سلام React، می‌شود ";
-  const ahead: number[] = [];
-  for (let at: number | null = 0; (at = stepWordOffset(text, at, true)) !== null; ) ahead.push(at);
-  expect(ahead).toEqual([4, 10, 18, 19]);
-  const back: number[] = [];
-  for (let at: number | null = text.length; (at = stepWordOffset(text, at, false)) !== null; ) back.push(at);
-  expect(back).toEqual([12, 5, 0]);
-  // Offsets outside the text must not loop.
-  expect([stepWordOffset("abc", 9, true), stepWordOffset("abc", -4, true)]).toEqual([null, 3]);
-  expect([stepWordOffset("abc", 9, false), stepWordOffset("abc", -4, false), stepWordOffset("abc", NaN, true)]).toEqual([0, null, null]);
+it("stepVisualWord with extend goes the same way and includes each run it has left", () => {
+  const text = "سلام React Native خوب abc دنیا";
+  const line = { text, runs: resolveBidiRuns(text, "rtl"), baseDir: "rtl" as const };
+  const walk = (offset: number, assoc: -1 | 1, delta: -1 | 1, extend: boolean) => {
+    const seen: number[] = [];
+    for (let at = stepVisualWord(line, { offset, assoc }, delta, extend); at; at = stepVisualWord(line, at, delta, extend))
+      seen.push(at.offset);
+    return seen;
+  };
+  // Leaving "React Native" to the left is offset 5 or 17 at one spot; leaving "abc", 22 or 25.
+  expect(walk(0, 1, -1, false)).toEqual([4, 11, 5, 21, 22, 30]);
+  expect(walk(0, 1, -1, true)).toEqual([4, 11, 17, 21, 25, 30]);
+  expect(walk(30, -1, 1, false)).toEqual([26, 25, 18, 10, 17, 0]);
+  expect(walk(30, -1, 1, true)).toEqual([26, 22, 18, 10, 5, 0]);
 });
 
 it("stepVisualWord crosses each row of a wrapped line on its own", () => {
@@ -404,8 +406,86 @@ describe("stepVisualRowCaret", () => {
   });
 });
 
+it("stepVisualWord stops at a one-letter word that ends a row", () => {
+  const text = "hello world again a👋b سلام English end";
+  const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => a < 19 === b < 19 };
+  for (const extend of [false, true]) expect(stepVisualWord(line, { offset: 21, assoc: -1 }, -1, extend)!.offset).toBe(18);
+});
+
+it("stepVisualWord crosses a word at the end of a row from one side of it to the other", () => {
+  const text = "سلام hello خوب";
+  const line = { text, runs: resolveBidiRuns(text, "rtl"), baseDir: "rtl" as const, sameRow: (a: number, b: number) => a < 10 === b < 10 };
+  expect(stepVisualWord(line, { offset: 5, assoc: -1 }, -1)).toMatchObject({ offset: 5, assoc: 1 });
+});
+
+it("stepVisualWord stops beside every word going back up through rows that end inside English text", () => {
+  const walk = (text: string, rowEnd: number) => {
+    const runs = resolveBidiRuns(text, "rtl");
+    const sameRow = (a: number, b: number) => a < rowEnd === b < rowEnd;
+    const seen: number[] = [];
+    for (let at = buildVisualCaretStops(text, runs, "rtl")[0]!; seen.length < 20; ) {
+      const next = stepVisualWord({ text, runs, baseDir: "rtl", sameRow }, at, 1);
+      if (!next) break;
+      seen.push((at = next).offset);
+    }
+    return seen;
+  };
+  // The right side of the first row's English text is also offset 10, on the Persian side.
+  expect(walk("سلام دنیا hello a👋b cd خوب است", 17)).toEqual([28, 24, 20, 23, 15, 10, 5, 0]);
+  expect(walk("سلام دنیا helloabcd خوب است", 14)).toEqual([24, 20, 19, 10, 5, 0]);
+});
+
+it("walks always reach the edge of a wrapped line, wherever its rows break", () => {
+  const stuck: string[] = [];
+  for (const [text, dir] of [
+    ["سلام abcdefgh خوب", "rtl"],
+    ["سل ab-cd ef، گل 12 x", "rtl"],
+    ["abcd سلام", "rtl"],
+    ["hi سلامدنیا ok (ab)", "ltr"],
+    ["ab سل cd گل", "ltr"],
+    ["ab سل12 34 c", "ltr"],
+  ] as const) {
+    const runs = resolveBidiRuns(text, dir);
+    const stops = buildVisualCaretStops(text, runs, dir);
+    // Every pair of row breaks, including rows that end inside a word.
+    for (let x = 1; x < text.length; x++)
+      for (let y = x; y < text.length; y++) {
+        const row = (i: number) => (i < x ? 0 : i < y ? 1 : 2);
+        const line = { text, runs, baseDir: dir, sameRow: (a: number, b: number) => row(a) === row(b) };
+        for (const delta of [-1, 1] as const)
+          for (const [kind, step] of [
+            ["char", (at: VisualCaretStop) => stepVisualRowCaret(line, at.boundaryFlag ? at : { ...at, assoc: 1 }, delta)],
+            ["word", (at: VisualCaretStop) => stepVisualWord(line, at, delta)],
+            ["select", (at: VisualCaretStop) => stepVisualWord(line, at, delta, true)],
+          ] as const) {
+            let at = delta === 1 ? stops[0]! : stops.at(-1)!;
+            const seen = new Set<string>();
+            for (let next; (next = step(at)); ) {
+              // As visual mode keeps it: a stop of the whole line.
+              at = caretStopAt(stops, next.offset, next.assoc)!;
+              const key = `${at.offset}/${at.assoc}`;
+              if (seen.has(key)) break;
+              seen.add(key);
+            }
+            if (at !== (delta === 1 ? stops.at(-1)! : stops[0]!)) stuck.push(`${kind} ${delta} ${x},${y} ${text}`);
+          }
+      }
+  }
+  expect(stuck).toEqual([]);
+});
+
 it("findAttachedSymbols stays fast on long runs of symbols", () => {
   const started = performance.now();
   for (const part of [".", "-", "<a", "a.", "1_", "<!", "#a "]) findAttachedSymbols(`سلام ${part.repeat(50_000)}`, "rtl");
   expect(performance.now() - started).toBeLessThan(2000);
+});
+
+it("stepVisualWord does not skip the word after a number that is broken between two rows", () => {
+  const text = "a ب 1ت23456 سی z";
+  const row = (i: number) => (i < 5 ? 0 : i < 10 ? 1 : 2);
+  const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => row(a) === row(b) };
+  const seen: number[] = [];
+  for (let at = stepVisualWord(line, { offset: 0, assoc: 1 }, 1); at; at = stepVisualWord(line, at, 1)) seen.push(at.offset);
+  expect(seen).toContain(12);
+  expect(seen.at(-1)).toBe(text.length);
 });
