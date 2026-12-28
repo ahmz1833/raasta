@@ -841,12 +841,18 @@ export function stepVisualWord(
   const ahead = visualDelta === 1 ? "left" : "right";
   const baseLevel = baseDir === "rtl" ? 1 : 0;
   const lineStops = buildVisualCaretStops(text, line.runs, baseDir);
-  // Going back up, a run of the other direction is crossed towards the end of its row. That place
-  // is drawn on the next row, so a caret put there would never get past it.
+  // A run inside text of the other direction can be crossed towards the end of its row. That place
+  // is drawn on the next row, so a caret put there would loop or skip words.
   const isBelow = ({ offset, assoc }: VisualCaretStop) =>
-    !forward &&
     offset === row.to &&
-    lineStops.some((s) => s.offset === offset && s.assoc === assoc && !s.boundaryFlag && s.dir !== baseDir);
+    lineStops.some(
+      (s) =>
+        s.offset === offset &&
+        s.assoc === assoc &&
+        !s.boundaryFlag &&
+        s.level !== baseLevel &&
+        (s.dir === "ltr") === (visualDelta === 1),
+    );
   let { assoc } = at;
   let row = rowAround(line, Math.max(0, Math.min(text.length - 1, assoc === -1 ? at.offset - 1 : at.offset)));
   if (row.to === at.offset && row.to < text.length && !endsAtSeam(lineStops, row.to)) {
@@ -863,7 +869,7 @@ export function stepVisualWord(
       // Both stops of a seam are at one place on the screen, so nothing is crossed between them.
       if (a.boundaryFlag === ahead && b.boundaryFlag && a.boundaryFlag !== b.boundaryFlag) {
         if (word >= 0 && !b.edge)
-          return (extend || isBelow(a)) && b.level === baseLevel ? b : a;
+          return isBelow(a) || (extend && b.level === baseLevel) ? b : a;
         continue;
       }
       const crossed = words[Math.min(a.offset, b.offset)]!;

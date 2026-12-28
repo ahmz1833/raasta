@@ -479,3 +479,13 @@ it("findAttachedSymbols stays fast on long runs of symbols", () => {
   for (const part of [".", "-", "<a", "a.", "1_", "<!", "#a "]) findAttachedSymbols(`سلام ${part.repeat(50_000)}`, "rtl");
   expect(performance.now() - started).toBeLessThan(2000);
 });
+
+it("stepVisualWord does not skip the word after a number that is broken between two rows", () => {
+  const text = "a ب 1ت23456 سی z";
+  const row = (i: number) => (i < 5 ? 0 : i < 10 ? 1 : 2);
+  const line = { text, runs: resolveBidiRuns(text, "ltr"), baseDir: "ltr" as const, sameRow: (a: number, b: number) => row(a) === row(b) };
+  const seen: number[] = [];
+  for (let at = stepVisualWord(line, { offset: 0, assoc: 1 }, 1); at; at = stepVisualWord(line, at, 1)) seen.push(at.offset);
+  expect(seen).toContain(12);
+  expect(seen.at(-1)).toBe(text.length);
+});
