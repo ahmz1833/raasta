@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Locale } from "@raasta/editor";
 import * as vscode from "vscode";
 import { message } from "../shared/messages.js";
-import type { PageBases } from "../shared/protocol.js";
+import type { AnchorMessage, PageBases } from "../shared/protocol.js";
 import { folderOf, resolveLink } from "./links.js";
 
 export function interfaceLocale(): Locale {
@@ -60,6 +60,22 @@ export function pageHtml(webview: vscode.Webview, extension: vscode.Uri, script:
 </html>`;
 }
 
+interface LinkablePage {
+  uri: vscode.Uri;
+  panel: vscode.WebviewPanel;
+  ready: Promise<void>;
+}
+
+const linkablePages = new Set<LinkablePage>();
+
+/** Let links scroll a page to a heading. Call `ready` once the page has its document. */
+export function linkablePage(uri: vscode.Uri, panel: vscode.WebviewPanel): vscode.Disposable & { ready(): void } {
+  let ready!: () => void;
+  const page = { uri, panel, ready: new Promise<void>((resolve) => (ready = resolve)) };
+  linkablePages.add(page);
+  return { ready, dispose: () => void linkablePages.delete(page) };
+}
+
 /** Open a link of a document. `markdownEditor` is the editor for other Markdown files, instead of the default one. */
 export async function openLink(href: string, document: vscode.Uri, markdownEditor?: string): Promise<void> {
   const locale = interfaceLocale();
@@ -93,4 +109,10 @@ export async function openLink(href: string, document: vscode.Uri, markdownEdito
   else if (markdownEditor && /\.mdx?$/i.test(uri.path))
     await vscode.commands.executeCommand("vscode.openWith", uri, markdownEditor);
   else await vscode.commands.executeCommand("vscode.open", uri);
+  if (!target.anchor) return;
+  // The file may be open in other tabs too, or have opened in a text editor.
+  const page = [...linkablePages].find((p) => p.panel.active && p.uri.toString() === uri.toString());
+  if (!page) return;
+  await page.ready;
+  void page.panel.webview.postMessage({ type: "anchor", href: target.anchor } satisfies AnchorMessage);
 }

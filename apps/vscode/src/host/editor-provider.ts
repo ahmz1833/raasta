@@ -6,7 +6,7 @@ import { parseWebviewMessage, type HostMessage, type WebviewMessage } from "../s
 import type { SyncClientHandle } from "../shared/sync-server.js";
 import { DocumentSession } from "./document-session.js";
 import { imageFileName, markdownPath, numbered } from "./images.js";
-import { formatOf, interfaceLocale, nameOf, openLink, pageHtml, preparePage } from "./page.js";
+import { formatOf, interfaceLocale, linkablePage, nameOf, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
 import { readView, saveView, VIEW_SETTINGS } from "./view-settings.js";
 
@@ -64,6 +64,7 @@ export class RaastaEditorProvider implements vscode.Disposable {
 
     const { webview } = panel;
     const bases = preparePage(webview, this.extensionUri, document.uri);
+    const page = linkablePage(document.uri, panel);
 
     const messages = webview.onDidReceiveMessage(async (raw: unknown) => {
       const m = parseWebviewMessage(raw);
@@ -86,12 +87,14 @@ export class RaastaEditorProvider implements vscode.Disposable {
           readOnly,
           ...bases,
         });
+        page.ready();
       });
     });
     webview.html = pageHtml(webview, this.extensionUri, "main.js");
     warnAboutSize(document);
     return new vscode.Disposable(() => {
       messages.dispose();
+      page.dispose();
       session.server.remove(client);
       clients.delete(client);
       if (clients.size) return;

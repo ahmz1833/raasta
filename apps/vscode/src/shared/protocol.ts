@@ -88,9 +88,15 @@ export interface ScrollMessage {
   position: number;
 }
 
+/** Show the heading that a link in another page names. `href` starts with `#`. */
+export interface AnchorMessage {
+  type: "anchor";
+  href: string;
+}
+
 type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: ViewSettings } | SyntaxMessage;
 
-export type PreviewMessage = PreviewInitMessage | LookMessage | { type: "text"; text: string };
+export type PreviewMessage = PreviewInitMessage | LookMessage | AnchorMessage | { type: "text"; text: string };
 
 export type DiffMessage =
   DiffInitMessage | LookMessage | DiffContent | ScrollMessage | { type: "layout"; layout: DiffLayout };
@@ -99,6 +105,7 @@ export type HostMessage =
   | InitMessage
   | SyncToClient
   | LookMessage
+  | AnchorMessage
   | { type: "flush"; id: number }
   | { type: "imageSaved"; id: number; url: string }
   | { type: "imageFailed"; id: number; message: string };

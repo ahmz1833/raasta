@@ -7,7 +7,11 @@ export interface LinkContext {
   roots: string[];
 }
 
-export type LinkTarget = { kind: "external"; url: string } | { kind: "file"; path: string } | { kind: "refused" };
+export type LinkTarget =
+  | { kind: "external"; url: string }
+  /** `anchor` is the part of the link from its `#` on, or empty. */
+  | { kind: "file"; path: string; anchor: string }
+  | { kind: "refused" };
 
 const EXTERNAL = new Set(["http:", "https:", "mailto:", "tel:"]);
 
@@ -53,5 +57,6 @@ export function resolveLink(href: string, context: LinkContext): LinkTarget {
   const absolute = path.startsWith("/");
   if (absolute && !context.workspacePath) return refused;
   const resolved = normalize(`${absolute ? context.workspacePath : folderOf(context.documentPath)}/${path}`);
-  return context.roots.some((root) => isInside(resolved, root)) ? { kind: "file", path: resolved } : refused;
+  if (!context.roots.some((root) => isInside(resolved, root))) return refused;
+  return { kind: "file", path: resolved, anchor: /#.+$/s.exec(text)?.[0] ?? "" };
 }
