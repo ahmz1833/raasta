@@ -249,8 +249,8 @@ importers:
   apps/notes:
     dependencies:
       '@fontsource-variable/estedad':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/fira-code':
         specifier: ^5.3.1
         version: 5.3.1
@@ -1899,8 +1899,8 @@ packages:
   '@fontsource-variable/bricolage-grotesque@5.3.2':
     resolution: {integrity: sha512-Q4zdPkiFwxUc4xSvYU5fUrmBErcyiB/Il1ovE91Esz5GG/IzVHRK5GJsYmc/TINqlWnoM8UVqJkpjP7x2awYIQ==}
 
-  '@fontsource-variable/estedad@5.3.1':
-    resolution: {integrity: sha512-ptid7RLa0QOhh4h9rDdtgQB1YDMX1R28kDbQ9dsoXxmmWZMlMMsbtXBbZ45USBWZmXQkIDhGtxzC8K6+eJGOvQ==}
+  '@fontsource-variable/estedad@6.0.0':
+    resolution: {integrity: sha512-18anEUzCiwiQUEtJQFxDy5yZhb5vuwsZpf1l2lPgCZOZf9bgHYJOv4ptA7KwC5+IAJL0mQWPFEk2dpST64ye/w==}
 
   '@fontsource-variable/fira-code@5.3.1':
     resolution: {integrity: sha512-oAo260uOuppbU9jM3fHISk7EFMiV2Rl9s1Lfd5NGVS9yJIUAjdtraTTz1iCL/glrum7T8oWOuiqj2MnoSdBIrg==}
@@ -7752,7 +7752,7 @@ snapshots:
 
   '@fontsource-variable/bricolage-grotesque@5.3.2': {}
 
-  '@fontsource-variable/estedad@5.3.1': {}
+  '@fontsource-variable/estedad@6.0.0': {}
 
   '@fontsource-variable/fira-code@5.3.1': {}
 
