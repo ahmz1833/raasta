@@ -17,6 +17,9 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # It must not be newer than the oldest VS Code the extension supports.
+      - dependency-name: "@types/vscode"
     commit-message:
       prefix: "chore(deps)"
 
