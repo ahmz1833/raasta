@@ -14,9 +14,9 @@ export function findAnchor(root: Element, href: string): Element | undefined {
   } catch {
     /* A stray "%" is part of the name. */
   }
-  anchor = anchor.toLowerCase();
+  const name = anchor.toLowerCase();
   return (
-    [...root.querySelectorAll("[id]")].find((el) => el.id.toLowerCase() === anchor) ??
-    [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((el) => slug(el.textContent ?? "") === anchor)
+    [...root.querySelectorAll("[id]")].find((el) => el.id === anchor) ??
+    [...root.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((el) => slug(el.textContent ?? "") === name)
   );
 }

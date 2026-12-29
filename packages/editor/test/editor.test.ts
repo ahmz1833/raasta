@@ -511,6 +511,8 @@ describe("commands, dialogs and assets", () => {
   it.each([
     ["#hello-world", "Hello, World!"],
     ["#نصب-سریع", "نصب سریع"],
+    ["#Hello-World", "Hello, World!"],
+    ["#user-content-foo", "lower"],
     ["#100%", undefined],
     ["#missing", undefined],
   ])("the preview link %s shows its heading", (href, heading) => {
@@ -521,7 +523,7 @@ describe("commands, dialogs and assets", () => {
       shown.push(this.textContent);
     };
     try {
-      create({ mode: "split", value: `[x](${href})\n\n# Hello, World!\n\n# نصب سریع\n\n# 100%`, onOpenLink });
+      create({ mode: "split", value: `[x](${href})\n\n# Hello, World!\n\n# نصب سریع\n\n# 100%\n\n<p id="Foo">upper</p>\n\n<p id="foo">lower</p>`, onOpenLink });
       $(".rst-preview a")!.click();
     } finally {
       Element.prototype.scrollIntoView = original;
