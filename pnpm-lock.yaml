@@ -261,8 +261,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/open-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/roboto':
         specifier: ^6.0.0
         version: 6.0.0
@@ -1911,8 +1911,8 @@ packages:
   '@fontsource-variable/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg==}
 
-  '@fontsource-variable/open-sans@5.3.1':
-    resolution: {integrity: sha512-RUh85+SXmZSgMMB6oNyjmGtJPPaaYOlgvgMGtty+W8XDvJ/Pq9b5Pdt2sdEkEP65kkRiaIFS/P49hHs4TQgj8w==}
+  '@fontsource-variable/open-sans@6.0.0':
+    resolution: {integrity: sha512-0EHlV6DGz5YH74JWTpaFPrXMsr2VsV2P/FKagDM/RJkwRzDbXEEbWLciOI/vWSuG6OcW7nHW3eUi4aG/AA0GoA==}
 
   '@fontsource-variable/roboto@6.0.0':
     resolution: {integrity: sha512-KKscBNuX0itgSTeVntf+K6+3QdMtQxjkug11+aELafK9P4H/+XmuabRoegz4kv2SEPbMKAAiHO599yQfQi8Frg==}
@@ -7760,7 +7760,7 @@ snapshots:
 
   '@fontsource-variable/jetbrains-mono@5.3.1': {}
 
-  '@fontsource-variable/open-sans@5.3.1': {}
+  '@fontsource-variable/open-sans@6.0.0': {}
 
   '@fontsource-variable/roboto@6.0.0': {}
 
