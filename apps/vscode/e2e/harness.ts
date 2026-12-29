@@ -115,12 +115,33 @@ export class Workbench {
         deviceScaleFactor: 1,
         mobile: false,
       });
-      return new Workbench(dir, page, browser, child, token);
+      const workbench = new Workbench(dir, page, browser, child, token);
+      await workbench.warmUp();
+      return workbench;
     } catch (error) {
       Workbench.kill(child);
       throw new Error(
         `VS Code did not start: ${String(error)}\n${readFileSync(join(dir, "code.log"), "utf8").slice(-2000)}`,
       );
+    }
+  }
+
+  /**
+   * Open each editor once by itself. When a profile's first two webviews of a type load together, as in a diff,
+   * VS Code can leave one blank for good: it waits for a service worker that has already claimed its pages.
+   */
+  private async warmUp(): Promise<void> {
+    const file = join(this.dir, "warm-up.md");
+    writeFileSync(file, "x\n");
+    for (const type of ["raasta.preview", "raasta.editor"]) {
+      await this.host(
+        async (vscode, path, type) =>
+          void (await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(path), type)),
+        file,
+        type,
+      );
+      await this.view();
+      await this.command("workbench.action.closeAllEditors");
     }
   }
 
@@ -134,13 +155,13 @@ export class Workbench {
     before?.(this.folder);
 
     const workspace = restart ? this.folder : shared;
+    // Before the window loads, because some settings are read only then.
+    await this.applySettings({ ...SETTINGS, ...settings });
     if (restart || this.workspace !== workspace) {
-      writeFileSync(this.settingsFile, JSON.stringify({ ...SETTINGS, ...settings }));
       await this.load("vscode.openFolder", workspace);
       this.workspace = workspace;
       return;
     }
-    await this.applySettings({ ...SETTINGS, ...settings });
     if (existsSync(this.path(".git")))
       await this.host(async (vscode, folder) => {
         const git = await vscode.extensions.getExtension("vscode.git")!.activate();
@@ -168,7 +189,7 @@ export class Workbench {
     return join(this.dir, "user/User/settings.json");
   }
 
-  /** Change the settings in the open window. Unlike a change to the file, this is done when it returns. */
+  /** Change the settings in the open window. A changed file may reach VS Code late, even after a reload. */
   private async applySettings(settings: Record<string, unknown>): Promise<void> {
     const current = JSON.parse(readFileSync(this.settingsFile, "utf8")) as Record<string, unknown>;
     const changes = Object.keys({ ...current, ...settings })
