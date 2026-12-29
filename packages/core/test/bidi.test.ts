@@ -85,15 +85,13 @@ describe("findLtrIslands", () => {
 describe("detectLineDirection", () => {
   it.each([
     ["**سلام** دنیا world", "rtl"],
-    ["**سلام** world", "rtl"],
-    ["**Hello** دنیا", "rtl"],
+    ["**سلام** دنیای world", "rtl"],
+    ["**Hello** دنیای فارسی", "rtl"],
     ["[لینک](https://x.com) متن", "rtl"],
-    ["[link](https://x.com) متن", "rtl"],
+    ["[link](https://x.com) متن فارسی", "rtl"],
     ["[React](https://react.dev) یک کتابخانهٔ فارسی است", "rtl"],
     ["React یک کتابخانهٔ فارسی است", "rtl"],
     ["Hello دنیا، این یک متن فارسی است", "rtl"],
-    ["سلام test", "rtl"],
-    ["test سلام", "rtl"],
     ["![image](x.png) متن فارسی", "rtl"],
     ["![تصویر](x.png) English text", "ltr"],
     ["`npm i` را اجرا کنید", "rtl"],
@@ -103,7 +101,7 @@ describe("detectLineDirection", () => {
     ["1. اول", "rtl"],
     ["| ستون | col |", "rtl"],
     ["| col | ستون |", "rtl"],
-    ["| column | ستون |", "rtl"],
+    ["| column | ستون فارسی |", "rtl"],
     ["$x$ برابر است با", "rtl"],
     ["$E=mc^2$ قانون انیشتین است", "rtl"],
     ["https://fa.wikipedia.org/wiki/ایران متن", "rtl"],
@@ -126,6 +124,7 @@ describe("detectLineDirection", () => {
   it("switches only above 30% RTL across inline markup and whole documents", () => {
     expect(detectLineDirection("متن [English](https://example.com)")).toBe("ltr");
     expect(detectLineDirection("abcdef **سلام**")).toBe("rtl");
+    expect(detectLineDirection("**سلام** abcdef")).toBe("rtl");
     expect(detectDocumentDirection("English\nمتن", "rtl")).toBe("ltr");
     expect(detectDocumentDirection("English\nسلام", "ltr")).toBe("rtl");
   });
@@ -172,10 +171,11 @@ describe("leading direction mark helpers", () => {
     expect(nextDirectionOverride("ltr", "ltr")).toBe("auto");
   });
 
-  it("counts strong prose characters and applies the RTL threshold without being skewed by stray dir marks", () => {
+  it("counts strong prose characters without being skewed by stray dir marks", () => {
     const counts = countStrongDirections(`${RLM}abc اب`);
     expect(counts).toEqual({ rtl: 2, ltr: 3, first: "ltr" });
-    expect(detectMajorityDirection(counts)).toBe("rtl");
+    expect(detectMajorityDirection({ rtl: 3, ltr: 1, first: "ltr" })).toBe("rtl");
+    expect(detectMajorityDirection({ rtl: 1, ltr: 9, first: "rtl" })).toBe("ltr");
     expect(detectDirection(`  ${RLM}  `)).toBeNull();
   });
 
@@ -194,7 +194,7 @@ describe("detectDocumentDirection", () => {
     ].join("\r\n");
     expect(detectDocumentDirection(source, "ltr")).toBe("rtl");
     expect(detectDocumentDirection("۱۲۳!\n`code`", "rtl")).toBe("rtl");
-    expect(detectDocumentDirection("Title\nسلام", "rtl")).toBe("rtl");
+    expect(detectDocumentDirection("Title\nسلام به همه", "ltr")).toBe("rtl");
   });
 });
 

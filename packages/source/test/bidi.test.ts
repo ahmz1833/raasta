@@ -29,7 +29,7 @@ describe("line direction", () => {
     "| --- | --- |",
     "| a | b |",
     "",
-    "| ColumnDescription | مقدار |",
+    "| LongColumnDescription | نام |",
     "| --- | --- |", // 20
     "| ۱ | سلام |",
     "",
@@ -45,7 +45,7 @@ describe("line direction", () => {
     "- ",
     "- 123",
     "",
-    "> **Hello world** دنیا", // 35
+    "> **Hello to the whole world** دنیا", // 35
     ">",
     "",
     "...",
@@ -66,9 +66,9 @@ describe("line direction", () => {
     expect(at(35).dir).toBe("ltr");
   });
 
-  it("uses the RTL share even when the first word is English", () => {
+  it("follows the majority of the letters, not the first word", () => {
     expect(dirs("> - [ ] API برای برنامه", "ltr")[0]!.dir).toBe("rtl");
-    expect(dirs("متن in English")[0]!.dir).toBe("ltr");
+    expect(dirs("متن followed by an English sentence")[0]!.dir).toBe("ltr");
   });
 
   it("honours leading direction marks after Markdown prefixes over the RTL threshold", () => {

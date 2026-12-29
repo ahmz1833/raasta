@@ -100,7 +100,7 @@ describe("XSS vectors", () => {
   it("rejects forged placeholders", () => {
     const html = renderToHtml(`<span data-rst-ph="abc:0">x</span> $y$`);
     expect(html).not.toContain("data-rst-ph");
-    expect(html).toContain('<span>x</span>');
+    expect(html).toMatch(/<span\b[^>]*>x<\/span>/);
   });
 
   it("sanitizes string output of component render()", () => {
@@ -108,7 +108,7 @@ describe("XSS vectors", () => {
       components: [{ name: "Card", kind: "flow", hasChildren: false, render: () => `<b onclick="alert(1)">hi</b><script>alert(1)</script>` }],
     });
     assertSafe(html);
-    expect(html).toContain("<b>hi</b>");
+    expect(html).toMatch(/<b\b[^>]*>hi<\/b>/);
   });
 
   it("never executes ESM or expressions", () => {

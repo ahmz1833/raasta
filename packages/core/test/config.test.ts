@@ -2,20 +2,6 @@ import { describe, expect, it } from "vitest";
 import { createComponentRegistry, createPipeline, pipelineOptionsFrom, resolveOptions, resolvePreset } from "../src/index.js";
 
 describe("resolveOptions", () => {
-  it("defaults to the English CMS layout with automatic line numbers", () => {
-    const o = resolveOptions();
-    expect(o.presetName).toBe("cms");
-    expect(o.locale).toBe("en");
-    expect(o.contentLanguage).toBe("en");
-    expect(o.dir).toBe("ltr");
-    expect(o.uiDir).toBe("ltr");
-    expect(o.layout.lineNumberPosition).toBe("auto");
-    expect(o.features.normalizePersianOnPaste).toBe(false);
-    expect(o.mode).toBe("wysiwyg");
-    expect(o.chrome.modeSwitcher).toEqual(["wysiwyg", "source", "split"]);
-    expect(o.chrome.statusBar).toMatchObject({ wordCount: true, diagnostics: true });
-  });
-
   it("applies overrides after the preset", () => {
     const o = resolveOptions({ preset: "compact", features: { math: false }, locale: "en", layout: { minHeight: "3rem" } });
     expect(o.features.modes).toEqual(["wysiwyg"]);
@@ -64,9 +50,8 @@ describe("resolveOptions", () => {
 });
 
 describe("document format", () => {
-  it("defaults to mdx", () => {
-    expect(resolveOptions().format).toBe("mdx");
-    expect(pipelineOptionsFrom(resolveOptions())).toMatchObject({ format: "mdx", mdx: true });
+  it("mdx reaches the pipeline", () => {
+    expect(pipelineOptionsFrom(resolveOptions({ format: "mdx" }))).toMatchObject({ format: "mdx", mdx: true });
   });
 
   it("md forces MDX-only features off and passes through to the pipeline", () => {

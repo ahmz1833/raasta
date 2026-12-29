@@ -14,6 +14,7 @@ import { Slice } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { EditorView as CMView } from "@codemirror/view";
 import * as renderer from "@raasta/renderer";
+import { testOptions } from "../../core/test/options.js";
 import { createWysiwygEngine } from "./engine.js";
 import { cleanPastedHtml, looksLikeMarkdown, normalizePastedSlice, sanitizePastedSlice } from "./plugins/paste.js";
 import { schema } from "./schema.js";
@@ -32,7 +33,7 @@ afterEach(() => {
 });
 
 function setup(value: string, options: EditorOptions = {}) {
-  const resolved = resolveOptions({
+  const resolved = resolveOptions(testOptions({
     components: [
       { name: "Alert", kind: "flow", hasChildren: true, props: { type: { type: "enum", options: ["info", "warning"] } } },
       {
@@ -44,7 +45,7 @@ function setup(value: string, options: EditorOptions = {}) {
       },
     ],
     ...options,
-  });
+  }));
   const events = { change: 0, selection: 0, modes: [] as string[] };
   const ctx: EngineContext = {
     options: resolved,

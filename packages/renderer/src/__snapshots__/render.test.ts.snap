@@ -1,13 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`snapshots > renders MDX components and unknown components > editor target 1`] = `
-"<div class="rst-content" dir="ltr"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+"<div class="rst-content" dir="ltr" lang="en"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
 <p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
 <div class="rst-component-unknown" data-component-unknown="Unknown" dir="rtl"><span class="rst-component-unknown-label" dir="ltr">&#x3C;Unknown></span><p dir="rtl">فرزند</p></div></div>"
 `;
 
 exports[`snapshots > renders MDX components and unknown components > render target 1`] = `
-"<div class="rst-content" dir="ltr"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
+"<div class="rst-content" dir="ltr" lang="en"><div class="rst-component" data-component="Note" dir="rtl"><p dir="rtl">یادداشت <strong>مهم</strong></p></div>
 <p dir="rtl">متن <span class="rst-component" data-component="Badge"><span class="rst-badge">جدید</span></span> ادامه</p>
 <p dir="rtl">فرزند</p></div>"
 `;
@@ -62,7 +62,7 @@ exports[`snapshots > renders a representative Persian article 1`] = `
 
 exports[`snapshots > renders an English doc in ltr 1`] = `
 "<div class="rst-content" dir="ltr" lang="en"><h1 dir="ltr">Hello</h1>
-<p dir="ltr">Some text with فارسی inside.</p>
+<p dir="ltr">Some longer English text with فارسی inside.</p>
 <div class="rst-callout" data-callout="warning" dir="ltr"><div class="rst-callout-title" dir="ltr">Warning</div><div class="rst-callout-body">
 <p dir="ltr">Careful</p>
 </div></div></div>"
