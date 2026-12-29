@@ -134,13 +134,13 @@ export class Workbench {
     before?.(this.folder);
 
     const workspace = restart ? this.folder : shared;
+    // Before the window loads, because some settings are read only then.
+    await this.applySettings({ ...SETTINGS, ...settings });
     if (restart || this.workspace !== workspace) {
-      writeFileSync(this.settingsFile, JSON.stringify({ ...SETTINGS, ...settings }));
       await this.load("vscode.openFolder", workspace);
       this.workspace = workspace;
       return;
     }
-    await this.applySettings({ ...SETTINGS, ...settings });
     if (existsSync(this.path(".git")))
       await this.host(async (vscode, folder) => {
         const git = await vscode.extensions.getExtension("vscode.git")!.activate();
@@ -168,7 +168,7 @@ export class Workbench {
     return join(this.dir, "user/User/settings.json");
   }
 
-  /** Change the settings in the open window. Unlike a change to the file, this is done when it returns. */
+  /** Change the settings in the open window. A changed file may reach VS Code late, even after a reload. */
   private async applySettings(settings: Record<string, unknown>): Promise<void> {
     const current = JSON.parse(readFileSync(this.settingsFile, "utf8")) as Record<string, unknown>;
     const changes = Object.keys({ ...current, ...settings })
