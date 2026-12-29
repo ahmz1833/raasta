@@ -7,6 +7,9 @@ updates:
       day: "monday"
     open-pull-requests-limit: 5
     groups:
+      fonts:
+        patterns:
+          - "@fontsource*"
       production-dependencies:
         dependency-type: "production"
         update-types:
