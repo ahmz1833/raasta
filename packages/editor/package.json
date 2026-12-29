@@ -69,7 +69,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
+    "@codemirror/view": "^6.44.5",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
@@ -78,8 +78,8 @@
     "@raasta/source": "workspace:*",
     "@raasta/wysiwyg": "workspace:*",
     "@types/mdast": "^4.0.4",
-    "katex": "^0.19.1",
+    "katex": "^0.19.2",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.44.4"
+    "prosemirror-view": "^1.45.0"
   }
 }
