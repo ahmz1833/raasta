@@ -1,48 +1,58 @@
 # Releasing Raasta
 
-One [Release workflow](https://github.com/ahmz1833/raasta/actions/workflows/release.yml) run versions all six public packages, creates a GitHub release and publishes its exact tarballs to npm. The private site and Workbench follow main. Only a manual dispatch from main can release. Merging a pull request alone does not publish packages.
+Raasta has three parts with their own version, changelog and tags. [release-please](https://github.com/googleapis/release-please) keeps a release pull request open for each part that has something to release. **Merging that pull request is the release.** Nothing else publishes, and nobody pushes to `main` directly.
 
-## Maintainer or agent procedure
+| Part              | Folder        | Tag             | Published by                                                    | Goes to                                     |
+| ----------------- | ------------- | --------------- | --------------------------------------------------------------- | ------------------------------------------- |
+| Library           | `packages`    | `vX.Y.Z`        | [`release.yml`](../.github/workflows/release.yml)               | GitHub and npm                              |
+| VS Code extension | `apps/vscode` | `vscode-vX.Y.Z` | [`vscode-release.yml`](../.github/workflows/vscode-release.yml) | GitHub, Visual Studio Marketplace, Open VSX |
+| Raasta Notes      | `apps/notes`  | `notes-vX.Y.Z`  | [`notes-release.yml`](../.github/workflows/notes-release.yml)   | GitHub and the container registry           |
 
-After the intended pull requests have merged, run these commands from a clean main checkout with an authenticated GitHub CLI.
+The site, documentation and Workbench have no version. They follow `main`.
 
-```sh
-git switch main
-git pull --ff-only --tags
-pnpm release:plan
-pnpm release
+## From a pull request to a release
+
+1. Pull requests are squash merged, so the pull request title becomes the commit on `main`. A title of type `feat`, `fix`, `perf` or `revert` also becomes a changelog line in every part whose folder the pull request changes. Other types, such as `docs`, `test` and `chore`, do not cause a release.
+2. After each push to `main`, [`release-please.yml`](../.github/workflows/release-please.yml) updates the release pull requests and runs CI on them. Each one shows the next version and its changelog.
+3. When you merge one, the same workflow creates the tag and a draft GitHub release, and starts that part's publishing workflow on the tag. The workflow runs CI again, attaches the files, makes the release public and publishes it to the registry or stores.
+
+VS Code and Notes contain the library. A library release therefore changes `raastaLibrary` in their `package.json`, which opens their release pull requests too. Release the library first, so that the changelogs of the apps mention everything they contain.
+
+### Versions
+
+A release raises only the patch version, whatever it contains. To release a minor or major version, choose it yourself: add this to the description of a pull request, before or after merging it.
+
+```text
+BEGIN_COMMIT_OVERRIDE
+feat(editor): find and replace box for every mode
+
+Release-As: 1.1.0
+END_COMMIT_OVERRIDE
 ```
 
-The preview reads local history and makes no edits. `pnpm release` dispatches the workflow against **remote main**. You can also use **Actions → Release → Run workflow**, select main and leave the bump on `auto`. Check the GitHub assets and the **Publish packages to npm** job before reporting success. A skipped npm job means no npm versions were published in that run. Pull main again to pick up the release commit.
+It counts for every part whose folder the pull request changes. Always do this for a breaking change, because npm and its users expect a new major version. Mark the change with `!`, as in `feat(core)!: ...`, and the release pull request shows it under **BREAKING CHANGES**.
 
-## Version policy
+### Changelog text
 
-The planner reads commits since the highest reachable stable `vX.Y.Z` tag. It leaves out commits that belong only to the VS Code extension or Raasta Notes. It checks that the public package versions match that tag. Before the first release it uses the existing package version and all commits. No new changes means no new version or tag.
+When the title is not enough, write the changelog lines in the pull request description. They replace the title. You can also add or correct them after merging.
 
-| Signal in Git history                                                                | Increment | Example starting at 1.4.8 |
-| ------------------------------------------------------------------------------------ | --------- | ------------------------- |
-| `fix:`, `perf:`, maintenance or an unclassified change                               | Patch     | 1.4.9                     |
-| `feat:` or `feat(scope):`                                                            | Minor     | 1.5.0                     |
-| A conventional header with `!`, or a `BREAKING CHANGE:` or `BREAKING-CHANGE:` footer | Major     | 2.0.0                     |
+```text
+BEGIN_COMMIT_OVERRIDE
+fix(source): keep the gutter on the selected side
 
-The highest increment wins. These rules also apply below 1.0. Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) to express intent and [SemVer](https://semver.org/) for the resulting version. The script reads the committed subject, body and ordinary GitHub merge titles. It cannot infer API compatibility from a diff. Check the final squash title and breaking-change footer when merging.
+fix(source): show the selection on a line with a solid background
+END_COMMIT_OVERRIDE
+```
 
-For an intentional override, preview with `pnpm release:plan --bump=minor`, then use `gh workflow run release.yml --ref main -f bump=minor`. The available choices are `auto`, `patch`, `minor` and `major`.
+### A new part
 
-## What happens in Actions
+Add its folder to [`release-please.json`](../.github/release-please.json) with a `component` name, and its current version to [`release-manifest.json`](../.github/release-manifest.json). Create `.github/workflows/NAME-release.yml` for the same name, modeled on `notes-release.yml`. If the part contains the library, add its `package.json` to the library's `extra-files`.
 
-1. Run the shared CI workflow on the selected revision with read-only access. This covers type checks, unit and release tests, package checks, Chromium, Firefox and site tests.
-2. In a separate job, calculate the version, update public manifests and move optional highlights from `## Unreleased` into a dated changelog entry. Group commits by impact and link the comparison when a previous tag exists.
-3. Build the versioned packages with the frozen lockfile. Verify bundled declarations, license, notices and internal dependency versions. Package the six tarballs, installation instructions, ZIP and SHA-256 checksums.
-4. Push the release commit and annotated tag atomically. A concurrent change to main prevents the push. Create a [draft GitHub release](https://cli.github.com/manual/gh_release_create), upload all assets, then publish.
-5. With the repository variable `NPM_PUBLISH_ENABLED=true`, a GitHub-hosted job in the `npm` environment downloads the released tarballs. It checks the SHA-256 manifest against the GitHub job output, verifies the package names, versions and dependency order, and checks for existing versions on npm.
-6. Publish core, renderer, source, WYSIWYG, editor and React in that order. The job uses [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with OIDC and automatic provenance. It runs no dependency installation or package lifecycle scripts, and gets only `contents: read` and `id-token: write`. It waits for the public registry to return matching SHA-512 integrity values.
+## npm configuration
 
-## Registry configuration
+The initial v0.4.0 packages were published from the GitHub archives. Routine releases need no local npm login, npm token or per-release approval.
 
-The initial v0.4.0 packages were published from the GitHub archives. Routine releases need no local npm login, npm token or per-release approval. The GitHub release job needs permission to push the version commit to main and create an annotated tag.
-
-- In GitHub **Settings → Environments**, restrict the `npm` environment to the `main` branch. Keep the environment name in sync with the workflow and npm.
+- In GitHub **Settings → Environments**, restrict the `npm` environment to tags `v[0-9]*`. Keep the environment name in sync with the workflow and npm.
 - On npm, configure each public package under **Settings → Trusted publishing → GitHub Actions**. Use owner `ahmz1833`, repository `raasta`, workflow filename `release.yml`, environment `npm` and allow direct `npm publish`. Keep the repository URL in each package manifest in sync. No npm secret belongs in Actions.
 - Set `gh variable set NPM_PUBLISH_ENABLED --body true --repo ahmz1833/raasta` after trust is configured. Set it to `false` for GitHub-only releases.
 - [New trust configurations expire](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry) unless their first successful automated publish completes within two days. Create them near the next release. Recreate any expired trust before retrying.
@@ -54,11 +64,44 @@ npm trust github @raasta/NAME --repo ahmz1833/raasta --file release.yml --env np
 npm trust list @raasta/NAME
 ```
 
+## Store configuration
+
+Both stores accept a GitHub Actions run as the publisher, so no long-lived token is stored.
+
+1. In GitHub **Settings → Environments**, create `vscode` and restrict it to tags `vscode-v[0-9]*`.
+2. On the [Marketplace publisher page](https://marketplace.visualstudio.com/manage/publishers/ahmz1833), open **Trusted Publishing → Create**. Use owner `ahmz1833`, repository `raasta`, workflow `vscode-release.yml` and environment `vscode`. Then run `gh variable set VSCE_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
+3. For Open VSX, [create an Eclipse account](https://accounts.eclipse.org/user/register) with your GitHub username in its profile. Sign in to [open-vsx.org](https://open-vsx.org) with GitHub, connect the Eclipse account in your profile and accept the Publisher Agreement.
+4. Create a [token](https://open-vsx.org/user-settings/tokens), then the namespace with `pnpm --filter ./apps/vscode exec ovsx create-namespace ahmz1833`, which asks for the token. [Claim the namespace](https://github.com/EclipseFdn/open-vsx.org/issues/new/choose) to become its verified owner.
+5. Open VSX accepts a trusted publisher only for an extension that exists. For the first version, store the token with `gh secret set OVSX_PAT --env vscode --repo ahmz1833/raasta` and run `gh variable set OVSX_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
+6. After the first version is public and the namespace is yours, add the trusted publisher under **Settings → Trusted Publishers** with the same values as in step 2. Then delete the secret and the token.
+
+For a local package, run `bash scripts/bundle-vscode.sh`. The `.vsix` is written to `dist/vscode/`.
+
+## Notes configuration
+
+The Notes image is the one that CI tested in Chromium. It goes to `ghcr.io/ahmz1833/raasta-notes:X.Y.Z`, and the newest version also gets the `latest` tag.
+
+Create the `notes` environment under **Settings → Environments** and restrict it to tags `notes-v[0-9]*`. Enable publishing with `gh variable set GHCR_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`. The workflow uses the GitHub Actions token. If the GHCR package already exists, grant this repository write access under the package's **Manage Actions access** settings. CI keeps the image for 14 days, so rerun a failed registry job within that time.
+
+## GitHub configuration
+
+- **Settings → Actions → General:** allow GitHub Actions to create pull requests.
+- **Settings → General → Pull Requests:** allow only squash merging, with the pull request title as the commit message.
+- **Settings → Rules:** `main` accepts changes only through a pull request with the check **All checks passed**, without exceptions. A new CI job belongs in the `needs` of that check.
+
 ## Recovery
 
-If main moved before the push, review the new commits and dispatch a fresh run. If the tag was pushed but publication failed, **rerun the failed job in the original workflow run**. It checks the tag's parent and package versions before resuming and leaves a published release alone. Never move a published tag. Correct a published defect with a new patch.
+Rerun the failed job in its original run. A release that is already public keeps its files, and versions that npm or a store already has are skipped. The npm job refuses files that differ from the published ones. Never move a published tag. Correct a published defect with a new patch.
 
-If only npm publication failed, rerun the failed npm job in that same run. It downloads the original GitHub assets, skips versions with matching integrity and refuses conflicting bytes. A new dispatch can produce a different version or no changes. For an OIDC error, check the exact repository, environment, filename, direct publish permission and trust expiry for the affected package. For delayed registry availability, check `npm view @raasta/editor@X.Y.Z dist.integrity` before retrying.
+If no publishing workflow started for a tag, or the run is too old to rerun, start it on that tag:
+
+```sh
+gh workflow run release.yml --ref v0.10.1
+gh workflow run vscode-release.yml --ref vscode-v0.6.1
+gh workflow run notes-release.yml --ref notes-v0.1.1
+```
+
+For an npm OIDC error, check the exact repository, environment, filename, direct publish permission and trust expiry for the affected package. For delayed registry availability, check `npm view @raasta/editor@X.Y.Z dist.integrity` before retrying.
 
 To inspect an existing GitHub release locally, use Node 24, a recent npm CLI, GitHub CLI and tar. Replace the example version with the release under investigation. The default command is read-only and runs `npm publish --dry-run` for missing versions.
 
@@ -70,46 +113,3 @@ node scripts/publish-npm.mjs "$version" "$assets"
 ```
 
 For a local packaging check on Linux with Bash, jq, zip and GNU coreutils, run `pnpm build` followed by `bash scripts/bundle-release.sh "$(node -p 'require("./packages/core/package.json").version')"`. Check the artifacts under `dist/release/`. This step does not push or publish anything.
-
-## VS Code extension
-
-The extension in `apps/vscode` has its own version, `apps/vscode/CHANGELOG.md` and `vscode-vX.Y.Z` tags. Preview and start its release from main.
-
-```sh
-node scripts/release.mjs --target=vscode
-gh workflow run vscode-release.yml --ref main
-```
-
-A commit counts for the extension only when it changes nothing outside `apps/vscode` and the lockfile, or when it has the scope `vscode` and leaves `packages/` alone. Everything else counts for the library, and a commit that changes both the extension and other files counts for both. Keep library changes in commits of their own, and merge a pull request that has both without squashing. A changed library since the last extension release is a patch release of the extension, because the extension contains a copy of it. The first release uses the version already in the manifest.
-
-The [workflow](https://github.com/ahmz1833/raasta/actions/workflows/vscode-release.yml) runs the shared CI, which tests the packaged extension in the oldest supported and the current VS Code. It then builds the `.vsix` from the packed npm packages, pushes the version commit and tag, and publishes a GitHub release that does not replace the library's as the latest one. Finally it sends that same file to both stores. If a store fails, rerun its job in the original run. A version that a store already has is skipped.
-
-### Store configuration
-
-Both stores accept a GitHub Actions run as the publisher, so no long-lived token is stored.
-
-1. In GitHub **Settings → Environments**, create `vscode` and restrict it to the `main` branch.
-2. On the [Marketplace publisher page](https://marketplace.visualstudio.com/manage/publishers/ahmz1833), open **Trusted Publishing → Create**. Use owner `ahmz1833`, repository `raasta`, workflow `vscode-release.yml` and environment `vscode`. Then run `gh variable set VSCE_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
-3. For Open VSX, [create an Eclipse account](https://accounts.eclipse.org/user/register) with your GitHub username in its profile. Sign in to [open-vsx.org](https://open-vsx.org) with GitHub, connect the Eclipse account in your profile and accept the Publisher Agreement.
-4. Create a [token](https://open-vsx.org/user-settings/tokens), then the namespace with `pnpm --filter ./apps/vscode exec ovsx create-namespace ahmz1833`, which asks for the token. [Claim the namespace](https://github.com/EclipseFdn/open-vsx.org/issues/new/choose) to become its verified owner.
-5. Open VSX accepts a trusted publisher only for an extension that exists. For the first version, store the token with `gh secret set OVSX_PAT --env vscode --repo ahmz1833/raasta` and run `gh variable set OVSX_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`.
-6. After the first version is public and the namespace is yours, add the trusted publisher under **Settings → Trusted Publishers** with the same values as in step 2. Then delete the secret and the token.
-
-For a local package, run `bash scripts/bundle-vscode.sh`. The `.vsix` is written to `dist/vscode/`.
-
-## Raasta Notes
-
-Notes has its own version in `apps/notes/package.json`, its own `apps/notes/CHANGELOG.md` and `notes-vX.Y.Z` tags. Preview and start a release from main.
-
-```sh
-node scripts/release.mjs --target=notes
-gh workflow run notes-release.yml --ref main -f bump=auto
-```
-
-Changes confined to `apps/notes` and the root lockfile or workspace manifest count for Notes. Commits with the `notes` scope can also cover shared tooling. A commit that changes both Notes and `packages/` counts for both releases. Changes to `packages/` since the last Notes tag also trigger a Notes patch release for the bundled library. The first automatic release uses the version already in the Notes manifest.
-
-The workflow runs shared CI and saves the Notes Docker image tested in Chromium. It then pushes the Notes version commit and tag together and publishes a GitHub release. The library keeps the repository's latest GitHub release designation. The registry job loads `notes.tar` from the same run and pushes `ghcr.io/ahmz1833/raasta-notes:X.Y.Z`. The newest Notes tag also gets the `latest` image tag. [Notes release workflow](https://github.com/ahmz1833/raasta/actions/workflows/notes-release.yml)
-
-Create the `notes` environment under **Settings → Environments** and restrict it to `main`. Enable registry publication with `gh variable set GHCR_PUBLISH_ENABLED --body true --repo ahmz1833/raasta`. The workflow uses the GitHub Actions token to publish. If the GHCR package already exists, grant this repository write access under the package's **Manage Actions access** settings.
-
-If the GitHub release job fails after pushing the tag, rerun it in the original run. If only GHCR fails, rerun the registry job in that run while its tested image artifact is still available. Shared CI retains the artifact for 14 days.

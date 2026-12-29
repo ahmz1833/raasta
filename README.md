@@ -199,7 +199,7 @@ The [VS Code extension](./apps/vscode) is built on these packages and has its ow
 
 ## Contributing and releases
 
-Read the [contribution guide](./CONTRIBUTING.md) and [engineering contracts](./docs/CONTRACTS.md). Use Conventional Commit titles so the release planner can distinguish fixes, features and breaking changes. Maintainers can preview with `pnpm release:plan` and publish the same six archives to GitHub Releases and npm from main with `pnpm release`. [Release procedure and recovery](./docs/RELEASING.md).
+Read the [contribution guide](./CONTRIBUTING.md) and [engineering contracts](./docs/CONTRACTS.md). Use Conventional Commit titles, because they become the changelog. Merging a release pull request publishes the library, the VS Code extension or Raasta Notes. [Release procedure and recovery](./docs/RELEASING.md).
 
 ## License
 

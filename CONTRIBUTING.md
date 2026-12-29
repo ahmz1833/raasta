@@ -30,8 +30,7 @@ Packages export their TypeScript sources (`src/*.ts`) directly during developmen
 | `pnpm e2e:ui`       | Open the Playwright interactive UI                                    |
 | `pnpm lint`         | Check formatting with Prettier                                        |
 | `pnpm format`       | Format files with Prettier                                            |
-| `pnpm release:plan` | Preview the next version and release notes                            |
-| `pnpm release:test` | Test versioning, package verification and npm retry behavior                |
+| `pnpm release:test` | Test package verification and npm retry behavior                      |
 
 To run unit tests for a single package:
 
@@ -58,13 +57,13 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 ## Pull requests and releases
 
-Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Describe user-visible behavior clearly because the release workflow uses these titles in the changelog. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon or a `BREAKING CHANGE:` footer and document how to migrate.
+Use a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) title. Pull requests are squash merged, and a `feat` or `fix` title becomes a changelog line, so describe the behavior a user sees. Use `fix(source): keep the gutter on the selected side` for a fix or `feat(editor): support preview navigation` for a feature. Mark incompatible changes with `!` before the colon and document how to migrate. When one line is not enough, [write the changelog text in the description](./docs/RELEASING.md#changelog-text).
 
-The [release workflow](./docs/RELEASING.md) versions all six public packages together and publishes the verified archives to GitHub and npm. Contributors can build and test without registry credentials. The VS Code extension has [its own version and release](./docs/RELEASING.md#vs-code-extension). Notes has its own version and [changelog](./apps/notes/CHANGELOG.md) and ships as a Docker image. Leave package versions and tags to the workflow. Optional highlights belong under `## Unreleased` in [CHANGELOG.md](./CHANGELOG.md).
+The library, the VS Code extension and Raasta Notes have their own versions and changelogs. A pull request counts for each part whose folder it changes. Maintainers [release a part](./docs/RELEASING.md) by merging its release pull request. Leave versions, tags and changelog files to it.
 
 ## Pull request checklist
 
 1. Add regression coverage and run `pnpm typecheck`, `pnpm test` and `pnpm build`.
 2. Run `pnpm e2e` for UI or editing changes and `pnpm --filter @raasta/site e2e` for site changes.
-3. Check the PR title and squash subject for the correct release intent.
+3. Check that the PR title gives the right changelog line.
 4. Keep the pull request focused and describe how you verified it.

@@ -1,6 +1,7 @@
 {
   "name": "@raasta/notes",
   "version": "0.1.0",
+  "raastaLibrary": "0.10.0",
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",

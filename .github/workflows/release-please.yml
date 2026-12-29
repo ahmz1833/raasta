@@ -1,0 +1,51 @@
+name: Release PRs
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: Update the release PRs or start a release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: .github/release-please.json
+          manifest-file: .github/release-manifest.json
+      # GitHub starts no workflows for pull requests and tags made with the built-in token.
+      - name: Run CI on the release PRs
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          PRS: ${{ steps.release.outputs.prs }}
+        run: |
+          jq -r '.[].headBranchName' <<< "$PRS" | while read -r branch; do
+            gh workflow run ci.yml --ref "$branch"
+          done
+      - name: Publish the new releases
+        if: steps.release.outputs.releases_created == 'true'
+        env:
+          OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: |
+          jq -r 'to_entries[] | select(.key | endswith("--tag_name")) | .value' <<< "$OUTPUTS" | while read -r tag; do
+            case "$tag" in
+              v[0-9]*) workflow=release.yml ;;
+              *) workflow="${tag%-v*}-release.yml" ;;
+            esac
+            gh workflow run "$workflow" --ref "$tag"
+          done
