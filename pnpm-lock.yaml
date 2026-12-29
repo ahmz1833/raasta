@@ -428,8 +428,8 @@ importers:
   apps/workbench:
     dependencies:
       '@fontsource/vazirmatn':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@raasta/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -1926,8 +1926,8 @@ packages:
   '@fontsource/parastoo@5.3.1':
     resolution: {integrity: sha512-0xg5ZY2TLyfjTI5aGCdrFL0RsLZtpbEoFEbkK3jQe6XAxGlsdG0Qql5dZbqs7fd4huo0KZ7tAedhgOpLZs66jQ==}
 
-  '@fontsource/vazirmatn@5.3.1':
-    resolution: {integrity: sha512-FLDgsKsNRbybRT36LLUfHra3EOWqMM5ZFhnjEdZSmWmXtGq6k/ZtHqUhxQHu2ZajjSiQK9x/XGmtmk45dDkHqA==}
+  '@fontsource/vazirmatn@6.0.0':
+    resolution: {integrity: sha512-5ySxFzAEo+8t9xdwiP/U4uIw43fkmHdR/9e9qTs/xaSwKxPX90Blw/Yh3OUWQ4K/aZ7M3wYDvtCfDCoZkaVWVA==}
 
   '@iconify-json/simple-icons@1.2.107':
     resolution: {integrity: sha512-rSewGYyWwItIp+wn9sUC6V4ILwwkOxYaVVrw3Tn/oL3R1OuQUEvgyY7Tu9B9sJCBwq2b2yogbyJ7xaxa7EFXFA==}
@@ -7770,7 +7770,7 @@ snapshots:
 
   '@fontsource/parastoo@5.3.1': {}
 
-  '@fontsource/vazirmatn@5.3.1': {}
+  '@fontsource/vazirmatn@6.0.0': {}
 
   '@iconify-json/simple-icons@1.2.107':
     dependencies:
