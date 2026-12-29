@@ -89,3 +89,26 @@ test("a narrow preview keeps selections until switching tabs and opens source on
   await expect(tabs).toHaveAttribute("data-tab", "source");
   await expect.poll(() => cursor(page)).toBe(8);
 });
+
+for (const width of [1100, 420])
+  test(`links in a ${width}px wide preview show headings of the same document`, async ({ page }) => {
+    const parts = (name: string) => Array.from({ length: 40 }, (_, i) => `## ${name} ${i + 1}\n\nText`).join("\n\n");
+    const value = `[first](#the-end) [دوم](#بخش-۲)\n\n${parts("Part")}\n\n## The end!\n\n${parts("More")}\n\n## بخش ۲\n\n${parts("Last")}`;
+    await openWorkbench(page, { mode: "split", width });
+    await loadText(page, value);
+    if (width === 420) await page.locator('[data-split-tab="preview"]').click();
+    const preview = page.locator(SEL.preview);
+    for (const [link, heading] of [
+      ["first", "The end!"],
+      ["دوم", "بخش ۲"],
+    ] as const) {
+      await preview.getByRole("link", { name: link }).click();
+      const target = preview.getByRole("heading", { name: heading, exact: true });
+      const distance = () =>
+        target.evaluate((el) => el.getBoundingClientRect().top - el.closest(".rst-preview")!.getBoundingClientRect().top);
+      await expect.poll(async () => Math.abs(await distance())).toBeLessThan(60);
+      if (width === 1100) await expect(page.locator(SEL.sourceLine).getByText(heading)).toBeInViewport();
+      await page.locator(".rst-preview").evaluate((el) => (el.scrollTop = 0));
+      await expect(preview.getByRole("link", { name: link })).toBeInViewport();
+    }
+  });

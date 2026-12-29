@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A link to a heading of another file, such as `guide.md#install`, now scrolls to that heading in **Raasta** and **Raasta Preview**. Before, the file opened at the top.
+- Split mode: a link to a heading of the same file now scrolls to it when clicked in the preview pane. Before, nothing happened.
 
 ## [vscode-v0.6.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.6.0) — 2026-12-27
 

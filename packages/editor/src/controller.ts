@@ -31,6 +31,7 @@ import {
 import type { RenderOptions } from "@raasta/renderer";
 import * as sourcePkg from "@raasta/source";
 import * as wysiwygPkg from "@raasta/wysiwyg";
+import { findAnchor } from "./anchor.js";
 import { componentDialog, defaultProps, helpDialog, imageDialog, Notices, type DialogHandle } from "./dialogs.js";
 import { h, icon, matchKey, schedule } from "./dom.js";
 import { FIND_KEY, FindBar, NEXT_KEYS, PREVIOUS_KEYS, replaceKey } from "./find-bar.js";
@@ -908,13 +909,12 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
 
   function onClick(e: MouseEvent) {
     const a = (e.target as Element | null)?.closest?.("a[href]");
-    if (!a || !root.contains(a) || !a.closest(".rst-preview")) return;
+    const preview = a?.closest(".rst-preview");
+    if (!a || !preview || !root.contains(a)) return;
     e.preventDefault();
     const href = a.getAttribute("href") ?? "";
     if (href.startsWith("#")) {
-      const id = decodeURIComponent(href.slice(1));
-      const el = a.closest(".rst-preview")?.querySelector(`[id="${CSS.escape(id)}"]`);
-      el?.scrollIntoView({ block: "start" });
+      findAnchor(preview, href)?.scrollIntoView({ block: "start" });
       return;
     }
     openLink(href);
