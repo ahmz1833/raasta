@@ -145,6 +145,8 @@ test("links scroll to a heading of another file, just opened or open already", a
   await openPreview(bench, "a.md");
   await link("none");
   await expect.poll(async () => (await bench.view()).frame === b.frame).toBe(true);
+  // The page hears of the heading only after it is shown.
+  await bench.page.waitForTimeout(300);
   expect(await topOf(b, "بخش ۲")).toBeLessThan(40);
   await openPreview(bench, "a.md");
   await link("self");
