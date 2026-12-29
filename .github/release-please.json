@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "separate-pull-requests": true,
+  "draft": true,
+  "force-tag-creation": true,
+  "versioning": "always-bump-patch",
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Fixes" },
+    { "type": "perf", "section": "Performance" },
+    { "type": "deps", "section": "Updates" },
+    { "type": "revert", "section": "Reverts" }
+  ],
+  "packages": {
+    "packages": {
+      "release-type": "simple",
+      "component": "library",
+      "include-component-in-tag": false,
+      "changelog-path": "/CHANGELOG.md",
+      "pull-request-title-pattern": "deps: update the Raasta library to ${version}",
+      "pull-request-header": "Merging this pull request releases the library to GitHub and npm.",
+      "extra-files": [
+        { "type": "json", "path": "/packages/*/package.json", "glob": true, "jsonpath": "$.version" },
+        { "type": "json", "path": "/apps/vscode/package.json", "jsonpath": "$.raastaLibrary" },
+        { "type": "json", "path": "/apps/notes/package.json", "jsonpath": "$.raastaLibrary" }
+      ]
+    },
+    "apps/vscode": {
+      "release-type": "node",
+      "component": "vscode",
+      "pull-request-title-pattern": "chore: release Raasta for VS Code ${version}",
+      "pull-request-header": "Merging this pull request releases the VS Code extension to GitHub and both stores."
+    },
+    "apps/notes": {
+      "release-type": "node",
+      "component": "notes",
+      "pull-request-title-pattern": "chore: release Raasta Notes ${version}",
+      "pull-request-header": "Merging this pull request releases Raasta Notes to GitHub and its container registry."
+    }
+  }
+}

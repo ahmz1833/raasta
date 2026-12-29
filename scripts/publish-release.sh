@@ -1,35 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version="${1:?Expected a package version}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF" == refs/heads/main ]]
-tag="v$version"
-gh auth setup-git
-git config user.name 'github-actions[bot]'
-git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-git fetch origin main --tags
-if git show-ref --verify --quiet "refs/tags/$tag"; then
-  # A retry may resume the same release after Git accepted the push but an upload failed.
-  [[ "$(git rev-parse "$tag^")" == "$GITHUB_SHA" ]]
-  [[ "$(git log -1 --format=%s "$tag")" == "chore(release): $tag" ]]
-  git diff --exit-code "$tag" -- packages/*/package.json
-  git show "$tag:CHANGELOG.md" > CHANGELOG.md
-else
-  [[ "$(git rev-parse FETCH_HEAD)" == "$GITHUB_SHA" ]]
-  git add CHANGELOG.md packages/*/package.json
-  git commit -m "chore(release): $tag"
-  git tag -a "$tag" -m "Raasta $tag"
-  git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
+title="${1:?Expected a release title}"
+latest="${2:?Expected true or false}"
+shift 2
+tag="$GITHUB_REF_NAME"
+if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == false ]]; then
+  # npm and the stores must get the files that are already public, not a rebuild of them.
+  for file in "$@"; do
+    gh release download "$tag" --pattern "$(basename "$file")" --dir "$(dirname "$file")" --clobber
+  done
+  echo "$tag is already published."
+  exit 0
 fi
-
-if draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"; then
-  if [[ "$draft" == false ]]; then
-    # A rebuild can produce a different ZIP timestamp. Pin the original assets on retries.
-    gh release download "$tag" --pattern SHA256SUMS --dir dist/release --clobber
-    echo "$tag is already published."
-    exit 0
-  fi
-else
-  gh release create "$tag" --verify-tag --title "Raasta $tag" --notes-file dist/release-notes.md --draft
-fi
-gh release upload "$tag" dist/release/*-"$version".tgz "dist/release/raasta-$tag.zip" dist/release/SHA256SUMS --clobber
-gh release edit "$tag" --draft=false --latest
+if (($#)); then gh release upload "$tag" "$@" --clobber; fi
+gh release edit "$tag" --title "$title" --draft=false --latest="$latest"

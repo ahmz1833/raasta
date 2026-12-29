@@ -3,6 +3,7 @@
   "displayName": "Raasta: Persian & RTL Markdown Editor",
   "description": "Edit Markdown and MDX visually, as source or side by side, with correct Persian, RTL and mixed-direction text.",
   "version": "0.6.0",
+  "raastaLibrary": "0.10.0",
   "publisher": "ahmz1833",
   "private": true,
   "license": "GPL-3.0-only",

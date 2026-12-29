@@ -12,6 +12,8 @@ on:
   pull_request:
     branches:
       - main
+  # release-please.yml starts it on the release PRs.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -335,3 +337,15 @@ jobs:
           path: notes.tar
           retention-days: 14
           if-no-files-found: error
+
+  # The only check that main requires. Every other job belongs in its needs.
+  passed:
+    name: All checks passed
+    needs: [install, typecheck, unit, build, e2e, vscode-package, vscode-e2e, notes]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the result of every job
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.result == "success")' <<< "$NEEDS"

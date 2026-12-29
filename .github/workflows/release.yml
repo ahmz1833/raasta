@@ -1,16 +1,11 @@
-name: Release
+name: Release the library
 
+# release-please.yml starts it on the new tag.
 on:
   workflow_dispatch:
-    inputs:
-      bump:
-        description: Version increment
-        type: choice
-        default: auto
-        options: [auto, patch, minor, major]
 
 concurrency:
-  group: raasta-production-release
+  group: ${{ github.workflow }}
   cancel-in-progress: false
 
 permissions:
@@ -18,7 +13,7 @@ permissions:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -26,47 +21,39 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.plan.outputs.version }}
+      version: ${{ steps.assets.outputs.version }}
       checksums: ${{ steps.assets.outputs.checksums }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-      - name: Determine version and collect release notes
-        id: plan
-        env:
-          BUMP: ${{ inputs.bump }}
-        run: node scripts/release.mjs --write --bump="$BUMP"
-      - name: Build and verify versioned packages
-        if: steps.plan.outputs.version != ''
-        env:
-          VERSION: ${{ steps.plan.outputs.version }}
+      - name: Build and verify the packages
         run: |
           pnpm install --frozen-lockfile
           pnpm build
-          bash scripts/bundle-release.sh "$VERSION"
-      - name: Push version and tag together, then publish assets
+          bash scripts/bundle-release.sh "${GITHUB_REF_NAME#v}"
+      - name: Attach the files and publish the release
         id: assets
-        if: steps.plan.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
         run: |
-          bash scripts/publish-release.sh "$VERSION"
+          version="${GITHUB_REF_NAME#v}"
+          bash scripts/publish-release.sh "Raasta v$version" true \
+            dist/release/*-"$version".tgz "dist/release/raasta-v$version.zip" dist/release/SHA256SUMS
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "checksums=$(sha256sum dist/release/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
   npm:
     name: Publish packages to npm
     needs: publish
-    if: needs.publish.outputs.version != '' && vars.NPM_PUBLISH_ENABLED == 'true'
+    if: vars.NPM_PUBLISH_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: npm
     permissions:

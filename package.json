@@ -29,9 +29,7 @@
     "e2e:ui": "playwright test --ui",
     "lint": "prettier --check .",
     "format": "prettier --write .",
-    "release:plan": "node scripts/release.mjs",
-    "release:test": "node --test scripts/*.test.mjs",
-    "release": "gh workflow run release.yml --ref main"
+    "release:test": "node --test scripts/*.test.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
