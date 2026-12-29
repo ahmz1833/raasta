@@ -254,7 +254,7 @@
   },
   "devDependencies": {
     "@codemirror/state": "^6.7.6",
-    "@fontsource-variable/vazirmatn": "^5.3.1",
+    "@fontsource-variable/vazirmatn": "^6.0.0",
     "@raasta/editor": "workspace:*",
     "@raasta/renderer": "workspace:*",
     "@types/vscode": "1.125.0",
