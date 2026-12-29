@@ -115,12 +115,33 @@ export class Workbench {
         deviceScaleFactor: 1,
         mobile: false,
       });
-      return new Workbench(dir, page, browser, child, token);
+      const workbench = new Workbench(dir, page, browser, child, token);
+      await workbench.warmUp();
+      return workbench;
     } catch (error) {
       Workbench.kill(child);
       throw new Error(
         `VS Code did not start: ${String(error)}\n${readFileSync(join(dir, "code.log"), "utf8").slice(-2000)}`,
       );
+    }
+  }
+
+  /**
+   * Open each editor once by itself. When a profile's first two webviews of a type load together, as in a diff,
+   * VS Code can leave one blank for good: it waits for a service worker that has already claimed its pages.
+   */
+  private async warmUp(): Promise<void> {
+    const file = join(this.dir, "warm-up.md");
+    writeFileSync(file, "x\n");
+    for (const type of ["raasta.preview", "raasta.editor"]) {
+      await this.host(
+        async (vscode, path, type) =>
+          void (await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(path), type)),
+        file,
+        type,
+      );
+      await this.view();
+      await this.command("workbench.action.closeAllEditors");
     }
   }
 

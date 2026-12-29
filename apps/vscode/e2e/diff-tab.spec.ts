@@ -74,6 +74,8 @@ test("Git diffs that open in Raasta Preview at once mark their changes", async (
     files: { "a.md": "one\n", "b.md": "three\n" },
     settings: DEFAULT_PREVIEW,
     before: commit,
+    // The diff is what starts the extension.
+    restart: true,
   });
   bench.write("a.md", "two\n");
   bench.write("b.md", "four\n");
