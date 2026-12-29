@@ -13,8 +13,8 @@ The site, documentation and Workbench have no version. They follow `main`.
 ## From a pull request to a release
 
 1. Pull requests are squash merged, so the pull request title becomes the commit on `main`. A title of type `feat`, `fix`, `perf` or `revert` also becomes a changelog line in every part whose folder the pull request changes. Other types, such as `docs`, `test` and `chore`, do not cause a release.
-2. After each push to `main`, [`release-please.yml`](../.github/workflows/release-please.yml) updates the release pull requests and runs CI on them. Each one shows the next version and its changelog.
-3. When you merge one, the same workflow creates the tag and a draft GitHub release, and starts that part's publishing workflow on the tag. The workflow runs CI again, attaches the files, makes the release public and publishes it to the registry or stores.
+2. After each push to `main`, [`release-please.yml`](../.github/workflows/release-please.yml) updates the release pull requests. Each one shows the next version and its changelog.
+3. To release, press **Approve workflows to run** in the pull request, because GitHub holds back CI on pull requests opened by a workflow. Merge it when CI passes. The same workflow then creates the tag and a draft GitHub release, and starts that part's publishing workflow on the tag. The workflow runs CI again, attaches the files, makes the release public and publishes it to the registry or stores.
 
 VS Code and Notes contain the library. A library release therefore changes `raastaLibrary` in their `package.json`, which opens their release pull requests too. Release the library first, so that the changelogs of the apps mention everything they contain.
 
