@@ -150,6 +150,8 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
       return sync?.receive(data);
     case "flush":
       return sync?.flush(() => post({ type: "flushed", id: data.id }));
+    case "anchor":
+      return editor ? openLink(data.href) : undefined;
     case "locale":
       return editor?.updateOptions({ locale: data.locale });
     case "syntax":

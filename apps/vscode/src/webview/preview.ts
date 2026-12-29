@@ -52,6 +52,8 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
       return preview ? undefined : start(data);
     case "text":
       return preview?.update(toLf(data.text));
+    case "anchor":
+      return preview ? followLink(data.href) : undefined;
     case "syntax":
       return applySyntax(data);
     case "locale":

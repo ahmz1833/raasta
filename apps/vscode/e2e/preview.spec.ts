@@ -15,6 +15,12 @@ async function openPreview(bench: Workbench, file: string): Promise<EditorView> 
   return view;
 }
 
+/** How far a heading is from the top of the page. */
+const topOf = (view: EditorView, heading: string) =>
+  view.frame
+    .getByRole("heading", { name: heading, exact: true })
+    .evaluate((el) => Math.abs(el.getBoundingClientRect().top));
+
 const LONG = Array.from({ length: 80 }, (_, i) => `## Part ${i + 1}\n\nText ${i + 1}\n`).join("\n");
 
 test("the preview looks like the one in split mode", async ({ openFolder }) => {
@@ -116,6 +122,35 @@ test("links scroll to headings and footnotes, and open other files as a preview 
   await link("other");
   await expect.poll(() => bench.document("docs/b.md")).toMatchObject({ text: "# B\n" });
   await expect.poll(() => bench.tab()).toBe(PREVIEW);
+});
+
+test("links scroll to a heading of another file, just opened or open already", async ({ openFolder }) => {
+  const bench = await openFolder({
+    files: {
+      "a.md": `[first](b.md#part-60) [دوم](b.md#%D8%A8%D8%AE%D8%B4-%DB%B2) [self](a.md#part-40) [none](b.md#missing)\n\n${LONG}`,
+      "b.md": `${LONG}\n## بخش ۲\n\n${LONG.replaceAll("Part", "More")}`,
+    },
+  });
+  const a = await openPreview(bench, "a.md");
+  const link = (name: string) => a.frame.locator(".rst-content a", { hasText: name }).dispatchEvent("click");
+  await link("first");
+  await expect.poll(() => bench.tabCount()).toBe(2);
+  await expect.poll(async () => (await bench.view()).frame === a.frame).toBe(false);
+  const b = await bench.view();
+  await expect.poll(() => topOf(b, "Part 60")).toBeLessThan(40);
+  await openPreview(bench, "a.md");
+  await link("دوم");
+  await expect.poll(() => topOf(b, "بخش ۲")).toBeLessThan(40);
+  expect(await bench.tabCount()).toBe(2);
+  await openPreview(bench, "a.md");
+  await link("none");
+  await expect.poll(async () => (await bench.view()).frame === b.frame).toBe(true);
+  // The page hears of the heading only after it is shown.
+  await bench.page.waitForTimeout(300);
+  expect(await topOf(b, "بخش ۲")).toBeLessThan(40);
+  await openPreview(bench, "a.md");
+  await link("self");
+  await expect.poll(() => topOf(a, "Part 40")).toBeLessThan(40);
 });
 
 test("images from the workspace and diagrams show", async ({ openFolder }) => {

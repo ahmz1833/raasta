@@ -508,6 +508,30 @@ describe("commands, dialogs and assets", () => {
     expect(onOpenLink).toHaveBeenCalledWith("https://example.com");
   });
 
+  it.each([
+    ["#hello-world", "Hello, World!"],
+    ["#نصب-سریع", "نصب سریع"],
+    ["#Hello-World", "Hello, World!"],
+    ["#user-content-foo", "lower"],
+    ["#100%", undefined],
+    ["#missing", undefined],
+  ])("the preview link %s shows its heading", (href, heading) => {
+    const onOpenLink = vi.fn();
+    const shown: Array<string | null> = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () {
+      shown.push(this.textContent);
+    };
+    try {
+      create({ mode: "split", value: `[x](${href})\n\n# Hello, World!\n\n# نصب سریع\n\n# 100%\n\n<p id="Foo">upper</p>\n\n<p id="foo">lower</p>`, onOpenLink });
+      $(".rst-preview a")!.click();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+    expect(shown).toEqual(heading ? [heading] : []);
+    expect(onOpenLink).not.toHaveBeenCalled();
+  });
+
   it("read-only disables editing commands", () => {
     const ed = create({ readOnly: true });
     expect(ed.exec("bold")).toBe(false);

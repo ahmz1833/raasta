@@ -163,6 +163,36 @@ test("links open workspace files, and nothing outside it", async ({ openFolder }
   expect(await bench.tabCount()).toBe(2);
 });
 
+for (const mode of ["split", "visual", "source"])
+  test(`links scroll to a heading of another file in ${mode} mode`, async ({ openFolder }) => {
+    const parts = (name: string) => Array.from({ length: 80 }, (_, i) => `## ${name} ${i + 1}\n\nText\n`).join("\n");
+    const bench = await openFolder({
+      files: {
+        "a.md": "[first](b.md#part-60) [second](b.md#بخش-۲)\n",
+        "b.md": `${parts("Part")}\n## بخش ۲\n\n${parts("More")}`,
+      },
+      settings: { "raasta.startMode": mode },
+    });
+    const a = await bench.open("a.md");
+    // Source mode has no links to click.
+    const follow = async (name: string) => {
+      await bench.open("a.md");
+      await a.setMode("split");
+      await a.frame.locator(".rst-content a", { hasText: name }).dispatchEvent("click");
+      await expect.poll(async () => (await bench.view()).frame === a.frame).toBe(false);
+      return bench.view();
+    };
+    const top = (view: typeof a, heading: string) =>
+      view.frame
+        .locator(mode === "visual" ? ".ProseMirror h2" : ".cm-line")
+        .filter({ hasText: new RegExp(`^(## )?${heading}$`) })
+        .evaluate((el) => Math.abs(el.getBoundingClientRect().top));
+    const b = await follow("first");
+    await expect.poll(() => top(b, "Part 60")).toBeLessThan(150);
+    expect((await follow("second")).frame).toBe(b.frame);
+    await expect.poll(() => top(b, "بخش ۲")).toBeLessThan(150);
+  });
+
 test("local images show, pasted ones are saved next to the document, and the CSP holds", async ({ openFolder }) => {
   const bench = await openFolder({
     files: { "docs/a.md": "![pixel](../img/p.png)\n\n$x^2$\n\nEnd\n", "img/p.png": PIXEL, "docs/shot.png": PIXEL },

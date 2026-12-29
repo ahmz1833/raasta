@@ -8,13 +8,15 @@ const context = { documentPath: "/work/docs/guide.md", workspacePath: "/work", r
 
 describe("links", () => {
   it.each([
-    ["other.md", "/work/docs/other.md"],
-    ["./a%20b.md#part", "/work/docs/a b.md"],
-    ["../README.md?x", "/work/README.md"],
-    ["/docs/راهنما.md", "/work/docs/راهنما.md"],
-    ["100%.md", "/work/docs/100%.md"],
-  ])("opens %s inside the workspace", (href, path) =>
-    expect(resolveLink(href, context)).toEqual({ kind: "file", path }),
+    ["other.md", "/work/docs/other.md", ""],
+    ["other.md#", "/work/docs/other.md", ""],
+    ["./a%20b.md#part", "/work/docs/a b.md", "#part"],
+    ["../README.md?x", "/work/README.md", ""],
+    ["../README.md?x#a#b", "/work/README.md", "#a#b"],
+    ["/docs/راهنما.md#%D8%A8%D8%AE%D8%B4", "/work/docs/راهنما.md", "#%D8%A8%D8%AE%D8%B4"],
+    ["100%.md", "/work/docs/100%.md", ""],
+  ])("opens %s inside the workspace", (href, path, anchor) =>
+    expect(resolveLink(href, context)).toEqual({ kind: "file", path, anchor }),
   );
 
   it.each(["https://example.com/a", "mailto:a@example.com", "//example.com/a"])("sends %s to the browser", (href) =>
@@ -24,6 +26,7 @@ describe("links", () => {
   it.each([
     "../../etc/passwd",
     "%2e%2e/%2e%2e/etc/passwd",
+    "../../etc/passwd#part",
     "/../../etc/passwd",
     "/../work-other/file",
     "..\\..\\secret",
@@ -41,7 +44,7 @@ describe("links", () => {
   it("has no root for absolute paths outside a workspace", () => {
     const single = { documentPath: "/home/me/a.md", workspacePath: null, roots: ["/home/me"] };
     expect(resolveLink("/etc/passwd", single)).toEqual({ kind: "refused" });
-    expect(resolveLink("b.md", single)).toEqual({ kind: "file", path: "/home/me/b.md" });
+    expect(resolveLink("b.md", single)).toEqual({ kind: "file", path: "/home/me/b.md", anchor: "" });
   });
 });
 

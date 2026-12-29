@@ -7,6 +7,7 @@
 - Visual mode: when a row ends with inline code and the direction changes there, typing at the start of the next row no longer continues the code.
 - Visual mode: the caret is drawn next to the right word at the start of a wrapped row of English inside Persian text.
 - Symbols attached to a word of the other direction stay on their side of it, in every mode and in the preview: `<div`, `div>`, `C++` and `*.example.com` in Persian text, `#سلام` in English text. Brackets, quotes and sentence punctuation work as before.
+- Split mode: a link to a heading of the same document, such as `#install`, now scrolls to that heading when clicked in the preview. Before, nothing happened.
 
 ## [v0.10.0](https://github.com/ahmz1833/raasta/releases/tag/v0.10.0) — 2026-12-25
 

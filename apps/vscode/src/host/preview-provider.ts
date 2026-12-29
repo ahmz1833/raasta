@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { parseWebviewMessage, type PreviewMessage } from "../shared/protocol.js";
-import { formatOf, interfaceLocale, openLink, pageHtml, preparePage } from "./page.js";
+import { formatOf, interfaceLocale, linkablePage, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
 import { readView, VIEW_SETTINGS } from "./view-settings.js";
 
@@ -13,17 +13,20 @@ const UPDATE_DELAY_MS = 50;
 export class RaastaPreviewProvider {
   constructor(private readonly extensionUri: vscode.Uri) {}
 
-  open(document: vscode.TextDocument, { webview }: vscode.WebviewPanel): vscode.Disposable {
+  open(document: vscode.TextDocument, panel: vscode.WebviewPanel): vscode.Disposable {
+    const { webview } = panel;
     const bases = preparePage(webview, this.extensionUri, document.uri);
     const post = (m: PreviewMessage) => void webview.postMessage(m);
     let update: ReturnType<typeof setTimeout> | undefined;
 
+    const page = linkablePage(document.uri, panel);
     const subscriptions = [
+      page,
       webview.onDidReceiveMessage(async (raw: unknown) => {
         const m = parseWebviewMessage(raw);
         switch (m?.type) {
           case "ready":
-            return post({
+            post({
               type: "init",
               text: document.getText(),
               format: formatOf(document.uri),
@@ -31,6 +34,7 @@ export class RaastaPreviewProvider {
               view: readView(),
               ...bases,
             });
+            return page.ready();
           case "theme":
             return post({ type: "syntax", themeId: m.id, colors: await loadSyntaxColors(m.id) });
           case "openLink":
