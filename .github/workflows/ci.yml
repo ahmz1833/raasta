@@ -12,8 +12,6 @@ on:
   pull_request:
     branches:
       - main
-  # release-please.yml starts it on the release PRs.
-  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
