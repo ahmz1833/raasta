@@ -30,7 +30,7 @@ body:
   - type: checkboxes
     id: packages
     attributes:
-      label: Relevant package(s)
+      label: Relevant part(s)
       options:
         - label: "@raasta/core"
         - label: "@raasta/renderer"
@@ -39,3 +39,4 @@ body:
         - label: "@raasta/editor"
         - label: "@raasta/react"
         - label: "VS Code extension"
+        - label: "Raasta Notes"
