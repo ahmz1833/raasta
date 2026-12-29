@@ -30,7 +30,7 @@ Packages export their TypeScript sources (`src/*.ts`) directly during developmen
 | `pnpm e2e:ui`       | Open the Playwright interactive UI                                    |
 | `pnpm lint`         | Check formatting with Prettier                                        |
 | `pnpm format`       | Format files with Prettier                                            |
-| `pnpm release:test` | Test package verification and npm retry behavior                      |
+| `pnpm release:test` | Test the release and CI scripts                                       |
 
 To run unit tests for a single package:
 

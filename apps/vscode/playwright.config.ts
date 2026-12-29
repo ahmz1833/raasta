@@ -8,5 +8,5 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 1,
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "line",
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }], ["../../scripts/flaky-reporter.mjs"]] : "line",
 });

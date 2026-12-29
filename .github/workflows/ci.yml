@@ -99,7 +99,7 @@ jobs:
       - name: Run unit tests
         run: pnpm test
 
-      - name: Test release tooling
+      - name: Test release and CI scripts
         run: pnpm release:test
 
   build:
@@ -176,16 +176,15 @@ jobs:
         run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
 
       - name: Run E2E tests (${{ matrix.browser }})
-        env:
-          PLAYWRIGHT_HTML_OPEN: never
-        run: pnpm e2e --project=${{ matrix.browser }} --reporter=github,html
+        id: e2e
+        run: pnpm e2e --project=${{ matrix.browser }}
 
       - name: Run site smoke tests
         if: matrix.browser == 'chromium'
         run: pnpm --filter @raasta/site e2e
 
       - name: Upload Playwright report
-        if: failure()
+        if: failure() || steps.e2e.outputs.flaky == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ matrix.browser }}
@@ -256,16 +255,16 @@ jobs:
           path: dist/vscode
 
       - name: Test the packaged extension in VS Code
+        id: e2e
         env:
           RAASTA_VSCODE_VERSION: ${{ matrix.version }}
-          PLAYWRIGHT_HTML_OPEN: never
         run: |
           unzip -q dist/vscode/*.vsix -d dist/vscode/unpacked
           export RAASTA_EXTENSION="$PWD/dist/vscode/unpacked/extension"
           pnpm --filter ./apps/vscode e2e
 
       - name: Upload Playwright report
-        if: failure()
+        if: failure() || steps.e2e.outputs.flaky == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-vscode-${{ matrix.version }}
