@@ -227,8 +227,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/vazirmatn':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@raasta/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -270,8 +270,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@fontsource-variable/vazirmatn':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource/parastoo':
         specifier: ^5.3.1
         version: 5.3.1
@@ -379,8 +379,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/vazirmatn':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@raasta/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -401,8 +401,8 @@ importers:
         specifier: ^6.7.6
         version: 6.7.6
       '@fontsource-variable/vazirmatn':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@raasta/editor':
         specifier: workspace:*
         version: link:../../packages/editor
@@ -1920,8 +1920,8 @@ packages:
   '@fontsource-variable/source-serif-4@5.3.2':
     resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
 
-  '@fontsource-variable/vazirmatn@5.3.1':
-    resolution: {integrity: sha512-xchDk3DMPwF9kN3YiGnj7sVgc6SwHxtsbdYijPyBX9S6O24lw+SNt4EdUZkBABy9RyMPRBPqp5x0CwdUgIbZqg==}
+  '@fontsource-variable/vazirmatn@6.0.0':
+    resolution: {integrity: sha512-9gfjWAMzEZZiZNUqomhPLZIgGFhtnyIqW2Yjy0ffaSH1GSvBydTYvVc0G2era0KmKQabbw5pcUe/ttFl0tUzng==}
 
   '@fontsource/parastoo@5.3.1':
     resolution: {integrity: sha512-0xg5ZY2TLyfjTI5aGCdrFL0RsLZtpbEoFEbkK3jQe6XAxGlsdG0Qql5dZbqs7fd4huo0KZ7tAedhgOpLZs66jQ==}
@@ -7766,7 +7766,7 @@ snapshots:
 
   '@fontsource-variable/source-serif-4@5.3.2': {}
 
-  '@fontsource-variable/vazirmatn@5.3.1': {}
+  '@fontsource-variable/vazirmatn@6.0.0': {}
 
   '@fontsource/parastoo@5.3.1': {}
 
