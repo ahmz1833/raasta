@@ -64,7 +64,7 @@ test.describe("presets", () => {
   });
 
   test("switching preset at runtime recreates chrome", async ({ page }) => {
-    await openWorkbench(page, { preset: "cms", fixture: "bidi-basics" });
+    await openWorkbench(page, { preset: "source-only", fixture: "bidi-basics" });
     await expect(page.locator(SEL.toolbar)).toBeVisible();
     await page.evaluate(() => window.__raasta.setOptions({ preset: "obsidian" }));
     await expect(page.locator(".rst-toolbar")).toHaveCount(0);

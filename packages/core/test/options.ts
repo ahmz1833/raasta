@@ -57,14 +57,14 @@ const TEST_LAYOUT: Partial<LayoutConfig> = {
  * changes `defaults.test.ts`. A preset other than `cms` keeps its own settings.
  */
 export function testOptions(options: EditorOptions = {}): EditorOptions {
-  const base: EditorOptions = { locale: "en", format: "mdx", theme: "auto", ...options };
+  const base: EditorOptions = { ...options, locale: options.locale ?? "en", format: options.format ?? "mdx" };
   if (options.preset && options.preset !== "cms") return base;
   // It follows the content language unless a test sets it.
   const { normalizePersianOnPaste: _, ...features } = TEST_FEATURES;
   return {
-    preset: "cms",
-    mode: "wysiwyg",
     ...base,
+    preset: "cms",
+    mode: options.mode ?? "wysiwyg",
     features: { ...features, ...options.features },
     chrome: { ...TEST_CHROME, ...options.chrome },
     layout: { ...TEST_LAYOUT, ...options.layout },

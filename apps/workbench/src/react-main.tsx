@@ -70,6 +70,7 @@ function App({ lib }: { lib: RaastaModule }) {
             (window as unknown as { __raastaReact?: unknown }).__raastaReact = { editor: ed };
           }}
           preset={preset}
+          mode={params.get("mode") ?? undefined}
           format={fixtureFormat(fixture) ?? "mdx"}
           value={value}
           onChange={(v: string) => {

@@ -832,7 +832,7 @@ for (const engine of ENGINES) {
     test("Cmd+arrows on macOS go to the visual sides of the line", async ({ page }) => {
       await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
       await openWorkbench(page, { mode: engine });
-      const text = "React و متن abc";
+      const text = "React و متن فارسی ساده abc";
       await loadText(page, `${text}\n`);
       await page.evaluate(() => window.__raasta.editor.focus());
       await page.keyboard.press("Meta+ArrowLeft");

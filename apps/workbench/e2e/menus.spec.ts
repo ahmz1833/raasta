@@ -74,7 +74,7 @@ test("slash menu can be disabled through chrome options", async ({ page }) => {
 
 test.describe("bubble menu", () => {
   test("appears on selection and toggles bold", async ({ page }) => {
-    await openWorkbench(page, { mode: "wysiwyg", preset: "obsidian" });
+    await openWorkbench(page, { mode: "wysiwyg", preset: "obsidian", params: { "c.bubbleMenu": "1" } });
     await focusEnd(page, "wysiwyg");
     await page.keyboard.type("سلام دنیا");
     const bubble = page.locator(SEL.bubbleMenu);
@@ -94,7 +94,7 @@ test.describe("bubble menu", () => {
   });
 
   test("italic and code from the bubble menu", async ({ page }) => {
-    await openWorkbench(page, { mode: "wysiwyg", preset: "obsidian" });
+    await openWorkbench(page, { mode: "wysiwyg", preset: "obsidian", params: { "c.bubbleMenu": "1" } });
     await focusEnd(page, "wysiwyg");
     await page.keyboard.type("کلمه");
     await page.keyboard.press("Shift+Home");
