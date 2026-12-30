@@ -21,7 +21,7 @@
     "@fontsource-variable/roboto": "^6.0.0",
     "@fontsource-variable/source-serif-4": "^6.0.0",
     "@fontsource-variable/vazirmatn": "^6.0.0",
-    "@fontsource/parastoo": "^5.3.1",
+    "@fontsource/parastoo": "^6.0.0",
     "@raasta/react": "workspace:*",
     "@raasta/renderer": "workspace:*",
     "class-variance-authority": "^0.7.1",
