@@ -189,7 +189,10 @@ test("Escape cancels rename while Enter commits, and BOM + mixed LF/CRLF persist
   await title.fill("ShouldCancel");
   await title.press("Escape");
   await expect(title).toHaveValue("Mixed");
-  await expect.poll(async () => (await readVaultFiles(page))["Mixed.md"]).toContain("EDITED");
+  // Reading throws while the app replaces the file. toPass retries that, expect.poll does not.
+  await expect(async () => expect((await readVaultFiles(page))["Mixed.md"]).toContain("EDITED")).toPass({
+    timeout: 5_000,
+  });
   expect((await readVaultFiles(page))["Mixed.md"]).toBe(
     "\uFEFF# Heading\r\n\r\nFirst paragraph\n\nSecond paragraph EDITED\r\n",
   );
