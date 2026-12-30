@@ -6,16 +6,23 @@ import { commitOrder } from "./git.js";
 /** Fills a panel with a page that shows one document. Disposing the result takes the page off the panel. */
 export type OpenPage = (document: vscode.TextDocument, panel: vscode.WebviewPanel) => vscode.Disposable;
 
+/** How long half of a diff waits for the other one before it shows its document alone. */
+const ALONE_MS = 2000;
+
 interface Pane {
   readonly document: vscode.TextDocument;
   readonly panel: vscode.WebviewPanel;
-  readonly page: vscode.Disposable;
   readonly tab: vscode.Tab | undefined;
+  /** Show the document alone. */
+  readonly show: () => void;
+  page?: vscode.Disposable;
+  alone?: ReturnType<typeof setTimeout>;
 }
 
 /**
  * VS Code shows a diff in a custom editor as two editors next to each other, and tells neither about
- * the other. This finds the two halves and replaces their pages with ones that mark the changes.
+ * the other. This finds the two halves and gives them pages that mark the changes. No half gets a page
+ * before that: VS Code can leave a panel blank when its page is replaced while it still loads.
  */
 export class DiffTabs implements vscode.Disposable {
   /** The sides of the text diffs that were reopened in a custom editor, by their new tab. */
@@ -42,14 +49,22 @@ export class DiffTabs implements vscode.Disposable {
     return {
       resolveCustomTextEditor: (document, panel) => {
         const tab = tabOf(panel);
-        const pane = { document, panel, page: open(document, panel), tab };
+        const show = () => {
+          clearTimeout(pane.alone);
+          pane.page ??= open(document, panel);
+        };
+        const pane: Pane = { document, panel, tab, show };
         panel.onDidDispose(() => {
           this.single.delete(pane);
-          pane.page.dispose();
+          clearTimeout(pane.alone);
+          pane.page?.dispose();
         });
         const other = [...this.single].find((p) => p.tab === tab);
         this.single.add(pane);
-        if (tab && other && !isSingle(tab)) void this.join(pane, other, tab);
+        if (!tab || isSingle(tab) || other?.page) return show();
+        if (!other) return void (pane.alone = setTimeout(show, ALONE_MS));
+        clearTimeout(other.alone);
+        void this.join(pane, other, tab);
       },
     };
   }
@@ -59,12 +74,11 @@ export class DiffTabs implements vscode.Disposable {
     const [x, y] = [a.document.uri, b.document.uri];
     const uris = orderSides(x, y, tab.label, this.reopened.get(tab)) ?? (await commitOrder(x, y));
     // The tab may have been closed in the meantime.
-    if (!uris || !this.single.has(a) || !this.single.has(b)) return;
+    const open = [a, b].filter((pane) => this.single.has(pane));
+    if (!uris || open.length < 2) return open.forEach((pane) => pane.show());
     const [original, modified] = uris.original === x ? [a, b] : [b, a];
-    for (const pane of [original, modified]) {
-      this.single.delete(pane);
-      pane.page.dispose();
-    }
+    this.single.delete(a);
+    this.single.delete(b);
     this.diffs.showSides({ original: original.panel, modified: modified.panel }, uris);
   }
 }
