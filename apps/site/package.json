@@ -11,10 +11,10 @@
     "e2e": "playwright test -c playwright.config.ts"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
-    "@fontsource-variable/inter": "^6.0.0",
-    "@fontsource-variable/jetbrains-mono": "^6.0.0",
-    "@fontsource-variable/vazirmatn": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/vazirmatn": "^6.0.1",
     "@raasta/core": "workspace:*",
     "@raasta/editor": "workspace:*",
     "@raasta/renderer": "workspace:*"

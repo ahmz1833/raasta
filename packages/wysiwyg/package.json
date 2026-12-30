@@ -64,7 +64,7 @@
     "@types/katex": "^0.16.8",
     "@types/mdast": "^4.0.4",
     "@types/unist": "^3.0.3",
-    "katex": "^0.19.3",
+    "katex": "^0.19.4",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-dropcursor": "^1.8.4",
     "prosemirror-gapcursor": "^1.4.1",
@@ -75,7 +75,7 @@
     "prosemirror-schema-list": "^1.6.1",
     "prosemirror-state": "^1.4.4",
     "prosemirror-tables": "^1.8.5",
-    "prosemirror-transform": "^1.13.1",
-    "prosemirror-view": "^1.45.0"
+    "prosemirror-transform": "^1.14.0",
+    "prosemirror-view": "^1.46.0"
   }
 }

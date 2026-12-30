@@ -78,8 +78,8 @@
     "@raasta/source": "workspace:*",
     "@raasta/wysiwyg": "workspace:*",
     "@types/mdast": "^4.0.4",
-    "katex": "^0.19.3",
+    "katex": "^0.19.4",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-view": "^1.45.0"
+    "prosemirror-view": "^1.46.0"
   }
 }
