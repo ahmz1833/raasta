@@ -10,7 +10,7 @@
     "preview": "vite preview --port 5173"
   },
   "dependencies": {
-    "@fontsource/vazirmatn": "^6.0.0",
+    "@fontsource/vazirmatn": "^6.0.1",
     "@raasta/core": "workspace:*",
     "@raasta/editor": "workspace:*",
     "@raasta/react": "workspace:*",

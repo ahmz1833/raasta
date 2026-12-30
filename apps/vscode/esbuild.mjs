@@ -80,8 +80,10 @@ const range = /arabic-wght-normal\.woff2[^}]*?unicode-range:\s*([^;}]+)/s.exec(
   readFileSync(join(vazirmatn, "index.css"), "utf8"),
 )?.[1];
 if (!range) throw new Error("Vazirmatn's stylesheet has changed");
+// Spaces are in Vazirmatn's Arabic subset too, but must keep the width of VS Code's font.
+const arabicRange = range.replace(/U\+(?:0|D|20|A0),\s*/g, "").trim();
 writeFileSync(
   join(webview, "vazirmatn.css"),
-  `@font-face { font-family: "Vazirmatn"; font-weight: 100 900; font-display: swap; src: url("./fonts/vazirmatn.woff2") format("woff2"); unicode-range: ${range.trim()}; }\n`,
+  `@font-face { font-family: "Vazirmatn"; font-weight: 100 900; font-display: swap; src: url("./fonts/vazirmatn.woff2") format("woff2"); unicode-range: ${arabicRange}; }\n`,
 );
 writeFileSync(join(here, "dist/meta.json"), JSON.stringify(results.map((r) => Object.keys(r.metafile.inputs))));
