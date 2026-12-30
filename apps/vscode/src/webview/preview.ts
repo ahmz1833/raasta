@@ -10,12 +10,58 @@ const root = document.getElementById("root")!;
 
 let preview: PreviewHandle | null = null;
 
+interface Anchor {
+  line: string;
+  end: string | null;
+  top: number;
+  bottom: number;
+}
+
+/** The blocks of the document, measured from the top of its content. */
+function anchors(dom: HTMLElement): Anchor[] {
+  const base = dom.scrollTop - dom.getBoundingClientRect().top;
+  return [...dom.querySelectorAll<HTMLElement>("[data-source-line]")]
+    .map((el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        line: el.getAttribute("data-source-line")!,
+        end: el.getAttribute("data-source-end-line"),
+        top: r.top + base,
+        bottom: r.top + base + r.height,
+        empty: r.height === 0 && r.width === 0,
+      };
+    })
+    .filter((a) => !a.empty);
+}
+
+/**
+ * Where the top of the preview is: the last block that starts at or above it, and how far down that block the top is.
+ * Blocks do not all change height by the same factor, so a share of the total height drifts.
+ */
+function readingPlace(dom: HTMLElement): { index: number; line: string; end: string | null; fraction: number } | null {
+  const y = dom.scrollTop;
+  if (y <= 0) return null;
+  const list = anchors(dom);
+  let index = -1;
+  for (const [i, a] of list.entries()) {
+    if (a.top <= y && (index < 0 || a.top >= list[index]!.top)) index = i;
+  }
+  if (index < 0) return null;
+  const a = list[index]!;
+  const height = a.bottom - a.top;
+  return { index, line: a.line, end: a.end, fraction: height > 0 ? (y - a.top) / height : 0 };
+}
+
 /** Change how the document looks and stay at the same place in it. */
 function restyle(change: () => void): void {
   const { dom } = preview!;
-  const ratio = dom.scrollTop / dom.scrollHeight;
+  const place = readingPlace(dom);
   change();
-  dom.scrollTop = ratio * dom.scrollHeight;
+  if (!place) return;
+  const list = anchors(dom);
+  const same = (a: Anchor | undefined) => a?.line === place.line && a.end === place.end;
+  const a = same(list[place.index]) ? list[place.index] : list.find(same);
+  if (a) dom.scrollTop = a.top + place.fraction * (a.bottom - a.top);
 }
 
 function followLink(href: string): void {
