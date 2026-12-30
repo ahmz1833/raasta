@@ -273,8 +273,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource/parastoo':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@raasta/react':
         specifier: workspace:*
         version: link:../../packages/react
@@ -1923,8 +1923,8 @@ packages:
   '@fontsource-variable/vazirmatn@6.0.0':
     resolution: {integrity: sha512-9gfjWAMzEZZiZNUqomhPLZIgGFhtnyIqW2Yjy0ffaSH1GSvBydTYvVc0G2era0KmKQabbw5pcUe/ttFl0tUzng==}
 
-  '@fontsource/parastoo@5.3.1':
-    resolution: {integrity: sha512-0xg5ZY2TLyfjTI5aGCdrFL0RsLZtpbEoFEbkK3jQe6XAxGlsdG0Qql5dZbqs7fd4huo0KZ7tAedhgOpLZs66jQ==}
+  '@fontsource/parastoo@6.0.0':
+    resolution: {integrity: sha512-DTKUIYXog0FGHy88GogvPZx4yqXw729R1MYQyb11C2I0yJvqRl9InN6KB3jAqNNz0n814EbbHUiX9SPlJD/f8w==}
 
   '@fontsource/vazirmatn@6.0.0':
     resolution: {integrity: sha512-5ySxFzAEo+8t9xdwiP/U4uIw43fkmHdR/9e9qTs/xaSwKxPX90Blw/Yh3OUWQ4K/aZ7M3wYDvtCfDCoZkaVWVA==}
@@ -7926,7 +7926,7 @@ snapshots:
 
   '@fontsource-variable/vazirmatn@6.0.0': {}
 
-  '@fontsource/parastoo@5.3.1': {}
+  '@fontsource/parastoo@6.0.0': {}
 
   '@fontsource/vazirmatn@6.0.0': {}
 
