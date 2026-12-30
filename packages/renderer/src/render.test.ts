@@ -160,7 +160,8 @@ describe("bidi", () => {
   });
 
   it("respects explicit dir on raw HTML", () => {
-    expect(dirOf('<p dir="ltr">سلام</p>')).toBe("ltr");
+    expect(dirOf('<div dir="ltr">سلام</div>', "div div")).toBe("ltr");
+    expect(dirOf('<div dir="rtl">Hello</div>', "div div")).toBe("rtl");
   });
 
   it("follows the prose and skips the text of URL links", () => {
