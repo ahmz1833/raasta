@@ -87,8 +87,8 @@ describe("XSS vectors", () => {
 
   it("adds rel to external links only", () => {
     const html = renderToHtml(`[a](https://example.com) [b](/local)`);
-    expect(html).toMatch(/href="https:\/\/example.com" rel="noopener noreferrer nofollow"/);
-    expect(html).toMatch(/href="\/local">/);
+    const links = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("rel"))).toEqual(["noopener noreferrer nofollow", null]);
   });
 
   it("drops classes outside the rst-/language-/katex allowlist", () => {
