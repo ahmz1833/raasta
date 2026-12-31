@@ -50,6 +50,17 @@ async function openPreview(bench: Workbench, file: string): Promise<EditorView> 
   return view;
 }
 
+const waitForView = async (view: EditorView, zoom: number, lineSpacing: number) => {
+  await expect
+    .poll(() =>
+      view.root.evaluate((el) => ({
+        zoom: Number(el.style.getPropertyValue("--rst-zoom")),
+        lineSpacing: Number(el.style.getPropertyValue("--rst-line-spacing")),
+      })),
+    )
+    .toEqual({ zoom: zoom / 100, lineSpacing });
+};
+
 /** How far a heading is from the top of the page. */
 const topOf = (view: EditorView, heading: string) =>
   view.frame
@@ -174,12 +185,57 @@ test("changing the look keeps the same part of a long document at the top", asyn
   ] as const) {
     await bench.configure("raasta.zoom", 100);
     await bench.configure("raasta.lineSpacing", 0.8);
+    await waitForView(view, 100, 0.8);
     await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight * 0.2));
     const before = await place();
     await bench.configure(key, value);
-    await expect.poll(async () => (await place()).line).toBe(before.line);
-    expect(Math.abs((await place()).fraction - before.fraction)).toBeLessThan(0.1);
+    await waitForView(view, key === "raasta.zoom" ? value : 100, key === "raasta.lineSpacing" ? value : 0.8);
+    const after = await place();
+    expect(after.line).toBe(before.line);
+    expect(Math.abs(after.fraction - before.fraction)).toBeLessThan(0.1);
   }
+});
+
+test("zooming from a gap between blocks keeps the next heading in view", async ({ openFolder }) => {
+  const paragraph =
+    "This paragraph has enough words to wrap onto extra lines when the preview zooms in from 100% to 160%, pushing its bottom further down.";
+  const parts = Array.from({ length: 25 }, (_, i) => `## Section ${i + 1}\n\n${paragraph}\n`).join("\n");
+  const bench = await openFolder({ files: { "a.md": parts } });
+  const view = await openPreview(bench, "a.md");
+  const scroller = view.frame.locator(".rst-preview");
+  await waitForView(view, 100, 0.8);
+
+  // Place the top of the viewport in the gap just above Section 10.
+  const gapOffset = await scroller.evaluate((el) => {
+    const heading = [...el.querySelectorAll<HTMLElement>("h2")].find((h) => h.textContent?.trim() === "Section 10")!;
+    const prev = heading.previousElementSibling as HTMLElement;
+    const base = el.scrollTop - el.getBoundingClientRect().top;
+    const prevBottom = prev.getBoundingClientRect().bottom + base;
+    const headingTop = heading.getBoundingClientRect().top + base;
+    el.scrollTop = prevBottom + (headingTop - prevBottom) * 0.7;
+    const top = el.getBoundingClientRect().top;
+    return {
+      prevBottom: prev.getBoundingClientRect().bottom - top,
+      headingTop: heading.getBoundingClientRect().top - top,
+    };
+  });
+  expect(gapOffset.prevBottom).toBeLessThan(0);
+  expect(gapOffset.headingTop).toBeGreaterThan(0);
+
+  await bench.configure("raasta.zoom", 160);
+  await waitForView(view, 160, 0.8);
+
+  const after = await scroller.evaluate((el) => {
+    const heading = [...el.querySelectorAll<HTMLElement>("h2")].find((h) => h.textContent?.trim() === "Section 10")!;
+    const prev = heading.previousElementSibling as HTMLElement;
+    const top = el.getBoundingClientRect().top;
+    const prevBottom = prev.getBoundingClientRect().bottom - top;
+    const headingTop = heading.getBoundingClientRect().top - top;
+    return { prevBottom, headingTop, fraction: -prevBottom / (headingTop - prevBottom) };
+  });
+  expect(after.prevBottom).toBeLessThanOrEqual(1);
+  expect(after.headingTop).toBeGreaterThan(0);
+  expect(after.fraction).toBeCloseTo(0.7, 1);
 });
 
 test("links scroll to headings and footnotes, and open other files as a preview too", async ({ openFolder }) => {

@@ -17,6 +17,17 @@ interface Anchor {
   bottom: number;
 }
 
+interface AnchorRef {
+  index: number;
+  line: string;
+  end: string | null;
+}
+
+type ReadingPlace =
+  | { block: AnchorRef; fraction: number }
+  | { before: AnchorRef; after: AnchorRef; fraction: number }
+  | { afterLast: AnchorRef; offset: number };
+
 /** The blocks of the document, measured from the top of its content. */
 function anchors(dom: HTMLElement): Anchor[] {
   const base = dom.scrollTop - dom.getBoundingClientRect().top;
@@ -34,11 +45,22 @@ function anchors(dom: HTMLElement): Anchor[] {
     .filter((a) => !a.empty);
 }
 
+function anchorRef(list: Anchor[], index: number): AnchorRef {
+  const { line, end } = list[index]!;
+  return { index, line, end };
+}
+
+function findAnchor(list: Anchor[], target: AnchorRef): Anchor | undefined {
+  const same = (a: Anchor | undefined) => a?.line === target.line && a.end === target.end;
+  return same(list[target.index]) ? list[target.index] : list.find(same);
+}
+
 /**
- * Where the top of the preview is: the last block that starts at or above it, and how far down that block the top is.
- * Blocks do not all change height by the same factor, so a share of the total height drifts.
+ * Where the top of the preview is: either a share of the block spanning it, or a share of the gap
+ * between two adjacent blocks. Blocks do not all change height by the same factor, so a share of the
+ * total height drifts, and extrapolating past a block's bottom overshoots the next block.
  */
-function readingPlace(dom: HTMLElement): { index: number; line: string; end: string | null; fraction: number } | null {
+function readingPlace(dom: HTMLElement): ReadingPlace | null {
   const y = dom.scrollTop;
   if (y <= 0) return null;
   const list = anchors(dom);
@@ -48,8 +70,23 @@ function readingPlace(dom: HTMLElement): { index: number; line: string; end: str
   }
   if (index < 0) return null;
   const a = list[index]!;
-  const height = a.bottom - a.top;
-  return { index, line: a.line, end: a.end, fraction: height > 0 ? (y - a.top) / height : 0 };
+  if (y <= a.bottom) {
+    const height = a.bottom - a.top;
+    return { block: anchorRef(list, index), fraction: height > 0 ? (y - a.top) / height : 0 };
+  }
+  let next = -1;
+  for (const [i, b] of list.entries()) {
+    if (b.top > y && (next < 0 || b.top < list[next]!.top)) next = i;
+  }
+  if (next >= 0) {
+    const gap = list[next]!.top - a.bottom;
+    return {
+      before: anchorRef(list, index),
+      after: anchorRef(list, next),
+      fraction: gap > 0 ? (y - a.bottom) / gap : 0,
+    };
+  }
+  return { afterLast: anchorRef(list, index), offset: y - a.bottom };
 }
 
 /** Change how the document looks and stay at the same place in it. */
@@ -59,9 +96,19 @@ function restyle(change: () => void): void {
   change();
   if (!place) return;
   const list = anchors(dom);
-  const same = (a: Anchor | undefined) => a?.line === place.line && a.end === place.end;
-  const a = same(list[place.index]) ? list[place.index] : list.find(same);
-  if (a) dom.scrollTop = a.top + place.fraction * (a.bottom - a.top);
+  if ("block" in place) {
+    const a = findAnchor(list, place.block);
+    if (a) dom.scrollTop = a.top + place.fraction * (a.bottom - a.top);
+  } else if ("after" in place) {
+    const a = findAnchor(list, place.before);
+    const b = findAnchor(list, place.after);
+    if (a && b) dom.scrollTop = a.bottom + place.fraction * Math.max(0, b.top - a.bottom);
+    else if (b) dom.scrollTop = b.top;
+    else if (a) dom.scrollTop = a.bottom;
+  } else {
+    const a = findAnchor(list, place.afterLast);
+    if (a) dom.scrollTop = a.bottom + place.offset;
+  }
 }
 
 function followLink(href: string): void {
