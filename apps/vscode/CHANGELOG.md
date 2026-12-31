@@ -5,6 +5,22 @@
 - A link to a heading of another file, such as `guide.md#install`, now scrolls to that heading in **Raasta** and **Raasta Preview**. Before, the file opened at the top.
 - Split mode: a link to a heading of the same file now scrolls to it when clicked in the preview pane. Before, nothing happened.
 
+## [1.0.0](https://github.com/ahmz1833/raasta/compare/vscode-v0.6.0...vscode-v1.0.0) (2026-12-31)
+
+
+### Fixes
+
+* scroll to the heading of a link in the preview, in the same file and in other files ([93d23e5](https://github.com/ahmz1833/raasta/commit/93d23e568abfda46aa7e0f18a82339bc57fac195))
+* scroll to the heading of a link in the preview, in the same file and in other files ([c31fd96](https://github.com/ahmz1833/raasta/commit/c31fd965237126fd92d0d9b29460d93f06478b7d))
+* scroll to the heading of a link in the preview, in the same file and in other files ([d2d33a5](https://github.com/ahmz1833/raasta/commit/d2d33a51adad12379ffc6cee1a94d39f17c110e0))
+* scroll to the heading of a link in the preview, in the same file and in other files ([8f02e92](https://github.com/ahmz1833/raasta/commit/8f02e928a92839e274c2d9fee3c0e79b50d4f577))
+* **vscode:** keep both halves of a diff from staying blank ([#75](https://github.com/ahmz1833/raasta/issues/75)) ([6c3d405](https://github.com/ahmz1833/raasta/commit/6c3d405babaaa01fe23b2615208d24601f79474c))
+
+
+### Updates
+
+* update the Raasta library to 1.0.0 ([#60](https://github.com/ahmz1833/raasta/issues/60)) ([9643cda](https://github.com/ahmz1833/raasta/commit/9643cda6bf1a105e7b6776cd7fcc5c2dc89f5ac2))
+
 ## [vscode-v0.6.0](https://github.com/ahmz1833/raasta/releases/tag/vscode-v0.6.0) — 2026-12-27
 
 - A diff shown in **Raasta Preview** or **Raasta** now marks what changed. The old and new versions line up and scroll together. Before, they were two separate documents without any marks.
