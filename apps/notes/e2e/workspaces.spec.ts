@@ -30,6 +30,9 @@ test("offline disk edits, metadata, bookmarks, conflicts and browser isolation",
     page.evaluate(async () =>
       (await (await (await window.showDirectoryPicker()).getFileHandle("Daily.md")).getFile()).text(),
     );
+  // Reading throws while the app replaces the file. toPass retries that, expect.poll does not.
+  const expectOnDisk = (text: string) =>
+    expect(async () => expect(await disk()).toContain(text)).toPass({ timeout: 5_000 });
   await context.setOffline(true);
   await btn("Workspaces").click();
   await btn("Open local folder").click();
@@ -38,10 +41,10 @@ test("offline disk edits, metadata, bookmarks, conflicts and browser isolation",
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.insertText(` ${persian.hello}`);
-  await expect.poll(disk).toContain(persian.hello);
+  await expectOnDisk(persian.hello);
   await page.getByLabel("Add tag").fill("daily");
   await page.getByLabel("Add tag").press("Enter");
-  await expect.poll(disk).toContain('tags: ["daily"]');
+  await expectOnDisk('tags: ["daily"]');
   await btn("Workspaces").click();
   await btn("Browser").click();
   await expect(title).toHaveValue("Browser draft");
