@@ -88,11 +88,11 @@ export function fakeNotesDb(...notes: Note[]) {
     },
     transaction(_mode: string, _table: unknown, body: () => Promise<unknown>) {
       stats.transactions += 1;
+      stats.concurrent += 1;
+      stats.maxConcurrent = Math.max(stats.maxConcurrent, stats.concurrent);
       const before = beforeNext;
       beforeNext = undefined;
       const run = async () => {
-        stats.concurrent += 1;
-        stats.maxConcurrent = Math.max(stats.maxConcurrent, stats.concurrent);
         try {
           await before?.();
           return await body();

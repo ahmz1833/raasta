@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPipeline, resolveOptions, type EditorPresetName } from "../src/index.js";
+import { createPipeline, resolveOptions, type EditorMode, type EditorPresetName } from "../src/index.js";
 
 // The only place that states default values. Other tests set the options they depend on.
 describe("defaults", () => {
@@ -86,16 +86,59 @@ describe("defaults", () => {
     expect(createPipeline().options).toMatchObject({ format: "mdx", allowEsm: false, allowExpressions: false });
   });
 
-  it.each<[EditorPresetName, string, string[], string]>([
-    ["cms", "wysiwyg", ["wysiwyg", "source", "split"], "full"],
-    ["obsidian", "wysiwyg", ["wysiwyg", "source"], "none"],
-    ["typora", "wysiwyg", ["wysiwyg", "source"], "none"],
-    ["compact", "wysiwyg", ["wysiwyg"], "compact"],
-    ["source-only", "source", ["source", "split"], "compact"],
-  ])("the %s preset opens in %s", (preset, mode, modes, toolbar) => {
-    const options = resolveOptions({ preset });
-    expect(options.mode).toBe(mode);
-    expect(options.features.modes).toEqual(modes);
-    expect(options.chrome.toolbarVariant).toBe(toolbar);
+  const noBars = { toolbarVariant: "none", modeSwitcher: false };
+  it.each<[EditorPresetName, EditorMode, object]>([
+    ["cms", "wysiwyg", {}],
+    [
+      "obsidian",
+      "wysiwyg",
+      {
+        ...noBars,
+        modes: ["wysiwyg", "source"],
+        blockHandles: true,
+        statusBar: { wordCount: true, mode: true, dir: false, zwnjIndicator: false, diagnostics: true },
+        contentMaxWidth: "46rem",
+      },
+    ],
+    [
+      "typora",
+      "wysiwyg",
+      { ...noBars, modes: ["wysiwyg", "source"], statusBar: false, outline: true, contentMaxWidth: "44rem" },
+    ],
+    [
+      "compact",
+      "wysiwyg",
+      {
+        modes: ["wysiwyg"],
+        rawHtml: false,
+        customJsx: false,
+        frontmatter: false,
+        callouts: false,
+        toolbarVariant: "compact",
+        statusBar: false,
+        modeSwitcher: false,
+        minHeight: "7rem",
+        contentMaxWidth: "none",
+      },
+    ],
+    [
+      "source-only",
+      "source",
+      {
+        modes: ["source", "split"],
+        modeSwitcher: ["source", "split"],
+        toolbarVariant: "compact",
+        bubbleMenu: false,
+        slashMenu: false,
+      },
+    ],
+  ])("the %s preset opens in %s and changes only its own settings", (preset, mode, changes) => {
+    const flat = (name: EditorPresetName) => {
+      const { features, chrome, layout } = resolveOptions({ preset: name });
+      const { toolbar: _, ...rest } = { ...features, ...chrome, ...layout };
+      return rest;
+    };
+    expect(resolveOptions({ preset }).mode).toBe(mode);
+    expect(flat(preset)).toEqual({ ...flat("cms"), ...changes });
   });
 });

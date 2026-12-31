@@ -24,8 +24,11 @@ function controls(container: HTMLElement) {
       }),
     press: (key: string, isComposing = false) => {
       const event = new KeyboardEvent("keydown", { key, isComposing, bubbles: true, cancelable: true });
+      const onPage = vi.fn();
+      document.addEventListener("keydown", onPage);
       act(() => void input.dispatchEvent(event));
-      return event;
+      document.removeEventListener("keydown", onPage);
+      return { prevented: event.defaultPrevented, reachedPage: onPage.mock.calls.length > 0 };
     },
   };
 }
@@ -47,14 +50,14 @@ describe("renaming a file", () => {
     const rename = vi.fn(() => saving.promise);
     const { input, type, press, focus, blur } = mountRename(rename);
     type("Renamed");
-    expect(press("Enter").defaultPrevented).toBe(true);
+    expect(press("Enter").prevented).toBe(true);
     expect(rename.mock.calls).toEqual([["Renamed"]]);
     expect(input.value).toBe("Renamed");
 
     focus();
     type("Ignored");
     expect(input.value).toBe("Renamed");
-    expect(press("Escape").defaultPrevented).toBe(false);
+    expect(press("Escape").prevented).toBe(false);
     blur();
     expect(rename).toHaveBeenCalledTimes(1);
     expect(input.value).toBe("Renamed");
@@ -97,12 +100,8 @@ describe("renaming a file", () => {
   it("cancels on Escape, and a later rename still works", () => {
     const rename = vi.fn();
     const { input, type, press, focus, blur } = mountRename(rename);
-    const outside = vi.fn();
-    document.addEventListener("keydown", outside);
     type("Cancelled");
-    expect(press("Escape").defaultPrevented).toBe(true);
-    document.removeEventListener("keydown", outside);
-    expect(outside).not.toHaveBeenCalled();
+    expect(press("Escape")).toEqual({ prevented: true, reachedPage: false });
     expect(document.activeElement).not.toBe(input);
     expect(input.value).toBe("Original");
     expect(rename).not.toHaveBeenCalled();
@@ -113,11 +112,23 @@ describe("renaming a file", () => {
     expect(rename.mock.calls).toEqual([["Committed"]]);
   });
 
+  it("does not rename when the blur comes later than Escape", () => {
+    const rename = vi.fn();
+    const { input, type, press, blur } = mountRename(rename);
+    const lateBlur = vi.spyOn(input, "blur").mockImplementation(() => {});
+    type("Cancelled");
+    press("Escape");
+    expect(input.value).toBe("Original");
+    lateBlur.mockRestore();
+    blur();
+    expect(rename).not.toHaveBeenCalled();
+  });
+
   it("leaves Enter and Escape to the IME while composing", () => {
     const rename = vi.fn();
     const { input, type, press } = mountRename(rename);
     type("Draft");
-    for (const key of ["Escape", "Enter"]) expect(press(key, true).defaultPrevented).toBe(false);
+    for (const key of ["Escape", "Enter"]) expect(press(key, true).prevented).toBe(false);
     expect(document.activeElement).toBe(input);
     expect(input.value).toBe("Draft");
     expect(rename).not.toHaveBeenCalled();
@@ -176,17 +187,19 @@ describe("editing the title of a note in the browser", () => {
     type("Reverted");
     await settle();
     expect(savedTitle()).toBe("Reverted");
-    press("Escape");
+    expect(press("Escape")).toEqual({ prevented: true, reachedPage: false });
+    // The old title is stored at once, not after the next pause.
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(savedTitle()).toBe("Committed");
     await settle();
     expect(input.value).toBe("Committed");
-    expect(savedTitle()).toBe("Committed");
     expect(status()).toBe("saved");
   });
 
   it("writes nothing when Escape comes before the autosave", async () => {
     const { input, type, press, stats, status } = mountNote();
     type("Temporary");
-    expect(press("Escape").defaultPrevented).toBe(true);
+    expect(press("Escape")).toEqual({ prevented: true, reachedPage: false });
     await settle();
     expect(input.value).toBe("Initial");
     expect(stats.updates).toBe(0);
@@ -197,7 +210,7 @@ describe("editing the title of a note in the browser", () => {
     const { input, type, press, savedTitle } = mountNote(makeNote({ title: "" }));
     type("Temp");
     await settle();
-    expect(press("Escape", true).defaultPrevented).toBe(false);
+    expect(press("Escape", true).prevented).toBe(false);
     expect(savedTitle()).toBe("Temp");
     press("Escape");
     await settle();

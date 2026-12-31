@@ -49,13 +49,26 @@ describe("useDraft", () => {
     expect(hook.current.status).toBe("saved");
   });
 
-  it("saves during continuous typing instead of waiting for a pause", async () => {
-    const { saved, edit } = mount();
+  it("combines a burst of edits into one write", async () => {
+    const { stats, saved, edit } = mount();
+    for (const content of ["H", "He", "Hey"]) {
+      edit({ content });
+      await wait(50);
+    }
+    expect(stats.transactions).toBe(0);
+    await settle();
+    expect(stats.transactions).toBe(1);
+    expect(saved()?.content).toBe("Hey");
+  });
+
+  it("saves now and then during continuous typing instead of waiting for a pause", async () => {
+    const { stats, saved, edit } = mount();
     for (let i = 1; i <= 25; i++) {
       edit({ content: `step-${i}` });
       await wait(200);
     }
     expect(saved()?.content).toMatch(/^step-/);
+    expect(stats.transactions).toBeLessThan(6);
   });
 
   it("serializes writes and saves edits made while a write is in flight", async () => {
@@ -134,13 +147,17 @@ describe("useDraft", () => {
     expect(hook.current.status).toBe("saved");
   });
 
-  it("does not write an edit that was undone", async () => {
-    const { hook, stats, edit, flush } = mount();
+  it("does not write an edit that was undone, and still saves the next one", async () => {
+    const { hook, stats, saved, edit, flush } = mount();
     edit({ title: "Temp" });
     edit({ title: "Initial" });
     expect(await flush()).toBe(true);
     expect(stats.transactions).toBe(0);
     expect(hook.current.status).toBe("saved");
+
+    edit({ title: "Next" });
+    expect(await flush()).toBe(true);
+    expect(saved()?.title).toBe("Next");
   });
 
   it("saves at once when the page is hidden", async () => {
