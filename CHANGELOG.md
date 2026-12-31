@@ -9,6 +9,26 @@
 - Symbols attached to a word of the other direction stay on their side of it, in every mode and in the preview: `<div`, `div>`, `C++` and `*.example.com` in Persian text, `#سلام` in English text. Brackets, quotes and sentence punctuation work as before.
 - Split mode: a link to a heading of the same document, such as `#install`, now scrolls to that heading when clicked in the preview. Before, nothing happened.
 
+## [1.0.0](https://github.com/ahmz1833/raasta/compare/v0.10.0...v1.0.0) (2026-12-31)
+
+
+### Fixes
+
+* **bidi:** follow the rows of wrapped text and scan symbols in linear time ([3b3e2d6](https://github.com/ahmz1833/raasta/commit/3b3e2d6988c9b60fb80c600ce7fe582852c78985))
+* **bidi:** get past a word that is broken between two rows ([76cbfd1](https://github.com/ahmz1833/raasta/commit/76cbfd1d73f2ef27e667ed60c726c5c7af60a528))
+* **bidi:** keep the word after a number broken between two rows ([501d42e](https://github.com/ahmz1833/raasta/commit/501d42e5f9585bc74993d91ee12cf318eac68997))
+* **bidi:** keep typing and selecting right at the end of a row ([75f57d7](https://github.com/ahmz1833/raasta/commit/75f57d7b12c90660c72aacb71127e13abef1be3d))
+* **bidi:** move by word in one direction and keep attached symbols in place ([4598903](https://github.com/ahmz1833/raasta/commit/45989037f1a5c88d5f38417e7efb832bac2f1226))
+* **bidi:** move by word in one direction and keep attached symbols in place ([0794485](https://github.com/ahmz1833/raasta/commit/07944859e2eaea2c52fc9b64ea2dd7e35ef509b2))
+* **bidi:** move the caret row by row through wrapped mixed text ([f9bf2b8](https://github.com/ahmz1833/raasta/commit/f9bf2b89fdfb9113a4e962b77699231eee2997dd))
+* **bidi:** move the caret row by row through wrapped mixed text ([b72aa12](https://github.com/ahmz1833/raasta/commit/b72aa129af65df8058fe119c24833422f35fdb73))
+* **bidi:** select by word along the path of Ctrl+arrows ([6304935](https://github.com/ahmz1833/raasta/commit/6304935fe5596c7b8b95f2239c8b30bb447792a5))
+* **bidi:** select by word along the path of Ctrl+arrows ([b86fbfc](https://github.com/ahmz1833/raasta/commit/b86fbfcfe90d7786e86fb79c8398b3f0464e0694))
+* **bidi:** stop beside every word at the end of a row ([28417a1](https://github.com/ahmz1833/raasta/commit/28417a11b5496eb6a4e0f0f62c7afdcb25fce03c))
+* scroll to the heading of a link in the preview, in the same file and in other files ([93d23e5](https://github.com/ahmz1833/raasta/commit/93d23e568abfda46aa7e0f18a82339bc57fac195))
+* scroll to the heading of a link in the preview, in the same file and in other files ([548e6d1](https://github.com/ahmz1833/raasta/commit/548e6d1703b2948ddd3e761c23291dcf7682c0fd))
+* scroll to the heading of a link in the preview, in the same file and in other files ([c31fd96](https://github.com/ahmz1833/raasta/commit/c31fd965237126fd92d0d9b29460d93f06478b7d))
+
 ## [v0.10.0](https://github.com/ahmz1833/raasta/releases/tag/v0.10.0) — 2026-12-25
 
 - Find and replace: a new box that works in visual, source and split mode, with match case, whole word, regular expressions and replace all. Open it with Ctrl+F or Ctrl+H, or with `editor.openFind()`. Persian and Arabic forms of ی and ک match each other.
