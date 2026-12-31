@@ -2,7 +2,7 @@
   "name": "raasta",
   "displayName": "Raasta: Persian & RTL Markdown Editor",
   "description": "Edit Markdown and MDX visually, as source or side by side, with correct Persian, RTL and mixed-direction text.",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "raastaLibrary": "1.0.0",
   "publisher": "ahmz1833",
   "private": true,
