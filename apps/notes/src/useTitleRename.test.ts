@@ -112,16 +112,20 @@ describe("renaming a file", () => {
     expect(rename.mock.calls).toEqual([["Committed"]]);
   });
 
-  it("does not rename when the blur comes later than Escape", () => {
+  it.each([
+    ["does not rename when the blur comes later than Escape", undefined, []],
+    ["renames after an Escape that did not blur", "Committed", [["Committed"]]],
+  ])("%s", (_name, next, renames) => {
     const rename = vi.fn();
     const { input, type, press, blur } = mountRename(rename);
-    const lateBlur = vi.spyOn(input, "blur").mockImplementation(() => {});
+    const noBlur = vi.spyOn(input, "blur").mockImplementation(() => {});
     type("Cancelled");
     press("Escape");
     expect(input.value).toBe("Original");
-    lateBlur.mockRestore();
+    noBlur.mockRestore();
+    if (next) type(next);
     blur();
-    expect(rename).not.toHaveBeenCalled();
+    expect(rename.mock.calls).toEqual(renames);
   });
 
   it("leaves Enter and Escape to the IME while composing", () => {
@@ -153,7 +157,7 @@ describe("editing the title of a note in the browser", () => {
     vi.useRealTimers();
   });
 
-  function mountNote(note = makeNote()) {
+  function mountNote(note = makeNote(), { focused = true } = {}) {
     const db = fakeNotesDb(note);
     let status = "";
     function NoteTitle() {
@@ -166,7 +170,7 @@ describe("editing the title of a note in the browser", () => {
       });
     }
     const title = controls(mountElement(createElement(NoteTitle)).container);
-    title.focus();
+    if (focused) title.focus();
     return { ...db, ...title, status: () => status, savedTitle: () => db.rows.get(note.id)?.title };
   }
 
@@ -206,8 +210,8 @@ describe("editing the title of a note in the browser", () => {
     expect(status()).toBe("saved");
   });
 
-  it("restores an empty title after an autosave, but not while composing", async () => {
-    const { input, type, press, savedTitle } = mountNote(makeNote({ title: "" }));
+  it("restores an empty title after an autosave without a focus event, but not while composing", async () => {
+    const { input, type, press, savedTitle } = mountNote(makeNote({ title: "" }), { focused: false });
     type("Temp");
     await settle();
     expect(press("Escape", true).prevented).toBe(false);

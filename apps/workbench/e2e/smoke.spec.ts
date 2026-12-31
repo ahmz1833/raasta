@@ -75,7 +75,7 @@ test.describe("workbench harness", () => {
   });
 
   test("setOptions recreates the editor with merged options", async ({ page }) => {
-    await openWorkbench(page, { fixture: "bidi-basics" });
+    await openWorkbench(page, { preset: "typora", fixture: "bidi-basics" });
     const before = await page.evaluate(() => window.__raasta.editor);
     expect(before).toBeTruthy();
     await page.evaluate(() => window.__raasta.setOptions({ preset: "obsidian" }));

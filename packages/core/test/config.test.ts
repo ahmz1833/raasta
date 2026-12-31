@@ -13,7 +13,10 @@ describe("resolveOptions", () => {
   });
 
   it("filters toolbar items whose features are off and compacts separators", () => {
-    const o = resolveOptions({ features: { gfmTables: false, math: false, callouts: false, customJsx: false } });
+    const o = resolveOptions({
+      chrome: { toolbar: "full" },
+      features: { gfmTables: false, math: false, callouts: false, customJsx: false },
+    });
     const tb = o.chrome.toolbar as string[];
     for (const id of ["table", "mathBlock", "callout", "component"]) expect(tb).not.toContain(id);
     expect(tb[0]).not.toBe("|");
@@ -87,7 +90,7 @@ describe("createComponentRegistry", () => {
 describe("content language", () => {
   it("keeps UI direction, editing defaults, and language overrides independent", () => {
     expect(resolveOptions({ locale: "fa", contentLanguage: "en-GB" })).toMatchObject({
-      locale: "fa", dir: "ltr", uiDir: "rtl", features: { normalizePersianOnPaste: false, sourceMonospace: true },
+      locale: "fa", dir: "ltr", uiDir: "rtl", features: { normalizePersianOnPaste: false },
     });
     expect(resolveOptions({ locale: "en", contentLanguage: "fa-IR" })).toMatchObject({
       locale: "en", dir: "rtl", uiDir: "ltr", features: { normalizePersianOnPaste: true },

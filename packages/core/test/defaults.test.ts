@@ -12,6 +12,13 @@ describe("defaults", () => {
       uiDir: "ltr",
       format: "mdx",
       mode: "wysiwyg",
+      theme: "auto",
+      readOnly: false,
+      injectStyles: true,
+      value: "",
+      placeholder: "",
+      className: "",
+      components: [],
     });
   });
 
@@ -62,7 +69,14 @@ describe("defaults", () => {
       blockHandles: false,
       outline: false,
     });
-    expect((chrome.toolbar as string[]).slice(0, 2)).toEqual(["undo", "redo"]);
+    expect((chrome.toolbar as string[]).join(" ").split(" | ")).toEqual([
+      "undo redo",
+      "heading bold italic strike code link",
+      "bulletList orderedList taskList blockquote callout",
+      "codeBlock mathBlock table image component hr",
+      "toggleDir insertZwnj toggleInvisibles",
+      "mode fullscreen",
+    ]);
   });
 
   it("lays out the editor", () => {
@@ -82,8 +96,23 @@ describe("defaults", () => {
     });
   });
 
-  it("keeps code execution off in a bare pipeline", () => {
-    expect(createPipeline().options).toMatchObject({ format: "mdx", allowEsm: false, allowExpressions: false });
+  it("reads all of MDX in a bare pipeline, except code", () => {
+    expect(createPipeline().options).toEqual({
+      format: "mdx",
+      gfm: true,
+      tables: true,
+      taskLists: true,
+      strikethrough: true,
+      autolinks: true,
+      math: true,
+      frontmatter: true,
+      callouts: true,
+      mdx: true,
+      rawHtml: true,
+      allowEsm: false,
+      allowExpressions: false,
+      unknownComponents: true,
+    });
   });
 
   const noBars = { toolbarVariant: "none", modeSwitcher: false };

@@ -230,7 +230,8 @@ describe("useDraft", () => {
     const { hook, saved, edit } = mount();
     edit({ content: "Saved on unmount" });
     hook.unmount();
-    await settle();
+    // Not `settle`, which would also run a forgotten autosave timer.
+    await wait(0);
     expect(saved()?.content).toBe("Saved on unmount");
   });
 
