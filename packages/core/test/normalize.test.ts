@@ -121,4 +121,18 @@ describe("normalizePastedText", () => {
   it("normalizes prose but protects inline code in pasted markdown", () => {
     expect(normalizePastedText(`${AR} \`${AR}\``, pipeline, {}, { inCode: false })).toBe(`${FA} \`${AR}\``);
   });
+
+  it("keeps shortcut and collapsed reference labels unchanged when pasting Markdown", () => {
+    const definition = `\n\n[${AR}]: https://example.com/\n`;
+    const sharedLabels = `[${AR}] and [${AR}][]`;
+    const src = `${AR} ${sharedLabels} and [${AR}][${AR}]${definition}`;
+    const expected = `${FA} ${sharedLabels} and [${FA}][${AR}]${definition}`;
+    expect(normalizePastedText(src, pipeline)).toBe(expected);
+  });
+
+  it("keeps formatted text in reference labels that double as the link text", () => {
+    const definition = `\n\n[**${AR}**]: https://example.com/\n`;
+    const reference = `[**${AR}**][]`;
+    expect(normalizePastedText(`${AR} ${reference}${definition}`, pipeline)).toBe(`${FA} ${reference}${definition}`);
+  });
 });

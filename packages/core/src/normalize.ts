@@ -93,9 +93,15 @@ function isUrlText(link: Link): boolean {
 }
 
 /** Visit prose `text` nodes; `cb` receives the node and its parent. */
-function eachProseText(tree: Root, cb: (node: Text, parent: Parents, index: number) => void): void {
+function eachProseText(
+  tree: Root,
+  cb: (node: Text, parent: Parents, index: number) => void,
+  { preserveReferenceLabels = false } = {},
+): void {
   const walk = (parent: Parents) => {
     if (parent.type === "link" && isUrlText(parent)) return;
+    // In shortcut and collapsed references, rewriting the link text also changes its identifier.
+    if (preserveReferenceLabels && parent.type === "linkReference" && parent.referenceType !== "full") return;
     const children = parent.children as Nodes[];
     for (let i = 0; i < children.length; i++) {
       const child = children[i]!;
@@ -140,11 +146,15 @@ export function normalizeMarkdownSource(
   if (!tree) return normalizePlainMarkdown(source, options);
 
   const ranges: Array<[number, number]> = [];
-  eachProseText(tree, (node) => {
-    const s = node.position?.start.offset;
-    const e = node.position?.end.offset;
-    if (s !== undefined && e !== undefined && e > s) ranges.push([s, e]);
-  });
+  eachProseText(
+    tree,
+    (node) => {
+      const s = node.position?.start.offset;
+      const e = node.position?.end.offset;
+      if (s !== undefined && e !== undefined && e > s) ranges.push([s, e]);
+    },
+    { preserveReferenceLabels: true },
+  );
   ranges.sort((a, b) => a[0] - b[0]);
 
   let out = "";
