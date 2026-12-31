@@ -165,7 +165,7 @@ for (const mode of ["wysiwyg", "source"] as const)
 const WRAPPED = {
   rtl: "سلام و درود به شما این متن alpha beta gamma delta epsilon zeta eta theta iota kappa پایان متن فارسی با چندین واژه دیگر",
   ltr: "here is some plain English text and then سلام و درود به شما دوستان خوب و گرامی ما در این متن and this is the end of it, with a few more English words so that the paragraph keeps its direction",
-  seams: "سلام دنیا React Native خوب است alpha و beta متن دیگر gamma delta پایان `const value` متن",
+  seams: "سلام دنیا React Native خوب است alpha و beta متن دیگر فارسی gamma پایان این بند `const value` متن",
 };
 
 for (const mode of ["wysiwyg", "source"] as const)
@@ -256,13 +256,13 @@ for (const mode of ["wysiwyg", "source"] as const)
 for (const mode of ["wysiwyg", "source"] as const)
   test(`Ctrl+arrows get past a word that is broken between two rows: ${mode}`, async ({ page }) => {
     await openWorkbench(page, { mode, width: 260 });
-    await loadText(page, "سلام به شما این یک متن فارسی است abcdefghijklmnopqrstuvwxyzabcdefghij خوب\n");
+    await loadText(page, "سلام به شما دوستان گرامی، این یک متن فارسی ساده و روان است abcdefghijklmnopqrstuvwxyzabcdefghij خوب\n");
     const word = process.platform === "darwin" ? "Alt" : "Control";
     for (const keys of [word, `${word}+Shift`]) {
       await page.evaluate(() => window.__raasta.editor.focus());
       await page.keyboard.press("ControlOrMeta+End");
       await page.keyboard.press("ArrowRight");
-      for (let i = 0; i < 16; i++) await page.keyboard.press(`${keys}+ArrowRight`);
+      for (let i = 0; i < 24; i++) await page.keyboard.press(`${keys}+ArrowRight`);
       if (keys === word) await page.keyboard.press("Shift+ControlOrMeta+End");
       expect(await page.evaluate(() => getSelection()!.toString())).toContain("سلام به شما");
     }

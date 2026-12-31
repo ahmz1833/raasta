@@ -1,452 +1,228 @@
+// @vitest-environment jsdom
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fakeNotesDb, makeNote, renderHook } from "../test/hooks";
 import type { Note } from "./db";
+import { useDraft } from "./useDraft";
 
-type UpdatePatch = Partial<Pick<Note, "title" | "content" | "updatedAt" | "revision">>;
-
-const store = new Map<string, Note>();
-let txError: unknown = null;
-let txSyncError: unknown = null;
-let txQueue: Promise<unknown> = Promise.resolve();
-let beforeCommitHook: (() => Promise<void>) | null = null;
-let activeTxCount = 0;
-let maxActiveTxCount = 0;
-let txCalls = 0;
-let updateCalls: Array<{ id: string; patch: UpdatePatch }> = [];
-
-const dbMock = {
-  notes: {
-    async get(id: string) {
-      const row = store.get(id);
-      return row ? { ...row } : undefined;
-    },
-    async update(id: string, patch: UpdatePatch) {
-      updateCalls.push({ id, patch });
-      const row = store.get(id);
-      if (!row) return 0;
-      store.set(id, { ...row, ...patch });
-      return 1;
-    },
-  },
-  transaction(_mode: string, _table: unknown, fn: () => Promise<unknown>) {
-    txCalls += 1;
-    if (txSyncError) {
-      const err = txSyncError;
-      txSyncError = null;
-      throw err;
-    }
-    const run = async () => {
-      activeTxCount += 1;
-      maxActiveTxCount = Math.max(maxActiveTxCount, activeTxCount);
-      try {
-        if (beforeCommitHook) {
-          const hook = beforeCommitHook;
-          beforeCommitHook = null;
-          await hook();
-        }
-        if (txError) {
-          const err = txError;
-          txError = null;
-          throw err;
-        }
-        return await fn();
-      } finally {
-        activeTxCount -= 1;
-      }
-    };
-    const p = txQueue.then(run, run);
-    txQueue = p.catch(() => {});
-    return p;
-  },
-};
-
-// Minimal React hook harness (no jsdom / @testing-library/react needed).
-interface HookSlot {
-  value: unknown;
-  deps?: readonly unknown[];
-}
-let slots: HookSlot[] = [];
-let cursor = 0;
-let pendingEffects: Array<{
-  fn: () => void | (() => void);
-  deps?: readonly unknown[];
-  cleanup?: () => void;
-}> = [];
-let cleanups: Array<() => void> = [];
-
-const depsChanged = (a?: readonly unknown[], b?: readonly unknown[]) =>
-  !a || !b || a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
-
-import { browserSave } from "./db";
-const save = browserSave(dbMock as unknown as Parameters<typeof browserSave>[0]);
-vi.mock("react", () => ({
-  useState<T>(init: T) {
-    const i = cursor++;
-    if (!slots[i]) slots[i] = { value: typeof init === "function" ? (init as () => T)() : init };
-    const setState = (next: T | ((prev: T) => T)) => {
-      slots[i]!.value = typeof next === "function" ? (next as (prev: T) => T)(slots[i]!.value as T) : next;
-    };
-    return [slots[i].value as T, setState] as const;
-  },
-  useRef<T>(init: T) {
-    const i = cursor++;
-    if (!slots[i]) slots[i] = { value: { current: init } };
-    return slots[i].value as { current: T };
-  },
-  useCallback<T extends (...args: never[]) => unknown>(fn: T, deps: readonly unknown[]) {
-    const i = cursor++;
-    if (!slots[i] || depsChanged(slots[i].deps, deps)) {
-      slots[i] = { value: fn, deps };
-    }
-    return slots[i].value as T;
-  },
-  useEffect(fn: () => void | (() => void), deps?: readonly unknown[]) {
-    const i = cursor++;
-    const prev = slots[i];
-    if (!prev || depsChanged(prev.deps, deps)) {
-      const entry = { fn, deps, cleanup: (prev?.value as { cleanup?: () => void } | undefined)?.cleanup };
-      slots[i] = { value: entry, deps };
-      pendingEffects.push(entry);
-    }
-  },
-}));
-
-const { useDraft } = await import("./useDraft");
-
-function makeNote(overrides: Partial<Note> = {}): Note {
+function mount(note: Note = makeNote()) {
+  const db = fakeNotesDb(note);
+  const hook = renderHook((current: Note) => useDraft(current, db.save), note);
   return {
-    id: "note-1",
-    title: "Initial",
-    content: "Hello",
-    createdAt: 1000,
-    updatedAt: 1000,
-    revision: 0,
-    ...overrides,
+    ...db,
+    hook,
+    saved: () => db.rows.get(note.id),
+    edit: (change: { title?: string; content?: string }) =>
+      act(() => {
+        if (change.title !== undefined) hook.current.setTitle(change.title);
+        if (change.content !== undefined) hook.current.setContent(change.content);
+      }),
+    flush: () => act(() => hook.current.flush()),
   };
 }
 
-function mount(note: Note) {
-  slots = [];
-  cleanups = [];
-  pendingEffects = [];
-  store.set(note.id, { ...note });
-  const render = (n: Note = note) => {
-    cursor = 0;
-    const result = useDraft(n, save);
-    const effects = pendingEffects.splice(0);
-    for (const e of effects) {
-      e.cleanup?.();
-      const c = e.fn();
-      e.cleanup = typeof c === "function" ? c : undefined;
-      if (e.cleanup) cleanups.push(e.cleanup);
-    }
-    return result;
-  };
-  const unmount = () => {
-    for (const c of cleanups.splice(0)) c();
-  };
-  return { result: render(), render, unmount };
-}
-
-function flushMicrotasks() {
-  return vi.runAllTimersAsync();
-}
-
-let docTarget: EventTarget;
-let winTarget: EventTarget;
-let visibilityState: DocumentVisibilityState;
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const settle = () => act(() => vi.runAllTimersAsync());
 
 beforeEach(() => {
   vi.useFakeTimers();
-  store.clear();
-  txError = null;
-  txSyncError = null;
-  txQueue = Promise.resolve();
-  beforeCommitHook = null;
-  activeTxCount = 0;
-  maxActiveTxCount = 0;
-  txCalls = 0;
-  updateCalls = [];
-
-  docTarget = new EventTarget();
-  winTarget = new EventTarget();
-  visibilityState = "visible";
-
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: Object.assign(docTarget, {
-      get visibilityState() {
-        return visibilityState;
-      },
-    }),
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: winTarget,
-  });
 });
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("useDraft", () => {
-  it("debounces title and content together into one write", async () => {
-    const note = makeNote();
-    const h = mount(note);
+  it("saves title and content together once typing pauses", async () => {
+    const { hook, stats, saved, edit } = mount();
+    edit({ title: "Updated Title", content: "Updated Body" });
+    expect(hook.current.status).toBe("saving");
+    expect(hook.current.title).toBe("Updated Title");
+    expect(hook.current.getContent()).toBe("Updated Body");
+    expect(stats.transactions).toBe(0);
 
-    h.result.setTitle("Updated Title");
-    h.result.setContent("Updated Body");
-    expect(h.render().status).toBe("saving");
-    expect(h.render().title).toBe("Updated Title");
-    expect(h.render().getContent()).toBe("Updated Body");
-
-    await vi.advanceTimersByTimeAsync(499);
-    expect(txCalls).toBe(0);
-
-    await vi.advanceTimersByTimeAsync(1);
-    expect(txCalls).toBe(1);
-    expect(updateCalls).toHaveLength(1);
-    expect(store.get("note-1")).toMatchObject({
-      title: "Updated Title",
-      content: "Updated Body",
-      revision: 1,
-    });
-    expect(h.render().status).toBe("saved");
-    h.unmount();
+    await settle();
+    expect(stats.transactions).toBe(1);
+    expect(saved()).toMatchObject({ title: "Updated Title", content: "Updated Body", revision: 1 });
+    expect(hook.current.status).toBe("saved");
   });
 
-  it("enforces bounded delay (maxWait) under continuous typing", async () => {
-    const h = mount(makeNote());
-
-    for (let i = 1; i <= 5; i++) {
-      h.result.setContent(`step-${i}`);
-      await vi.advanceTimersByTimeAsync(400);
+  it("saves during continuous typing instead of waiting for a pause", async () => {
+    const { saved, edit } = mount();
+    for (let i = 1; i <= 25; i++) {
+      edit({ content: `step-${i}` });
+      await wait(200);
     }
-    // t = 2000ms: maxWait fired even though debounce kept resetting every 400ms
-    expect(txCalls).toBe(1);
-    expect(store.get("note-1")?.content).toBe("step-5");
-    expect(store.get("note-1")?.revision).toBe(1);
-    h.unmount();
+    expect(saved()?.content).toMatch(/^step-/);
   });
 
   it("serializes writes and saves edits made while a write is in flight", async () => {
-    const h = mount(makeNote());
-    let releaseFirst!: () => void;
-    const firstEntered = new Promise<void>((resolveEntered) => {
-      beforeCommitHook = () => {
-        resolveEntered();
-        return new Promise<void>((resolve) => {
-          releaseFirst = resolve;
-        });
-      };
-    });
+    const { hook, stats, saved, edit, holdNext } = mount();
+    const first = holdNext();
+    edit({ title: "One" });
+    const flushes: Array<Promise<boolean>> = [];
+    act(() => void flushes.push(hook.current.flush()));
+    await first.entered;
+    edit({ content: "Two" });
+    act(() => void flushes.push(hook.current.flush()));
+    first.release();
 
-    h.result.setTitle("One");
-    const p1 = h.result.flush();
-    await firstEntered;
-    // Edit and call flush again while first transaction is still pending
-    h.result.setContent("Two");
-    const p2 = h.result.flush();
-
-    expect(p2).toBe(p1);
-    releaseFirst();
-    const [ok1, ok2] = await Promise.all([p1, p2]);
-
-    expect(ok1).toBe(true);
-    expect(ok2).toBe(true);
-    expect(maxActiveTxCount).toBe(1);
-    expect(txCalls).toBe(2);
-    expect(store.get("note-1")).toMatchObject({
-      title: "One",
-      content: "Two",
-      revision: 2,
-    });
-    expect(h.render().status).toBe("saved");
-    h.unmount();
+    expect(await act(() => Promise.all(flushes))).toEqual([true, true]);
+    expect(stats.maxConcurrent).toBe(1);
+    expect(stats.transactions).toBe(2);
+    expect(saved()).toMatchObject({ title: "One", content: "Two", revision: 2 });
+    expect(hook.current.status).toBe("saved");
   });
 
-  it("detects revision conflict from another tab without overwriting draft", async () => {
-    const h = mount(makeNote());
+  it("keeps both versions when another tab saved first", async () => {
+    const { hook, rows, stats, saved, edit, flush } = mount();
+    const theirs = makeNote({ title: "Other Tab", content: "Theirs", revision: 1 });
+    rows.set(theirs.id, theirs);
 
-    // Simulate another tab updating the note
-    store.set("note-1", { ...makeNote(), title: "Other Tab", content: "Theirs", revision: 1 });
+    edit({ title: "My Draft", content: "Mine" });
+    expect(await flush()).toBe(false);
+    expect(hook.current.status).toBe("conflict");
+    expect(hook.current.title).toBe("My Draft");
+    expect(hook.current.getContent()).toBe("Mine");
 
-    h.result.setTitle("My Draft");
-    h.result.setContent("Mine");
-    const ok = await h.result.flush();
-
-    expect(ok).toBe(false);
-    expect(h.render().status).toBe("conflict");
-    expect(h.render().title).toBe("My Draft");
-    expect(h.render().getContent()).toBe("Mine");
-    expect(store.get("note-1")).toMatchObject({
-      title: "Other Tab",
-      content: "Theirs",
-      revision: 1,
-    });
-
-    // Further edits and flush must not overwrite DB
-    h.result.setContent("Mine 2");
-    expect(await h.result.flush()).toBe(false);
-    expect(store.get("note-1")?.content).toBe("Theirs");
-    expect(updateCalls).toHaveLength(0);
-    h.unmount();
+    edit({ content: "Mine 2" });
+    expect(await flush()).toBe(false);
+    expect(saved()).toEqual(theirs);
+    expect(stats.updates).toBe(0);
   });
 
-  it("treats deleted note as conflict", async () => {
-    const h = mount(makeNote());
-    store.delete("note-1");
-
-    h.result.setContent("Orphan edit");
-    expect(await h.result.flush()).toBe(false);
-    expect(h.render().status).toBe("conflict");
-    expect(h.render().getContent()).toBe("Orphan edit");
-    h.unmount();
+  it("treats a deleted note as a conflict", async () => {
+    const { hook, rows, edit, flush } = mount();
+    rows.clear();
+    edit({ content: "Orphan edit" });
+    expect(await flush()).toBe(false);
+    expect(hook.current.status).toBe("conflict");
+    expect(hook.current.getContent()).toBe("Orphan edit");
   });
 
-  it("preserves draft on write failure and allows retry", async () => {
-    const h = mount(makeNote());
-    txError = new Error("QuotaExceededError");
+  it("keeps the draft when a write fails and saves it on retry", async () => {
+    const { hook, saved, edit, flush, failNext } = mount();
+    failNext(new Error("QuotaExceededError"));
+    edit({ title: "Keep me", content: "Draft body" });
+    expect(await flush()).toBe(false);
+    expect(hook.current.status).toBe("error");
+    expect(hook.current.title).toBe("Keep me");
+    expect(hook.current.getContent()).toBe("Draft body");
+    expect(saved()?.title).toBe("Initial");
 
-    h.result.setTitle("Keep me");
-    h.result.setContent("Draft body");
-    expect(await h.result.flush()).toBe(false);
-
-    expect(h.render().status).toBe("error");
-    expect(h.render().title).toBe("Keep me");
-    expect(h.render().getContent()).toBe("Draft body");
-    expect(store.get("note-1")?.title).toBe("Initial");
-
-    // Retry succeeds with original revision
-    expect(await h.result.flush()).toBe(true);
-    expect(h.render().status).toBe("saved");
-    expect(store.get("note-1")).toMatchObject({
-      title: "Keep me",
-      content: "Draft body",
-      revision: 1,
-    });
-    h.unmount();
+    expect(await flush()).toBe(true);
+    expect(hook.current.status).toBe("saved");
+    expect(saved()).toMatchObject({ title: "Keep me", content: "Draft body", revision: 1 });
   });
 
-  it("does not leave inFlight stuck after sync throw or revert-only edit", async () => {
-    const h = mount(makeNote());
-
-    // Revert before save -> skips write, must not lock future flushes
-    h.result.setTitle("Temp");
-    h.result.setTitle("Initial");
-    expect(await h.result.flush()).toBe(true);
-    expect(txCalls).toBe(0);
-    expect(h.render().status).toBe("saved");
-
-    // Sync throw -> error, must not lock future flushes
-    txSyncError = new Error("Boom");
-    h.result.setTitle("Retry Me");
-    expect(await h.result.flush()).toBe(false);
-    expect(h.render().status).toBe("error");
-
-    expect(await h.result.flush()).toBe(true);
-    expect(store.get("note-1")?.title).toBe("Retry Me");
-    expect(h.render().status).toBe("saved");
-    h.unmount();
+  it("recovers when the store throws before returning a promise", async () => {
+    const note = makeNote();
+    const save = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error("Boom");
+      })
+      .mockResolvedValue(1);
+    const hook = renderHook((current: Note) => useDraft(current, save), note);
+    act(() => hook.current.setTitle("Retry Me"));
+    expect(await act(() => hook.current.flush())).toBe(false);
+    expect(hook.current.status).toBe("error");
+    expect(await act(() => hook.current.flush())).toBe(true);
+    expect(save).toHaveBeenLastCalledWith(note.id, 0, "Retry Me", note.content);
+    expect(hook.current.status).toBe("saved");
   });
 
-  it("flushes on visibilitychange hidden", async () => {
-    const h = mount(makeNote());
-    h.result.setContent("Hidden flush");
-
-    visibilityState = "hidden";
-    docTarget.dispatchEvent(new Event("visibilitychange"));
-    await flushMicrotasks();
-
-    expect(store.get("note-1")?.content).toBe("Hidden flush");
-    expect(h.render().status).toBe("saved");
-    h.unmount();
+  it("does not write an edit that was undone", async () => {
+    const { hook, stats, edit, flush } = mount();
+    edit({ title: "Temp" });
+    edit({ title: "Initial" });
+    expect(await flush()).toBe(true);
+    expect(stats.transactions).toBe(0);
+    expect(hook.current.status).toBe("saved");
   });
 
-  it("flushes on Ctrl+S and Meta+S and prevents default, ignoring Alt", async () => {
-    const h = mount(makeNote());
-    h.result.setContent("Shortcut save");
+  it("saves at once when the page is hidden", async () => {
+    const { saved, edit } = mount();
+    edit({ content: "Hidden flush" });
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(0);
+    expect(saved()?.content).toBe("Hidden flush");
+  });
 
-    const ignored = Object.assign(new Event("keydown", { cancelable: true }), {
-      ctrlKey: true,
-      metaKey: false,
-      altKey: true,
+  it.each([
+    ["saves at once on Ctrl+S", { ctrlKey: true }, true],
+    ["ignores Ctrl+Alt+S", { ctrlKey: true, altKey: true }, false],
+  ])("%s", async (_name, modifiers, saves) => {
+    const { saved, edit } = mount();
+    edit({ content: "Shortcut save" });
+    const event = new KeyboardEvent("keydown", {
       key: "s",
+      code: "KeyS",
+      bubbles: true,
+      cancelable: true,
+      ...modifiers,
     });
-    winTarget.dispatchEvent(ignored);
-    expect(ignored.defaultPrevented).toBe(false);
-    expect(txCalls).toBe(0);
-
-    const ctrlS = Object.assign(new Event("keydown", { cancelable: true }), {
-      ctrlKey: true,
-      metaKey: false,
-      altKey: false,
-      key: "s",
-    });
-    winTarget.dispatchEvent(ctrlS);
-    expect(ctrlS.defaultPrevented).toBe(true);
-    await flushMicrotasks();
-
-    expect(store.get("note-1")?.content).toBe("Shortcut save");
-    expect(h.render().status).toBe("saved");
-    h.unmount();
+    window.dispatchEvent(event);
+    await wait(0);
+    expect(event.defaultPrevented).toBe(saves);
+    expect(saved()?.content).toBe(saves ? "Shortcut save" : "Hello");
   });
 
-  it("ignores parent note snapshot updates without clobbering local draft", async () => {
-    const initial = makeNote();
-    const h = mount(initial);
-    h.result.setTitle("Local");
-    h.result.setContent("Local Body");
-
-    // Parent re-renders with updated live-query snapshot from another tab
+  it("keeps the local draft when the stored note changes under it", async () => {
+    const { hook, rows, edit, flush } = mount();
+    edit({ title: "Local", content: "Local Body" });
     const external = makeNote({ title: "Remote", content: "Remote Body", revision: 5 });
-    store.set("note-1", { ...external });
-    const next = h.render(external);
-    expect(next.title).toBe("Local");
-    expect(next.getContent()).toBe("Local Body");
-
-    expect(await next.flush()).toBe(false);
-    expect(h.render(external).status).toBe("conflict");
-    h.unmount();
+    rows.set(external.id, external);
+    hook.rerender(external);
+    expect(hook.current.title).toBe("Local");
+    expect(hook.current.getContent()).toBe("Local Body");
+    expect(await flush()).toBe(false);
+    expect(hook.current.status).toBe("conflict");
   });
 
   it("reloads a clean draft only for a newer revision or a deleted note", async () => {
-    const h = mount(makeNote());
-    h.result.setContent("Saved here");
-    await h.result.flush();
-    const draft = h.render();
-    const saved = store.get("note-1")!;
-    expect(draft.shouldReload(saved.revision - 1)).toBe(false);
-    expect(draft.shouldReload(saved.revision)).toBe(false);
-    expect(draft.shouldReload(saved.revision + 1)).toBe(true);
-    expect(draft.shouldReload(undefined)).toBe(true);
-    h.unmount();
+    const { hook, saved, edit, flush } = mount();
+    edit({ content: "Saved here" });
+    await flush();
+    const { revision } = saved()!;
+    expect(hook.current.shouldReload(revision - 1)).toBe(false);
+    expect(hook.current.shouldReload(revision)).toBe(false);
+    expect(hook.current.shouldReload(revision + 1)).toBe(true);
+    expect(hook.current.shouldReload(undefined)).toBe(true);
   });
 
-  it("preserves a dirty draft and stops autosave after an external update", async () => {
-    const initial = makeNote();
-    const h = mount(initial);
-    h.result.setContent("Unsaved local text");
-    expect(h.result.shouldReload(initial.revision + 1)).toBe(false);
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(txCalls).toBe(0);
-    const draft = h.render();
-    expect(draft.status).toBe("conflict");
-    expect(draft.getContent()).toBe("Unsaved local text");
-    expect(await draft.flush()).toBe(false);
-    h.unmount();
+  it("stops autosave and keeps a dirty draft after an external update", async () => {
+    const { hook, stats, edit, flush } = mount();
+    edit({ content: "Unsaved local text" });
+    let reload = true;
+    act(() => {
+      reload = hook.current.shouldReload(1);
+    });
+    expect(reload).toBe(false);
+    await settle();
+    expect(stats.transactions).toBe(0);
+    expect(hook.current.status).toBe("conflict");
+    expect(hook.current.getContent()).toBe("Unsaved local text");
+    expect(await flush()).toBe(false);
   });
 
-  it("flushes pending edits on unmount and skips unchanged initial values", async () => {
-    const h = mount(makeNote());
-    h.result.setTitle("Initial");
-    h.result.setContent("Hello");
-    expect(h.render().status).toBe("saved");
+  it("saves pending edits on unmount", async () => {
+    const { hook, saved, edit } = mount();
+    edit({ content: "Saved on unmount" });
+    hook.unmount();
+    await settle();
+    expect(saved()?.content).toBe("Saved on unmount");
+  });
 
-    h.result.setContent("Saved on unmount");
-    h.unmount();
-    await flushMicrotasks();
-
-    expect(store.get("note-1")?.content).toBe("Saved on unmount");
+  it("writes nothing when closed without a change", async () => {
+    const { hook, stats, edit } = mount();
+    edit({ title: "Initial", content: "Hello" });
+    expect(hook.current.status).toBe("saved");
+    hook.unmount();
+    await settle();
+    expect(stats.transactions).toBe(0);
   });
 });

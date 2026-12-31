@@ -5,7 +5,7 @@ const W = SEL.wysiwyg;
 
 test.describe("Typora-style input rules (WYSIWYG)", () => {
   test.beforeEach(async ({ page }) => {
-    await openWorkbench(page, { mode: "wysiwyg", preset: "typora" });
+    await openWorkbench(page, { mode: "wysiwyg", preset: "typora", params: { "f.inputRules": "1" } });
     await focusEnd(page, "wysiwyg");
   });
 

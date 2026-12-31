@@ -4,6 +4,7 @@ import { createEditor as createInternal, getInternals } from "../src/controller.
 import { computeOverflow } from "../src/toolbar.js";
 import { editorCss, injectStyles, themeFromCssVariables, buildEditorCss } from "../src/index.js";
 import { extractHeadings } from "../src/outline.js";
+import { testOptions } from "../../core/test/options.js";
 import { fakeEngines, nextFrame, type FakeFactories } from "./fake-engine.js";
 
 let host: HTMLElement;
@@ -12,7 +13,7 @@ const editors: EditorController[] = [];
 
 function create(opts: EditorOptions = {}, reserialize?: (v: string) => string) {
   engines = fakeEngines({ reserialize });
-  const ed = createInternal(host, { injectStyles: false, ...opts, engines });
+  const ed = createInternal(host, { injectStyles: false, ...testOptions(opts), engines });
   editors.push(ed);
   return ed;
 }
@@ -94,7 +95,7 @@ describe("shell per preset", () => {
   });
 
   it("updateOptions switches preset live", () => {
-    const ed = create();
+    const ed = create({ preset: "obsidian" });
     ed.updateOptions({ preset: "compact" });
     expect(ed.root.dataset.preset).toBe("compact");
     expect($(".rst-toolbar")?.dataset.variant).toBe("compact");
@@ -470,12 +471,14 @@ describe("commands, dialogs and assets", () => {
     const target = document.createElement("div");
     shadow.append(target);
     const ed = createInternal(target, {
+      ...testOptions({
+        components: [
+          { name: "Note", kind: "flow", hasChildren: true },
+          { name: "Tip", kind: "flow", hasChildren: true },
+        ],
+      }),
       injectStyles: false,
       engines: fakeEngines({}),
-      components: [
-        { name: "Note", kind: "flow", hasChildren: true },
-        { name: "Tip", kind: "flow", hasChildren: true },
-      ],
     });
     editors.push(ed);
     const anchor = target.querySelector<HTMLButtonElement>(".rst-mode-btn")!;

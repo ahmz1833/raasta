@@ -6,7 +6,7 @@ describe("format: md", () => {
     const src = 'سلام {نه‌عبارت} <b onclick="x()">پررنگ</b>\n\n<Note>متن</Note>\n\n<script>alert(1)</script>\n';
     const html = renderToHtml(src, { format: "md" });
     expect(html).toContain("{نه‌عبارت}");
-    expect(html).toContain("<b>پررنگ</b>");
+    expect(html).toMatch(/<b\b[^>]*>پررنگ<\/b>/);
     expect(html).not.toContain("onclick");
     expect(html).not.toContain("<script");
     expect(html).not.toContain("rst-component");

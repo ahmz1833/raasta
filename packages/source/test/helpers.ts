@@ -1,7 +1,8 @@
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
-import { createComponentRegistry, DEFAULT_FEATURES, en, createTranslator, type FeatureFlags, type MdxComponentSpec } from "@raasta/core";
+import { createComponentRegistry, en, createTranslator, type FeatureFlags, type MdxComponentSpec } from "@raasta/core";
+import { TEST_FEATURES } from "../../core/test/options.js";
 import type { CommandEnv } from "../src/commands.js";
 import { markdownSupport } from "../src/language.js";
 
@@ -27,7 +28,7 @@ export function mkState(doc: string, features: Partial<FeatureFlags> = {}, curso
   const state = EditorState.create({
     doc: text,
     selection,
-    extensions: [markdownSupport({ ...DEFAULT_FEATURES, ...features })],
+    extensions: [markdownSupport({ ...TEST_FEATURES, ...features })],
   });
   ensureSyntaxTree(state, state.doc.length, 5000);
   return state;
@@ -74,7 +75,7 @@ export const components: MdxComponentSpec[] = [
 export function env(features: Partial<FeatureFlags> = {}): CommandEnv {
   return {
     t: createTranslator(en),
-    features: { ...DEFAULT_FEATURES, ...features },
+    features: { ...TEST_FEATURES, ...features },
     registry: createComponentRegistry(components),
   };
 }

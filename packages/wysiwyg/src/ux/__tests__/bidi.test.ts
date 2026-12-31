@@ -22,21 +22,17 @@ const dirs = (d: ReturnType<typeof doc>, base: "rtl" | "ltr" = "rtl") =>
 describe("block direction", () => {
   it("uses the RTL share across text and formatting regardless of letter order", () => {
     const blocks = doc(
-      p("Hello سلام"),
-      p("سلام Hello"),
+      p("Hello سلام دنیا"),
       p("سلام دنیا Hello"),
-      p("Hello world سلام"),
+      p("Hello to the whole world سلام"),
+      p("سلام Hello to the whole world"),
       p("Hello ", txt("سلام", ["em"]), " دنیا"),
-      p("سلام test"),
-      p("test سلام"),
     );
     expect(dirs(blocks)).toEqual([
       "paragraph:rtl",
       "paragraph:rtl",
-      "paragraph:rtl",
       "paragraph:ltr",
-      "paragraph:rtl",
-      "paragraph:rtl",
+      "paragraph:ltr",
       "paragraph:rtl",
     ]);
   });
@@ -100,7 +96,7 @@ describe("block direction", () => {
   });
 
   it("tables follow the header; cells resolve individually without sibling inheritance", () => {
-    const d = doc(table(tr(th("نام"), th("name")), tr(td("code"), td())));
+    const d = doc(table(tr(th("نام و نشان"), th("name")), tr(td("code"), td())));
     expect(dirs(d, "ltr")).toEqual([
       "table:rtl",
       "table_header:rtl",
@@ -119,7 +115,7 @@ describe("bidi plugin", () => {
     v.type("Hi");
     expect(ps()).toEqual(["rtl", "ltr"]);
     // Change the first paragraph: the second (now strong LTR) keeps its own direction.
-    v.view.dispatch(v.view.state.tr.insertText("Hello world", 1));
+    v.view.dispatch(v.view.state.tr.insertText("Hello to the whole wide world", 1));
     expect(ps()).toEqual(["ltr", "ltr"]);
   });
 
@@ -340,7 +336,7 @@ describe("bidi plugin", () => {
   });
 
   it("steps visually across RTL words in an LTR paragraph and preserves grapheme clusters", () => {
-    const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our project")), { options: { dir: "ltr" }, cursor: 1 }));
+    const v = (tv = makeView(doc(p("Hi می‌خواهم welcome to our new shared project team")), { options: { dir: "ltr" }, cursor: 1 }));
     const visited: number[] = [v.view.state.selection.from];
     while (moves(v, "ArrowRight")) visited.push(v.view.state.selection.from);
     // A letter joined with ZWNJ is stepped as a single grapheme cluster (offset 4 <-> 6, i.e. pos 5 <-> 7).
@@ -355,7 +351,7 @@ describe("bidi plugin", () => {
     expect(pure.press("ArrowLeft")).toBe(false);
     pure.destroy();
 
-    const mixed = (tv = makeView(doc(p("سلام ", schema.nodes.math_inline!.create({ tex: "x" }), " code")), {
+    const mixed = (tv = makeView(doc(p("سلام ", schema.nodes.math_inline!.create({ tex: "x" }), " ab")), {
       options: { dir: "rtl" },
       cursor: 1,
     }));

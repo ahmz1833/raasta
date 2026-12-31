@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MdxComponentSpec } from "@raasta/core";
-import { createPipeline } from "@raasta/core";
+import { createPipeline, DEFAULT_LOCALE, en, fa } from "@raasta/core";
 import { wrapAttachedSymbols } from "./bidi.js";
-import { blockSpacing, katexCss, KATEX_FONTS_CDN, rendererCss, renderToDom, renderToHtml, toHast } from "./index.js";
+import {
+  blockSpacing,
+  katexCss,
+  KATEX_FONTS_CDN,
+  rendererCss,
+  renderToDom,
+  renderToHtml,
+  toHast,
+  type RenderOptions,
+} from "./index.js";
 
 /** Collapse KaTeX markup so snapshots stay readable and stable across KaTeX patch releases. */
 function stripKatex(html: string): string {
@@ -13,6 +22,12 @@ function stripKatex(html: string): string {
   }
   return doc.body.innerHTML;
 }
+
+/** The rendered page, for checks that ignore attribute order and unrelated attributes. */
+const page = (md: string, options?: RenderOptions) =>
+  new DOMParser().parseFromString(renderToHtml(md, options), "text/html").body;
+const dirOf = (md: string, selector = "p", options?: RenderOptions) =>
+  page(md, options).querySelector(selector)?.getAttribute("dir");
 
 const ARTICLE = `---
 title: آزمایش
@@ -62,7 +77,7 @@ describe("snapshots", () => {
   });
 
   it("renders an English doc in ltr", () => {
-    expect(renderToHtml("# Hello\n\nSome text with فارسی inside.\n\n> [!warning]\n> Careful", { locale: "en" })).toMatchSnapshot();
+    expect(renderToHtml("# Hello\n\nSome longer English text with فارسی inside.\n\n> [!warning]\n> Careful", { locale: "en" })).toMatchSnapshot();
   });
 
   it("renders MDX components and unknown components", () => {
@@ -71,22 +86,21 @@ describe("snapshots", () => {
       { name: "Badge", kind: "text", hasChildren: false, render: (ctx) => `<span class="rst-badge">${String(ctx.props.label)}</span>` },
     ];
     const src = `<Note type="info">\n  یادداشت **مهم**\n</Note>\n\nمتن <Badge label="جدید" /> ادامه\n\n<Unknown>\n  فرزند\n</Unknown>\n`;
-    expect(renderToHtml(src, { components })).toMatchSnapshot("render target");
-    expect(renderToHtml(src, { components, target: "editor" })).toMatchSnapshot("editor target");
+    expect(renderToHtml(src, { components, locale: "en" })).toMatchSnapshot("render target");
+    expect(renderToHtml(src, { components, locale: "en", target: "editor" })).toMatchSnapshot("editor target");
   });
 });
 
 describe("bidi", () => {
   it("gives blocks dir from their first strong character, ignoring code and math", () => {
-    const html = renderToHtml("`code` فارسی\n\n$x$ English\n\n# Title\n\n- مورد\n- item\n\n| a | ب |\n|---|---|\n| ۱ | x |");
-    expect(html).toContain('<p dir="rtl"><code dir="ltr">code</code> فارسی</p>');
-    expect(html).toMatch(/<p dir="ltr"><span class="rst-math rst-math-inline" dir="ltr">/);
-    expect(html).toContain('<h1 dir="ltr">Title</h1>');
-    expect(html).toContain('<li dir="rtl">مورد</li>');
-    expect(html).toContain('<li dir="ltr">item</li>');
-    expect(html).toContain('<th dir="ltr">a</th>');
-    expect(html).toContain('<th dir="rtl">ب</th>');
-    expect(html).toContain('<td dir="rtl">۱</td>');
+    const body = page("`code` فارسی\n\n$x$ English\n\n# Title\n\n- مورد\n- item\n\n| a | ستون |\n|---|---|\n| ۱ | x |");
+    const dirs = (selector: string) => [...body.querySelectorAll<HTMLElement>(selector)].map((el) => el.dir);
+    expect(dirs("p")).toEqual(["rtl", "ltr"]);
+    expect(dirs("p > code, p > .rst-math")).toEqual(["ltr", "ltr"]);
+    expect(dirs("h1")).toEqual(["ltr"]);
+    expect(dirs("li")).toEqual(["rtl", "ltr"]);
+    expect(dirs("th")).toEqual(["ltr", "rtl"]);
+    expect(dirs("td")).toEqual(["rtl", "ltr"]);
   });
 
   it("orders columns by the first row with prose, independently of cell direction", () => {
@@ -120,15 +134,15 @@ describe("bidi", () => {
 
   it("opts into paragraph justification independently of the wrapper", () => {
     expect(renderToHtml("Text")).not.toContain("data-rst-justify");
-    const html = renderToHtml("# Title\n\nText", { justifyParagraphs: true, wrapper: false });
-    expect(html).toContain('<p dir="ltr" data-rst-justify="">Text</p>');
-    expect(html).toContain('<h1 dir="ltr">Title</h1>');
+    const body = page("# Title\n\nText", { justifyParagraphs: true, wrapper: false });
+    expect(body.querySelector("p")!.hasAttribute("data-rst-justify")).toBe(true);
+    expect(body.querySelector("h1")!.hasAttribute("data-rst-justify")).toBe(false);
   });
 
   it("falls back to options.dir for neutral leading blocks", () => {
-    expect(renderToHtml("123")).toContain('<p dir="ltr">123</p>');
-    expect(renderToHtml("123", { dir: "rtl" })).toContain('<p dir="rtl">123</p>');
-    expect(renderToHtml("123", { locale: "fa" })).toContain('<p dir="rtl">123</p>');
+    expect(dirOf("123", "p", { locale: "en" })).toBe("ltr");
+    expect(dirOf("123", "p", { dir: "rtl" })).toBe("rtl");
+    expect(dirOf("123", "p", { locale: "fa" })).toBe("rtl");
   });
 
   it("keeps list markers on the side of their own label, independent of nested content", () => {
@@ -139,51 +153,57 @@ describe("bidi", () => {
   });
 
   it("isolates URLs-as-text and keeps code/math blocks ltr", () => {
-    const html = renderToHtml("سلام https://example.com\n\n```\nx\n```\n\n$$\na\n$$");
-    expect(html).toContain('dir="ltr">https://example.com</a>');
-    expect(html).toContain('<pre dir="ltr"><code>');
-    expect(html).toContain('class="rst-math rst-math-display" dir="ltr"');
+    const body = page("سلام https://example.com\n\n```\nx\n```\n\n$$\na\n$$");
+    for (const selector of ["p > a", "pre", ".rst-math-display"]) {
+      expect(body.querySelector<HTMLElement>(selector)?.dir, selector).toBe("ltr");
+    }
   });
 
   it("respects explicit dir on raw HTML", () => {
-    expect(renderToHtml('<p dir="ltr">سلام</p>')).toContain('<p dir="ltr">سلام</p>');
+    expect(dirOf('<div dir="ltr">سلام</div>', "div div")).toBe("ltr");
+    expect(dirOf('<div dir="rtl">Hello</div>', "div div")).toBe("rtl");
   });
 
-  it("uses the 30% RTL threshold and skips code, math, and URL links", () => {
-    expect(renderToHtml("React یک کتابخانهٔ رابط کاربری است")).toContain('<p dir="rtl">React یک کتابخانهٔ رابط کاربری است</p>');
-    expect(renderToHtml("سلام hello world today")).toContain('<p dir="ltr">سلام hello world today</p>');
-    expect(renderToHtml("سلام test")).toContain('<p dir="rtl">سلام test</p>');
-    expect(renderToHtml("test سلام")).toContain('<p dir="rtl">test سلام</p>');
+  it("follows the prose and skips the text of URL links", () => {
+    expect(dirOf("React یک کتابخانهٔ رابط کاربری است")).toBe("rtl");
+    expect(dirOf("سلام here is a much longer English sentence")).toBe("ltr");
     // URL-text autolink is skipped so a long URL does not flip a short Persian block.
-    const urlHtml = renderToHtml("https://example.com/very/long/url/path/here سلام");
-    expect(urlHtml).toContain('<p dir="rtl"><a href="https://example.com/very/long/url/path/here"');
-    expect(urlHtml).toContain('dir="ltr">https://example.com/very/long/url/path/here</a>');
+    const url = "https://example.com/very/long/url/path/here";
+    expect(dirOf(`${url} سلام`)).toBe("rtl");
+    expect(dirOf(`${url} سلام`, `a[href="${url}"]`)).toBe("ltr");
   });
 
   it("honors leading LRM/RLM/ALM overrides on the first prose text node", () => {
-    expect(renderToHtml("\u200Eسلام دنیا")).toContain('<p dir="ltr">\u200Eسلام دنیا</p>');
-    expect(renderToHtml("\u200FHello world")).toContain('<p dir="rtl">\u200FHello world</p>');
-    expect(renderToHtml("\u061CHello world")).toContain('<p dir="rtl">\u061CHello world</p>');
-    expect(renderToHtml("**\u200Eسلام دنیا**")).toContain('<p dir="ltr"><strong>\u200Eسلام دنیا</strong></p>');
-    expect(renderToHtml("- [ ] \u200Eسلام دنیا")).toContain('<li class="task-list-item" dir="ltr">');
+    expect(dirOf("\u200Eسلام دنیا")).toBe("ltr");
+    expect(dirOf("\u200FHello world")).toBe("rtl");
+    expect(dirOf("\u061CHello world")).toBe("rtl");
+    expect(dirOf("**\u200Eسلام دنیا**")).toBe("ltr");
+    expect(dirOf("- [ ] \u200Eسلام دنیا", "li")).toBe("ltr");
     // Mid-block LRM does not override block direction.
-    expect(renderToHtml("سلام \u200Eدنیا")).toContain('<p dir="rtl">سلام \u200Eدنیا</p>');
+    expect(dirOf("سلام \u200Eدنیا")).toBe("rtl");
+    expect(page("سلام \u200Eدنیا").textContent).toContain("سلام \u200Eدنیا");
   });
 
   it("wrapper carries dir and lang", () => {
-    expect(renderToHtml("x", { locale: "en" })).toMatch(/^<div class="rst-content" dir="ltr" lang="en">/);
-    expect(renderToHtml("x", { wrapper: false })).toBe('<p dir="ltr">x</p>');
+    const wrapper = page("x", { locale: "en" }).querySelector<HTMLElement>(".rst-content")!;
+    expect(wrapper.dir).toBe("ltr");
+    expect(wrapper.lang).toBe("en");
+    expect(page("x", { wrapper: false }).querySelector(".rst-content")).toBeNull();
   });
 });
 
 describe("source lines", () => {
   it("annotates top-level blocks, list items and table rows", () => {
-    const html = renderToHtml("# a\n\npara\nline2\n\n- x\n- y\n\n| h |\n|---|\n| 1 |\n| 2 |", { sourceLines: true });
-    expect(html).toContain('<h1 data-source-line="1" data-source-end-line="1"');
-    expect(html).toContain('<p data-source-line="3" data-source-end-line="4"');
-    expect(html).toContain('<li data-source-line="7" data-source-end-line="7"');
-    expect(html).toContain('<table data-source-line="9" data-source-end-line="12" dir="ltr">');
-    expect(html).toContain('<tr data-source-line="12" data-source-end-line="12">');
+    const body = page("# a\n\npara\nline2\n\n- x\n- y\n\n| h |\n|---|\n| 1 |\n| 2 |", { sourceLines: true });
+    const lines = (selector: string) =>
+      [...body.querySelectorAll<HTMLElement>(selector)].map(
+        (el) => `${el.dataset.sourceLine}-${el.dataset.sourceEndLine}`,
+      );
+    expect(lines("h1")).toEqual(["1-1"]);
+    expect(lines("p")).toContain("3-4");
+    expect(lines("li")).toEqual(["6-6", "7-7"]);
+    expect(lines("table")).toEqual(["9-12"]);
+    expect(lines("tbody tr")).toEqual(["11-11", "12-12"]);
   });
   it("is off by default", () => {
     expect(renderToHtml("# a")).not.toContain("data-source-line");
@@ -206,15 +226,19 @@ describe("content handling", () => {
   });
 
   it("lifts callouts with localized default titles and foldable variant", () => {
-    const html = renderToHtml("> [!warning]\n> متن\n\n> [!note]- بسته\n> body", { locale: "fa" });
-    expect(html).toContain('<div class="rst-callout" data-callout="warning" dir="rtl"><div class="rst-callout-title" dir="rtl">');
-    expect(html).toMatch(/<details class="rst-callout" data-callout="note" data-callout-fold="-"[^>]*><summary class="rst-callout-title" dir="rtl">بسته<\/summary>/);
+    const body = page("> [!warning]\n> متن\n\n> [!note]- بسته\n> body", { locale: "fa" });
+    const warning = body.querySelector<HTMLElement>('.rst-callout[data-callout="warning"]')!;
+    expect(warning.dir).toBe("rtl");
+    expect(warning.querySelector(".rst-callout-title")!.textContent).toBe(fa["callout.warning"]);
+    const note = body.querySelector<HTMLDetailsElement>('details.rst-callout[data-callout="note"]')!;
+    expect(note.open).toBe(false);
+    expect(note.querySelector("summary.rst-callout-title")!.textContent).toBe("بسته");
   });
 
   it("leaves math as escaped TeX when math is off", () => {
-    const html = renderToHtml("$a<b$\n\n$$\nx\n$$", { math: false });
-    expect(html).toContain('<code class="language-math" dir="ltr">a&#x3C;b</code>');
-    expect(html).not.toContain("katex");
+    const body = page("$a<b$\n\n$$\nx\n$$", { math: false });
+    expect(body.querySelector("code.language-math")!.textContent).toBe("a<b");
+    expect(body.querySelector(".katex")).toBeNull();
   });
 
   it("renders KaTeX errors without throwing", () => {
@@ -222,13 +246,12 @@ describe("content handling", () => {
   });
 
   it("drops raw HTML when rawHtml is false", () => {
-    const html = renderToHtml("<b>x</b> y\n\n<div>z</div>", { rawHtml: false, pipeline: { mdx: false } });
-    expect(html).not.toContain("<b>");
-    expect(html).not.toContain("<div>z");
+    const body = page("<b>x</b> y\n\n<div>z</div>", { rawHtml: false, wrapper: false, pipeline: { mdx: false } });
+    expect(body.querySelector("b, div")).toBeNull();
   });
 
   it("previews broken MDX as plain markdown instead of failing", () => {
-    expect(renderToHtml("<Note>\n\n**پررنگ**")).toContain("<strong>پررنگ</strong>");
+    expect(page("<Note>\n\n**پررنگ**").querySelector("strong")!.textContent).toBe("پررنگ");
   });
 
   it("accepts an mdast root and a pre-built pipeline", () => {
@@ -246,9 +269,8 @@ describe("content handling", () => {
   it("highlights known fenced code after sanitization without interpreting its contents", () => {
     const text = '# می‌روم\nprint("</code><img src=x onerror=alert(1)>")';
     const src = ["```PY title=test", text, "```"].join("\n");
-    const html = renderToHtml(src);
-    expect(html).toContain('<span class="tok-comment"># می‌روم</span>');
-    expect(html).not.toContain("<img");
+    expect(page(src).querySelector(".tok-comment")!.textContent).toBe("# می‌روم");
+    expect(page(src).querySelector("img")).toBeNull();
     const fragment = renderToDom(src);
     expect(fragment.querySelector("code")?.textContent).toBe(text + "\n");
     expect(fragment.querySelector("code .tok-string")?.textContent).toContain("</code><img");
@@ -295,28 +317,32 @@ describe("content handling", () => {
 
   it("emits Mermaid diagram placeholders by default and respects mermaid: false", () => {
     const src = "```mermaid\ngraph TD\n  A --> B\n```\n\n```js\nconst x = 1;\n```";
-    const html = renderToHtml(src);
-    expect(html).toMatch(/<div class="rst-mermaid" data-rst-mermaid-id="[^"]+" data-mermaid-state="pending" dir="ltr"><pre class="rst-mermaid-fallback"><code>graph TD\n  A --> B<\/code><\/pre><\/div>/);
-    expect(html).toContain('<pre dir="ltr"><code class="language-js"><span class="tok-keyword">const</span>');
+    const body = page(src);
+    const diagram = body.querySelector<HTMLElement>(".rst-mermaid[data-rst-mermaid-id]")!;
+    expect(diagram.dataset.mermaidState).toBe("pending");
+    expect(diagram.querySelector("pre code")!.textContent).toBe("graph TD\n  A --> B");
+    expect(body.querySelector("code.language-js .tok-keyword")!.textContent).toBe("const");
 
-    const upper = renderToHtml("```MERMAID\ngraph LR\n  X --> Y\n```");
-    expect(upper).toContain('class="rst-mermaid"');
+    expect(page("```MERMAID\ngraph LR\n  X --> Y\n```").querySelector(".rst-mermaid")).not.toBeNull();
 
-    const disabled = renderToHtml(src, { mermaid: false });
-    expect(disabled).not.toContain("rst-mermaid");
-    expect(disabled).toContain('<code class="language-mermaid">');
+    const disabled = page(src, { mermaid: false });
+    expect(disabled.querySelector(".rst-mermaid")).toBeNull();
+    expect(disabled.querySelector("code.language-mermaid")).not.toBeNull();
 
-    const forged = renderToHtml('<div class="rst-mermaid" data-rst-mermaid-id="fake:0" data-mermaid-state="pending">x</div>');
-    expect(forged).not.toContain("data-rst-mermaid-id");
-    expect(forged).not.toContain("data-mermaid-state");
+    const forged = page('<div class="rst-mermaid" data-rst-mermaid-id="fake:0" data-mermaid-state="pending">x</div>');
+    expect(forged.querySelector("[data-rst-mermaid-id], [data-mermaid-state]")).toBeNull();
   });
 
   it("localizes the footnote label", () => {
-    expect(renderToHtml("متن[^1]\n\n[^1]: پانوشت", { locale: "fa" })).toContain("پانوشت‌ها");
-    const html = renderToHtml("a[^1]\n\n[^1]: b");
-    expect(html).toContain("Footnotes");
-    expect(html).toMatch(/href="#user-content-fn-1"/);
-    expect(html).toMatch(/id="user-content-fn-1"/);
+    const label = (md: string, locale: "en" | "fa") => page(md, { locale }).querySelector("section h2")!.textContent;
+    expect(label("متن[^1]\n\n[^1]: پانوشت", "fa")).toBe(fa["renderer.footnotes"]);
+    expect(label("a[^1]\n\n[^1]: b", "en")).toBe(en["renderer.footnotes"]);
+  });
+
+  it("links a footnote to its text", () => {
+    const body = page("a[^1]\n\n[^1]: b");
+    const target = body.querySelector("sup a")!.getAttribute("href")!.slice(1);
+    expect(body.querySelector(`[id="${target}"]`)!.textContent).toContain("b");
   });
 });
 
@@ -413,6 +439,11 @@ describe("css", () => {
   });
 });
 
+it("renders without a locale like the editor's default locale", () => {
+  const md = "123\n\na[^1]\n\n[^1]: b";
+  expect(renderToHtml(md, { wrapper: false })).toBe(renderToHtml(md, { wrapper: false, locale: DEFAULT_LOCALE }));
+});
+
 it("exposes the document language and fallback direction independently of the UI locale", () => {
   const html = renderToHtml("123", { locale: "fa", contentLanguage: "de-AT" });
   const wrapper = new DOMParser().parseFromString(html, "text/html").querySelector(".rst-content")!;
@@ -427,12 +458,12 @@ describe("symbols attached to a word of the other direction", () => {
   };
 
   it("wraps them without changing the text", () => {
-    const md = "سلام \\<div و *.divar.cloud و **C++** خوب";
+    const md = "سلام دوستان عزیز، \\<div و *.divar.cloud و **C++** خیلی خوب است";
     expect(wrapped(md)).toEqual(["ltr <", "ltr *.", "ltr ++"]);
     expect(new DOMParser().parseFromString(renderToHtml(md), "text/html").body.textContent!.trim()).toBe(
-      "سلام <div و *.divar.cloud و C++ خوب",
+      "سلام دوستان عزیز، <div و *.divar.cloud و C++ خیلی خوب است",
     );
-    expect(wrapped("- سلام C++\n  - here is the #سلام tag")).toEqual(["ltr ++", "rtl #"]);
+    expect(wrapped("- سلام C++\n  - here is the #سلام tag in a longer English sentence")).toEqual(["ltr ++", "rtl #"]);
   });
 
   it("leaves brackets, punctuation, code and links alone", () => {

@@ -16,6 +16,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createSourceEngine, sourceCss } from "../src/index.js";
 import { minimalChange } from "../src/engine.js";
 import { uploadAt } from "../src/paste.js";
+import { testOptions } from "../../core/test/options.js";
 import { components } from "./helpers.js";
 
 beforeAll(() => {
@@ -34,7 +35,7 @@ afterEach(() => {
 });
 
 function mount(value: string, opts: EditorOptions = {}) {
-  const options = resolveOptions({ locale: "fa", ...opts, components });
+  const options = resolveOptions(testOptions({ locale: "fa", ...opts, components }));
   const calls = { change: 0, selection: 0, modes: [] as string[] };
   const ctx: EngineContext = {
     options,
@@ -388,7 +389,7 @@ describe("source engine", () => {
 
   it("refreshes lint diagnostics on modeBlocked and unsubscribes on destroy", () => {
     const listeners = new Set<(p: { requested: string; diagnostics: ReturnType<NonNullable<EditorEngine["getDiagnostics"]>> }) => void>();
-    const options = resolveOptions({ locale: "fa", components });
+    const options = resolveOptions(testOptions({ locale: "fa", components }));
     const ctx: EngineContext = {
       options,
       pipeline: createPipeline({ ...pipelineOptionsFrom(options), registry: createComponentRegistry(components) }),

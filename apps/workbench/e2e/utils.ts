@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { EditorMode } from "@raasta/core";
+import type { EditorMode, EditorPresetName } from "@raasta/core";
+import { testOptions } from "../../../packages/core/test/options";
 import type { WorkbenchHooks } from "../src/hooks";
 
 /* Browser-side globals for `page.evaluate` callbacks. */
@@ -33,7 +34,7 @@ export const SEL = {
 } as const;
 
 export interface OpenOptions {
-  preset?: string;
+  preset?: EditorPresetName;
   mode?: EditorMode;
   fixture?: string;
   width?: number | "100%";
@@ -45,12 +46,21 @@ export interface OpenOptions {
   params?: Record<string, string>;
 }
 
-/** Open the workbench and wait for `window.__raasta.ready`. Fails with the editor's boot error if it never mounts. */
+/** Open the workbench with the options of `testOptions()` and wait for `window.__raasta.ready`. Fails with the editor's boot error if it never mounts. */
 export async function openWorkbench(page: Page, opts: OpenOptions = {}): Promise<void> {
   const p = new URLSearchParams();
   if (opts.minimal !== false) p.set("chrome", "minimal");
-  for (const k of ["preset", "mode", "fixture", "width", "locale", "theme"] as const) {
-    if (opts[k] !== undefined) p.set(k, String(opts[k]));
+  const { locale, preset, mode, features, chrome, layout } = testOptions({
+    locale: opts.locale,
+    preset: opts.preset,
+    mode: opts.mode,
+  });
+  const { fixture, width, theme } = opts;
+  for (const [k, v] of Object.entries({ preset, mode, fixture, width, locale, theme })) {
+    if (v !== undefined) p.set(k, String(v));
+  }
+  for (const [prefix, group] of Object.entries({ f: features, c: chrome, l: layout })) {
+    for (const [k, v] of Object.entries(group ?? {})) p.set(`${prefix}.${k}`, String(v));
   }
   // Default to an empty document so tests start from a known state.
   if (opts.fixture === undefined) p.set("fixture", "__empty__");

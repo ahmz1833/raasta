@@ -12,7 +12,9 @@ test.describe("<raasta-editor> web component", () => {
     const surface = el.locator(".ProseMirror[contenteditable], .cm-content").first();
     await expect(surface).toBeVisible();
     await surface.click();
-    await page.keyboard.type("سلام **دنیا**");
+    await page.keyboard.type("سلام ");
+    await page.keyboard.press("ControlOrMeta+b");
+    await page.keyboard.type("دنیا");
     await expect
       .poll(() => page.evaluate(() => new FormData(document.getElementById("wb-form") as HTMLFormElement).get("body")))
       .toMatch(/سلام \*\*دنیا\*\*/);
@@ -44,7 +46,7 @@ test.describe("React page", () => {
   test("renders RaastaEditor with React component previews and a controlled value", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto("/react.html?fixture=jsx-components");
+    await page.goto("/react.html?mode=wysiwyg&fixture=jsx-components");
     const root = page.locator(".rst-editor");
     await expect(root).toBeVisible();
     await expect(page.locator('.rst-component[data-component="Alert"] [data-react="true"]').first()).toBeVisible();
@@ -57,7 +59,7 @@ test.describe("React page", () => {
   });
 
   test("changing preset remounts cleanly", async ({ page }) => {
-    await page.goto("/react.html?fixture=bidi-basics");
+    await page.goto("/react.html?preset=cms&fixture=bidi-basics");
     await expect(page.locator(".rst-editor")).toHaveAttribute("data-preset", "cms");
     await page.locator("[data-wb-control=preset]").selectOption("obsidian");
     await expect(page.locator(".rst-editor")).toHaveAttribute("data-preset", "obsidian");

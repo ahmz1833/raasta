@@ -14,6 +14,7 @@ import {
   type MdxComponentSpec,
   type ResolvedEditorOptions,
 } from "@raasta/core";
+import { testOptions } from "../../../../core/test/options.js";
 import { schema } from "../../schema.js";
 import type { WysiwygPluginContext } from "../contract.js";
 import { createUxPlugins, reconfigureTransaction } from "../index.js";
@@ -44,7 +45,7 @@ export interface Harness {
 }
 
 export function makeCtx(opts: EditorOptions = {}, components: MdxComponentSpec[] = []): Harness {
-  let input: EditorOptions = { locale: "fa", ...opts, components };
+  let input = testOptions({ locale: "fa", ...opts, components });
   let options = resolveOptions(input);
   const registry = createComponentRegistry(components);
   const engine = {

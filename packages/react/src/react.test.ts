@@ -93,7 +93,7 @@ describe("<RaastaEditor>", () => {
     const ref = createRef<EditorController>();
     const onModeChange = vi.fn();
     function App({ theme }: { theme: "light" | "dark" }) {
-      return createElement(RaastaEditor, { ref, theme, features: { math: true }, onModeChange, injectStyles: false });
+      return createElement(RaastaEditor, { ref, theme, mode: "wysiwyg", features: { math: true }, onModeChange, injectStyles: false });
     }
     render(createElement(App, { theme: "light" }));
     const first = ref.current!;
@@ -155,6 +155,8 @@ describe("reactComponent", () => {
         createElement(RaastaEditor, {
           defaultValue: '<Alert title="نکته">\n\nمتن\n\n</Alert>\n',
           components: specs,
+          format: "mdx",
+          mode: "wysiwyg",
           injectStyles: false,
         }),
       );

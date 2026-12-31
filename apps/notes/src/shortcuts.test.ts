@@ -13,6 +13,7 @@ test("Save requires the platform modifier with no extras", () => {
   const event = { key: "s", ctrlKey: true, altKey: false } as KeyboardEvent;
   expect(matchesShortcut(event, "save", false)).toBe(true);
   expect(matchesShortcut(event, "save", true)).toBe(false);
+  expect(matchesShortcut({ ...event, ctrlKey: false, metaKey: true }, "save", true)).toBe(true);
   expect(matchesShortcut({ ...event, shiftKey: true }, "save", false)).toBe(false);
   expect(shortcutLabel("reading", true, true)).toBe("Meta+Alt+V");
 });
