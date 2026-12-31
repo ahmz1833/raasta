@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## [0.2.0](https://github.com/ahmz1833/raasta/compare/notes-v0.1.0...notes-v0.2.0) (2026-12-31)
+
+
+### chore
+
+* **deps:** bump @fontsource-variable/roboto from 5.3.1 to 6.0.0 ([268bb00](https://github.com/ahmz1833/raasta/commit/268bb00bc347bc5742efcdb3a83967248fc0b7c1))
+
+
+### Features
+
+* **vscode:** mark the changes in a diff shown in Raasta ([b91f725](https://github.com/ahmz1833/raasta/commit/b91f7258c4248d0ea9e1a398788e4190a072c8e7))
+
+
+### Updates
+
+* update the Raasta library to 1.0.0 ([#60](https://github.com/ahmz1833/raasta/issues/60)) ([9643cda](https://github.com/ahmz1833/raasta/commit/9643cda6bf1a105e7b6776cd7fcc5c2dc89f5ac2))
+
 ## [notes-v0.1.0](https://github.com/ahmz1833/raasta/releases/tag/notes-v0.1.0) — 2026-12-25
 
 ### Features
