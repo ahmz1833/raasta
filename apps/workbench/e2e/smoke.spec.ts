@@ -47,6 +47,14 @@ test.describe("workbench harness", () => {
     expect(await getValue(page)).toBe(await page.evaluate(() => window.__raasta.fixtures["bidi-basics"]));
   });
 
+  test("URL params reach the layout options", async ({ page }) => {
+    const layout = { splitCollapseWidthPx: 600, splitRatio: 0.4, zoom: 1.2, lineSpacing: 0.9 };
+    await openWorkbench(page, {
+      params: Object.fromEntries(Object.entries(layout).map(([k, v]) => [`l.${k}`, String(v)])),
+    });
+    expect(await page.evaluate(() => window.__raasta.editor.getOptions().layout)).toMatchObject(layout);
+  });
+
   test("chrome=minimal hides all workbench chrome", async ({ page }) => {
     await openWorkbench(page, { fixture: "bidi-basics" });
     await expect(page.locator(".wb-sidebar")).toBeHidden();
@@ -67,7 +75,7 @@ test.describe("workbench harness", () => {
   });
 
   test("setOptions recreates the editor with merged options", async ({ page }) => {
-    await openWorkbench(page, { fixture: "bidi-basics" });
+    await openWorkbench(page, { preset: "typora", fixture: "bidi-basics" });
     const before = await page.evaluate(() => window.__raasta.editor);
     expect(before).toBeTruthy();
     await page.evaluate(() => window.__raasta.setOptions({ preset: "obsidian" }));

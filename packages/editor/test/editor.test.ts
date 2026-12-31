@@ -32,7 +32,7 @@ const $$ = (sel: string) => [...host.querySelectorAll<HTMLElement>(sel)];
 
 describe("shell per preset", () => {
   it("cms: full toolbar, mode switcher, status bar", () => {
-    const ed = create({ value: "# سلام\n\nمتن" });
+    const ed = create({ value: "# سلام\n\nمتن", theme: "auto" });
     const root = ed.root;
     expect(root.matches(".rst-editor[data-mode='wysiwyg'][data-preset='cms'][data-dir='ltr']")).toBe(true);
     expect(root.getAttribute("dir")).toBe("ltr");
@@ -75,7 +75,7 @@ describe("shell per preset", () => {
   });
 
   it("source-only: source mode with source/split switcher", () => {
-    const ed = create({ preset: "source-only" });
+    const ed = create({ preset: "source-only", chrome: { modeSwitcher: true } });
     expect(ed.getMode()).toBe("source");
     expect($$(".rst-mode-switch button[data-mode]").map((b) => b.dataset.mode)).toEqual(["source", "split"]);
   });
@@ -645,8 +645,8 @@ describe("commands, dialogs and assets", () => {
   });
 
   it("font options leave the host's own variables alone until they are used", () => {
-    const ed = create({ mode: "wysiwyg" });
-    const font = () => ed.root.style.getPropertyValue("--rst-content-font");
+    const ed = create({ mode: "wysiwyg", layout: { fontFamily: "" } });
+    const font =() => ed.root.style.getPropertyValue("--rst-content-font");
     ed.root.style.setProperty("--rst-content-font", "Lora");
     ed.updateOptions({ layout: { zoom: 1.5 } });
     expect(font()).toBe("Lora");

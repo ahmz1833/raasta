@@ -157,6 +157,7 @@ describe("reactComponent", () => {
           components: specs,
           format: "mdx",
           mode: "wysiwyg",
+          features: { customJsx: true },
           injectStyles: false,
         }),
       );

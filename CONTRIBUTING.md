@@ -59,8 +59,8 @@ Before making changes to packages, read [`docs/CONTRACTS.md`](./docs/CONTRACTS.m
 
 A test should fail when behavior breaks, and only then. A new default, an extra attribute or a refactoring should not change unrelated tests.
 
-- **Test what a user or a host app can observe**: the document, the rendered page, focus, events and saved data. Avoid private state, exact timings and lists of internal calls.
-- **State a default once**, in `packages/core/test/defaults.test.ts`. Other tests set the options they depend on: use `testOptions()` from `packages/core/test/options.ts` in unit tests and `openWorkbench()` in browser tests. Both spell out the common options.
+- **Test what a user or a host app can observe**: the document, the rendered page, focus, events and saved data. Avoid private state, exact delays and lists of internal calls. For example, check that a burst of edits is saved once, not that it is saved after 500 ms.
+- **State a default once**, in `packages/core/test/defaults.test.ts`, including what each preset changes. Other tests set the options they depend on: use `testOptions()` from `packages/core/test/options.ts` in unit tests and `openWorkbench()` in browser tests. Both spell out the common options of the `cms` preset. With another preset, set what the test relies on yourself.
 - **Test a rule where it lives.** `packages/core` owns the direction rules, for example, so other tests use text that is clearly Persian or clearly English.
 - **Query the parsed page instead of matching HTML strings.** Only the snapshots in `packages/renderer` compare whole markup.
 - **Use real parts**: real React, real DOM events and the real engines. Fake only what a test can't run, such as a disk that fails.

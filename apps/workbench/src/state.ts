@@ -79,6 +79,8 @@ export const BOOLEAN_CHROME = ["bubbleMenu", "slashMenu", "modeSwitcher", "statu
   keyof ChromeConfig
 >;
 
+const NUMERIC_LAYOUT = ["splitCollapseWidthPx", "splitRatio", "zoom", "lineSpacing"] as const satisfies ReadonlyArray<keyof LayoutConfig>;
+
 const DEFAULTS: WorkbenchState = {
   preset: "cms",
   mode: undefined,
@@ -147,7 +149,7 @@ export function readState(search = location.search): WorkbenchState {
     } else if (key.startsWith("l.")) {
       const name = key.slice(2);
       if (name === "toolbarOverflow") s.layout.toolbarOverflow = value as LayoutConfig["toolbarOverflow"];
-      else if (name === "splitCollapseWidthPx") s.layout.splitCollapseWidthPx = Number(value);
+      else if ((NUMERIC_LAYOUT as readonly string[]).includes(name)) (s.layout as Record<string, unknown>)[name] = Number(value);
     }
   }
   return s;

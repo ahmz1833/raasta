@@ -177,7 +177,7 @@ describe("createDiff", () => {
 
   it("folds unchanged blocks, and an opened fold stays open", () => {
     const text = [...long, "old end"].join("\n\n");
-    const view = mount(text, text.replace("old", "new"));
+    const view = mount(text, text.replace("old", "new"), { context: 2 });
     expect(view.dom.querySelectorAll(".rst-diff-row")).toHaveLength(3);
     const fold = view.dom.querySelector<HTMLElement>(".rst-diff-fold")!;
     expect(fold.textContent).toBe("7 unchanged blocks");
@@ -199,7 +199,7 @@ describe("createDiff", () => {
     view.next();
     view.setOptions({ theme: "dark" });
     expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 2 of 2");
-    expect(view.dom.querySelectorAll("[data-current]")).toHaveLength(1);
+    expect(view.dom.querySelectorAll(".rst-content [data-current]")).toHaveLength(1);
     view.setOptions({ layout: "split" });
     expect(view.previous()).toBe(1);
     view.update({ original: "a", modified: "b" });

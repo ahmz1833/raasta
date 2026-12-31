@@ -160,6 +160,8 @@ describe("bidi", () => {
   });
 
   it("respects explicit dir on raw HTML", () => {
+    expect(dirOf('<p dir="ltr">سلام</p>', "p", { format: "md" })).toBe("ltr");
+    expect(dirOf('<p dir="rtl">Hello</p>', "p", { format: "md" })).toBe("rtl");
     expect(dirOf('<div dir="ltr">سلام</div>', "div div")).toBe("ltr");
     expect(dirOf('<div dir="rtl">Hello</div>', "div div")).toBe("rtl");
   });
@@ -229,15 +231,20 @@ describe("content handling", () => {
     const body = page("> [!warning]\n> متن\n\n> [!note]- بسته\n> body", { locale: "fa" });
     const warning = body.querySelector<HTMLElement>('.rst-callout[data-callout="warning"]')!;
     expect(warning.dir).toBe("rtl");
-    expect(warning.querySelector(".rst-callout-title")!.textContent).toBe(fa["callout.warning"]);
+    const title = warning.querySelector<HTMLElement>(".rst-callout-title")!;
+    expect(title.textContent).toBe(fa["callout.warning"]);
+    expect(title.dir).toBe("rtl");
     const note = body.querySelector<HTMLDetailsElement>('details.rst-callout[data-callout="note"]')!;
     expect(note.open).toBe(false);
+    expect(note.dataset.calloutFold).toBe("-");
     expect(note.querySelector("summary.rst-callout-title")!.textContent).toBe("بسته");
   });
 
   it("leaves math as escaped TeX when math is off", () => {
     const body = page("$a<b$\n\n$$\nx\n$$", { math: false });
-    expect(body.querySelector("code.language-math")!.textContent).toBe("a<b");
+    const code = body.querySelector<HTMLElement>("code.language-math")!;
+    expect(code.textContent).toBe("a<b");
+    expect(code.dir).toBe("ltr");
     expect(body.querySelector(".katex")).toBeNull();
   });
 
@@ -320,7 +327,8 @@ describe("content handling", () => {
     const body = page(src);
     const diagram = body.querySelector<HTMLElement>(".rst-mermaid[data-rst-mermaid-id]")!;
     expect(diagram.dataset.mermaidState).toBe("pending");
-    expect(diagram.querySelector("pre code")!.textContent).toBe("graph TD\n  A --> B");
+    expect(diagram.dir).toBe("ltr");
+    expect(diagram.querySelector("pre.rst-mermaid-fallback code")!.textContent).toBe("graph TD\n  A --> B");
     expect(body.querySelector("code.language-js .tok-keyword")!.textContent).toBe("const");
 
     expect(page("```MERMAID\ngraph LR\n  X --> Y\n```").querySelector(".rst-mermaid")).not.toBeNull();
