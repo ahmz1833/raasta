@@ -6,12 +6,23 @@ import { env, mkState } from "./helpers.js";
 const pipeline = createPipeline();
 const arabic = "كتاب علي"; // Arabic kaf and yeh
 
-function paste(doc: string, features = {}) {
+function paste(doc: string, features = {}, text = arabic) {
   const s = mkState(doc, features);
-  return normalizePaste(s, s.selection.main.from, arabic, { features: env({ normalizePersianOnPaste: true, ...features }).features, pipeline });
+  return normalizePaste(s, s.selection.main.from, text, { features: env({ normalizePersianOnPaste: true, ...features }).features, pipeline });
 }
 
 describe("paste normalization", () => {
+  it("keeps keys defined elsewhere in the document and normalizes the surrounding prose", () => {
+    const definition = "[عليكم]: https://example.org/";
+    expect(paste(`${definition}\n\n‸`, {}, "[عليكم]")).toBeNull();
+    expect(paste(`‸\n\n${definition}`, {}, "كتاب [عليكم][] [كتاب][عليكم]")).toBe("کتاب [عليكم][] [کتاب][عليكم]");
+  });
+
+  it("ignores definitions in code or replaced by the paste", () => {
+    expect(paste("~~~\n[عليكم]: /url\n~~~\n\n‸", {}, "[عليكم]")).toBe("[علیکم]");
+    expect(paste("‸[عليكم]: /url‸", {}, "[عليكم]")).toBe("[علیکم]");
+  });
+
   it("normalizes Arabic letters in prose", () => {
     expect(paste("متن ‸")).toBe("کتاب علی");
   });

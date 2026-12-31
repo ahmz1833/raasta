@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { SEL, expectValue, focusEnd, getValue, openWorkbench, paste } from "./utils";
+import { SEL, expectValue, focusEnd, getValue, loadText, openWorkbench, paste, setMode } from "./utils";
 
 /** Arabic Yeh / Kaf (U+064A / U+0643) vs Persian (U+06CC / U+06A9). */
 const AR_YEH = "ي";
@@ -103,6 +103,24 @@ test.describe("paste normalization — source", () => {
     expect((await expectValue(page, (x) => x.includes("سال"))).trim()).toBe("سال 2024 و ۱۴۰۳ و ٢٠٢٤");
   });
 });
+
+for (const mode of ["source", "wysiwyg"] as const) {
+  test(`${mode} paste keeps reference links pointing to their definition`, async ({ page }) => {
+    await openWorkbench(page, { mode, params: { "f.normalizePersianOnPaste": "1" } });
+    const key = ar("علیکم");
+    const url = "https://example.org/";
+    const definition = `[${key}]: ${url}`;
+    const links = `[${key}] and [${key}][] and [Hello][${key}]`;
+    if (mode === "source") await loadText(page, definition + "\n\n");
+    await focusEnd(page, mode);
+    await paste(page, { text: mode === "source" ? links : `${links}\n\n${definition}` });
+    await expectValue(page, (value) => value.includes("Hello"));
+    await setMode(page, "split");
+    const anchors = page.locator(`${SEL.preview} a`);
+    await expect(anchors).toHaveText([key, key, "Hello"]);
+    for (const anchor of await anchors.all()) await expect(anchor).toHaveAttribute("href", url);
+  });
+}
 
 test("paste into a code island is never normalized", async ({ page }) => {
   await openWorkbench(page, { locale: "fa", mode: "wysiwyg" });
