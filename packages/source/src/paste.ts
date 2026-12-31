@@ -14,6 +14,20 @@ export interface PasteEnv {
   alive(): boolean;
 }
 
+/** Give the Markdown parser the document's reference labels without reparsing the whole document. */
+function referenceDefinitions(state: EditorState): string {
+  const definitions: string[] = [];
+  treeUpTo(state, state.doc.length).iterate({
+    enter(node) {
+      if (node.name !== "LinkReference") return;
+      if (state.selection.ranges.some((range) => range.from < node.to && range.to > node.from)) return;
+      const label = node.node.getChild("LinkLabel");
+      if (label) definitions.push(`${state.sliceDoc(label.from, label.to)}: <>`);
+    },
+  });
+  return definitions.length ? "\n\n" + definitions.join("\n") : "";
+}
+
 /** Normalized text for a paste at `pos`, or null when it must be inserted verbatim. */
 export function normalizePaste(state: EditorState, pos: number, text: string, env: Pick<PasteEnv, "features" | "pipeline">): string | null {
   if (!env.features.normalizePersianOnPaste) return null;
@@ -23,7 +37,13 @@ export function normalizePaste(state: EditorState, pos: number, text: string, en
   // Empty link destinations and URL fragments may have no syntax node yet.
   const before = line.text.slice(0, pos - line.from);
   if (/\]\(\s*<?[^\s)<>]*$|\b(?:(?:https?|ftps?):\/\/|www\.|mailto:)[^\s<>()[\]"'«»،؛]*$/i.test(before)) return null;
-  const out = normalizePastedText(text, env.pipeline, { digits: env.features.pasteDigits });
+  const options = { digits: env.features.pasteDigits };
+  const suffix = text.includes("[") && text.includes("]") ? referenceDefinitions(state) : "";
+  let out = normalizePastedText(text + suffix, env.pipeline, options);
+  if (suffix) {
+    // A malformed fragment can make the parser treat the definitions as prose.
+    out = out.endsWith(suffix) ? out.slice(0, -suffix.length) : normalizePastedText(text, env.pipeline, options);
+  }
   return out === text ? null : out;
 }
 

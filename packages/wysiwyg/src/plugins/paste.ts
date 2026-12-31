@@ -161,9 +161,10 @@ export function cleanPastedHtml(html: string): string {
 
 const MD_BLOCK = /^ {0,3}(?:#{1,6}\s+\S|>\s?\S|[-*+]\s+\S|\d{1,9}[.)]\s+\S|```|~~~|\$\$\s*$|\|.*\|\s*$|- \[[ xX]\]\s|<[A-Z][\w.]*[\s/>])/m;
 const MD_INLINE = /\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|!?\[[^\]\n]*\]\([^)\s]+(?:\s+"[^"]*")?\)|~~[^~\n]+~~|\$[^$\s][^$\n]*\$/;
+const MD_DEFINITION = /^ {0,3}\[(?:\\.|[^\[\]\\\n])+\]:\s*\S/m;
 
 export function looksLikeMarkdown(text: string): boolean {
-  return MD_BLOCK.test(text) || MD_INLINE.test(text);
+  return MD_BLOCK.test(text) || MD_INLINE.test(text) || MD_DEFINITION.test(text);
 }
 
 function isCodeEditorHtml(html: string): boolean {
