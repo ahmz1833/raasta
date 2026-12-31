@@ -111,6 +111,18 @@ function restyle(change: () => void): void {
   }
 }
 
+function watchEditorFontSize(): void {
+  // Keep the old size on the preview until restyle has measured the current position.
+  const key = "--vscode-editor-font-size";
+  const host = document.documentElement;
+  const read = () => host.style.getPropertyValue(key) || "initial";
+  root.style.setProperty(key, read());
+  new MutationObserver(() => {
+    const size = read();
+    if (size !== root.style.getPropertyValue(key)) restyle(() => root.style.setProperty(key, size));
+  }).observe(host, { attributes: true, attributeFilter: ["style"] });
+}
+
 function followLink(href: string): void {
   if (!href.startsWith("#")) return post({ type: "openLink", href });
   preview!.flush();
@@ -121,6 +133,7 @@ function start(init: PreviewInitMessage): void {
   preparePage(root, "raasta-preview", init, followLink);
   const created = createPreview(root, renderOptions(init));
   preview = created;
+  watchEditorFontSize();
   watchTheme(root, post, (theme) => {
     root.style.colorScheme = theme;
     restyle(() => created.setOptions({ theme }));

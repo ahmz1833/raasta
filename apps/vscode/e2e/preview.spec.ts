@@ -196,6 +196,31 @@ test("changing the look keeps the same part of a long document at the top", asyn
   }
 });
 
+test("changing editor.fontSize keeps the reading position inside a table row", async ({ openFolder }) => {
+  const rows = Array.from({ length: 100 }, (_, i) => `| Item ${i} | ${i} |`).join("\n");
+  const bench = await openFolder({
+    files: { "a.md": `| Item | Count |\n| --- | --- |\n${rows}\n` },
+    settings: { "editor.fontSize": 14, "raasta.zoom": 125 },
+  });
+  const view = await openPreview(bench, "a.md");
+  const row = view.frame.locator("tbody tr").nth(45);
+  const size = () => view.frame.locator(".rst-content").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const initial = await size();
+  await row.evaluate((el) => {
+    el.scrollIntoView({ block: "start" });
+    el.closest(".rst-preview")!.scrollTop += el.getBoundingClientRect().height / 2;
+  });
+  for (const fontSize of [24, 14]) {
+    await bench.configure("editor.fontSize", fontSize);
+    await expect.poll(size).toBeCloseTo((initial * fontSize) / 14, 1);
+    const fraction = await row.evaluate((el) => {
+      const { top, height } = el.getBoundingClientRect();
+      return (el.closest(".rst-preview")!.getBoundingClientRect().top - top) / height;
+    });
+    expect(fraction).toBeCloseTo(0.5, 1);
+  }
+});
+
 test("zooming from a gap between blocks keeps the next heading in view", async ({ openFolder }) => {
   const paragraph =
     "This paragraph has enough words to wrap onto extra lines when the preview zooms in from 100% to 160%, pushing its bottom further down.";
