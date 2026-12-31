@@ -3,3 +3,4 @@ LICENSE
 NOTICE
 THIRD-PARTY-NOTICES.txt
 dist-packed
+.vscode-test/

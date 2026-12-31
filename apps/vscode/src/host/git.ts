@@ -47,8 +47,9 @@ export async function headOf(
 /** Two committed versions with the older one first, or null when neither commit is based on the other. */
 export async function commitOrder(a: vscode.Uri, b: vscode.Uri): Promise<Pair<vscode.Uri> | null> {
   const refs = [refOf(a), refOf(b)] as const;
+  if (!refs[0] || !refs[1]) return null;
   const repository = (await gitApi())?.getRepository(workingFile(b));
-  if (!repository || !refs[0] || !refs[1]) return null;
+  if (!repository) return null;
   try {
     const [x, y] = await Promise.all([repository.getCommit(refs[0]), repository.getCommit(refs[1])]);
     if (x.hash === y.hash) return null;
