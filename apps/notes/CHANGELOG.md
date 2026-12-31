@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## [0.2.0](https://github.com/ahmz1833/raasta/compare/notes-v0.1.0...notes-v0.2.0) (2026-12-31)
+
+### Fixes
+
+- In mixed Persian and English text, the left and right arrow keys now follow wrapped lines in order, even when a word spans two lines. Hold Shift to select text along the same path.
+- In split view, clicking a link such as `#install` in the preview now scrolls to the heading in the same note.
+
+### Updates
+
+- Notes now uses [Raasta 1.0.0](https://github.com/ahmz1833/raasta/releases/tag/v1.0.0).
+- Updated the packages for nine built-in fonts, including Vazirmatn, Estedad, Parastoo and Roboto.
+
 ## [notes-v0.1.0](https://github.com/ahmz1833/raasta/releases/tag/notes-v0.1.0) — 2026-12-25
 
 ### Features
