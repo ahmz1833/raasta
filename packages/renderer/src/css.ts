@@ -1,3 +1,4 @@
+import { calloutCss } from "./callout-style.js";
 import { codeTokenCss } from "@raasta/core/code";
 import { DIFF_CSS } from "./diff-css.js";
 import { codeCopyCss } from "./code-copy.js";
@@ -153,7 +154,6 @@ ${listMarkerCss(".rst-content")}
   content: ""; inline-size: 1.05em; block-size: 1.05em; flex: none;
   background: currentColor;
   -webkit-mask: var(--_icon) center / contain no-repeat; mask: var(--_icon) center / contain no-repeat;
-  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
 }
 .rst-content summary.rst-callout-title { cursor: pointer; list-style: none; }
 .rst-content summary.rst-callout-title::-webkit-details-marker { display: none; }
@@ -184,18 +184,7 @@ ${listMarkerCss(".rst-content")}
 }
 .rst-content .rst-callout-body > :first-child { margin-block-start: 0; }
 .rst-content .rst-callout-body > :last-child { margin-block-end: 0; }
-.rst-content .rst-callout:is([data-callout="tip"], [data-callout="hint"], [data-callout="success"], [data-callout="check"], [data-callout="done"]) { --_c: var(--rst-success, #2f9e44); }
-.rst-content .rst-callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"]) { --_c: var(--rst-warning, #e8590c); }
-.rst-content .rst-callout:is([data-callout="danger"], [data-callout="error"], [data-callout="bug"], [data-callout="failure"], [data-callout="fail"]) { --_c: var(--rst-danger, #e03131); }
-.rst-content .rst-callout:is([data-callout="important"], [data-callout="abstract"], [data-callout="summary"], [data-callout="example"]) { --_c: #7048e8; }
-.rst-content .rst-callout:is([data-callout="quote"], [data-callout="cite"]) { --_c: var(--rst-fg-muted, #868e96); }
-.rst-content .rst-callout:is([data-callout="question"], [data-callout="faq"], [data-callout="help"]) { --_c: #f08c00; }
-.rst-content .rst-callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="danger"], [data-callout="error"]) .rst-callout-title::before {
-  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 20h20L12 3z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E");
-}
-.rst-content .rst-callout:is([data-callout="tip"], [data-callout="hint"]) .rst-callout-title::before {
-  --_icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z'/%3E%3C/svg%3E");
-}
+${calloutCss}
 
 /* code */
 .rst-content .rst-code-block, .rst-content pre {

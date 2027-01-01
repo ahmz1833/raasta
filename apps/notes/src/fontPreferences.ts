@@ -29,6 +29,7 @@ interface BuiltInFace {
 }
 
 interface StoredBuiltIn {
+  version?: string;
   id: BuiltInFontId;
   faces: BuiltInFace[];
 }
@@ -112,18 +113,25 @@ function decodeBuiltIn(id: BuiltInFontId, faces: BuiltInFace[]) {
 
 async function loadBuiltIn(id: BuiltInFontId): Promise<FontFace[]> {
   const cached = await db.builtIns.get(id);
-  if (cached) return decodeBuiltIn(id, cached.faces);
+  // Keep old offline copies usable until the standard Parastoo faces can be downloaded.
+  const version = id === "parastoo" ? "2.0.1" : undefined;
+  if (cached && cached.version === version) return decodeBuiltIn(id, cached.faces);
 
-  const faces = await Promise.all(
-    BUILT_IN_FONTS[id].faces.map(async ({ url, ...descriptors }) => {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Could not download ${url}`);
-      return { ...descriptors, data: await response.arrayBuffer() };
-    }),
-  );
-  const decoded = await decodeBuiltIn(id, faces);
-  await db.builtIns.put({ id, faces });
-  return decoded;
+  try {
+    const faces = await Promise.all(
+      BUILT_IN_FONTS[id].faces.map(async ({ url, ...descriptors }) => {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Could not download ${url}`);
+        return { ...descriptors, data: await response.arrayBuffer() };
+      }),
+    );
+    const decoded = await decodeBuiltIn(id, faces);
+    await db.builtIns.put({ id, faces, version });
+    return decoded;
+  } catch (error) {
+    if (cached) return decodeBuiltIn(id, cached.faces);
+    throw error;
+  }
 }
 
 export async function loadFont(entry: FontEntry): Promise<FontFace[]> {

@@ -17,8 +17,18 @@ export default defineConfig({
     ...(process.env.RAASTA_E2E ? { hmr: false, watch: null } : {}),
   },
   optimizeDeps: {
+    // Discover lazy dependencies at startup so the first export does not reload the editor.
+    include: ["@raasta/export > pdfjs-dist", "@raasta/export > @myriaddreamin/typst-ts-web-compiler"],
     // Let workspace sources be transformed on the fly instead of pre-bundled.
-    exclude: ["@raasta/core", "@raasta/editor", "@raasta/react", "@raasta/renderer", "@raasta/source", "@raasta/wysiwyg"],
+    exclude: [
+      "@raasta/core",
+      "@raasta/editor",
+      "@raasta/export",
+      "@raasta/react",
+      "@raasta/renderer",
+      "@raasta/source",
+      "@raasta/wysiwyg",
+    ],
   },
   build: {
     outDir: "dist",

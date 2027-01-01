@@ -506,3 +506,24 @@ describe("symbols attached to a word of the other direction", () => {
     expect(JSON.stringify(tree)).toBe(before);
   });
 });
+
+it("allows a static renderer to handle registered components inside out after sanitization", () => {
+  const render = vi.fn(() => "fallback");
+  const components: MdxComponentSpec[] = [
+    { name: "Panel", kind: "flow", hasChildren: true, render },
+    { name: "Chip", kind: "text", hasChildren: false, render },
+  ];
+  const input = '<Panel>\n\nText <Chip label="OK" />\n\n<script>bad()</script>\n\n</Panel>\n\n<Missing />\n\n<div data-component="Panel">Other</div>';
+  const handled: string[] = [];
+  const tree = toHast(input, { components }, (node, spec, props) => {
+    handled.push(spec.name);
+    expect(JSON.stringify(node)).not.toContain("bad()");
+    if (spec.name === "Chip") expect(props.label).toBe("OK");
+    return true;
+  });
+  expect(handled).toEqual(["Chip", "Panel"]);
+  expect(render).not.toHaveBeenCalled();
+  expect(JSON.stringify(tree)).toContain("Text");
+  toHast(input, { components }, () => false);
+  expect(render).toHaveBeenCalledTimes(2);
+});

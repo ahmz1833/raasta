@@ -170,7 +170,7 @@ export const fixtures: FixtureMeta[] = [
     id: "md-literals",
     title: "Literal braces and < (plain .md)",
     description:
-      "Plain Markdown full of `{braces}`, `{{templates}}`, `a < b`, `<3` and angle-bracket autolinks — all ordinary text in .md but syntax errors in MDX. Must produce no diagnostics in md mode.",
+      "Plain Markdown with literal braces, comparisons, ASCII symbols and autolinks. It should parse without diagnostics in .md mode and surface syntax errors in MDX mode.",
     tags: ["md", "escaping"],
     expectsErrors: false,
     format: "md",

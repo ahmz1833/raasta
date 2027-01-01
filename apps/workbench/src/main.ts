@@ -14,6 +14,8 @@ import type {
   ToolbarOverflow,
   ToolbarVariant,
 } from "@raasta/core";
+import { mountExportButton } from "@raasta/export";
+import { exportFonts } from "./export-fonts";
 import { createMockAssets } from "./assets";
 import { sampleComponents } from "./components";
 import { fixtureFormat, fixtureList, fixtureSources } from "./fixtures";
@@ -44,6 +46,7 @@ const appEl = document.getElementById("wb-app")!;
 
 let createEditor: CreateEditor | null = null;
 let editor: EditorController | null = null;
+let exportButton: ReturnType<typeof mountExportButton> | undefined;
 /** Options merged in through `__raasta.setOptions` (tests / advanced repro). */
 let extraOptions: Partial<EditorOptions> = {};
 const syncers: Array<() => void> = [];
@@ -230,6 +233,7 @@ function currentValue(): string {
 function mountEditor(value: string): EditorController {
   if (!createEditor) throw new Error("@raasta/editor is not loaded");
   if (editor) {
+    exportButton?.destroy();
     inspector.detach();
     try {
       editor.destroy();
@@ -242,6 +246,9 @@ function mountEditor(value: string): EditorController {
   errorBox.hidden = true;
   const instance = createEditor(editorHost, buildOptions(value));
   editor = instance;
+  const action = new URLSearchParams(location.search).get("export") === "download" ? "download" : "preview";
+  exportButton = mountExportButton(header, { editor: instance, fonts: exportFonts }, { action });
+  exportButton.button.classList.add("wb-btn", "wb-btn--primary");
   inspector.attach(instance);
   inspector.log("ready", { preset: state.preset, mode: instance.getMode() });
   instance.on("modeChange", ({ mode }) => {

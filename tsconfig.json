@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "packages/renderer" },
+    { "path": "packages/export" },
     { "path": "packages/source" },
     { "path": "packages/wysiwyg" },
     { "path": "packages/editor" },

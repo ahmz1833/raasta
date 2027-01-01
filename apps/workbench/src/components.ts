@@ -1,3 +1,4 @@
+import type { PdfComponentSpec } from "@raasta/export";
 import type { ComponentRenderContext, MdxComponentSpec, PropValue } from "@raasta/core";
 
 /**
@@ -36,7 +37,7 @@ const BADGE_COLORS: Record<string, string> = {
   gray: "#4b5563",
 };
 
-export const ALERT: MdxComponentSpec = {
+export const ALERT: PdfComponentSpec = {
   name: "Alert",
   kind: "flow",
   hasChildren: true,
@@ -47,6 +48,10 @@ export const ALERT: MdxComponentSpec = {
     type: { type: "enum", options: ["info", "warning", "danger"], default: "info", label: { en: "Type", fa: "نوع" } },
     title: { type: "string", dir: "auto", label: { en: "Title", fa: "عنوان" } },
   },
+  pdf(props) {
+    const icon = props.type === "danger" || props.type === "warning" ? props.type : "info";
+    return { kind: "panel", title: str(props.title), icon, accent: ALERT_COLORS[icon]!.border };
+  },
   render(ctx: ComponentRenderContext) {
     const type = str(ctx.props.type, "info");
     const c = ALERT_COLORS[type] ?? ALERT_COLORS.info!;
@@ -55,13 +60,16 @@ export const ALERT: MdxComponentSpec = {
       "div",
       `border-inline-start: 4px solid ${c.border}; background: ${c.bg}; padding: .6em .9em; border-radius: 6px; margin: .4em 0;`,
       { "data-wb-component": "Alert", "data-type": type, role: "note" },
-      ...(title ? [h("div", "font-weight: 700; margin-bottom: .25em;", { dir: "auto" }, `${c.icon} ${title}`)] : []),
+      ...(title
+        ? [h("div", "font-weight: 700; margin-bottom: .25em;", { dir: "auto" },
+            h("span", "margin-inline: .15em;", { dir: "ltr", "aria-hidden": "true" }, c.icon), " ", title)]
+        : []),
       slot(),
     );
   },
 };
 
-export const VIDEO: MdxComponentSpec = {
+export const VIDEO: PdfComponentSpec = {
   name: "Video",
   kind: "flow",
   hasChildren: false,
@@ -69,6 +77,9 @@ export const VIDEO: MdxComponentSpec = {
   props: {
     src: { type: "url", required: true, label: { en: "Source URL", fa: "نشانی" }, dir: "ltr" },
     title: { type: "string", dir: "auto", label: { en: "Title", fa: "عنوان" } },
+  },
+  pdf(props) {
+    return { kind: "video", src: str(props.src), title: str(props.title) };
   },
   render(ctx) {
     const src = str(ctx.props.src);
@@ -85,12 +96,15 @@ export const VIDEO: MdxComponentSpec = {
   },
 };
 
-export const TABS: MdxComponentSpec = {
+export const TABS: PdfComponentSpec = {
   name: "Tabs",
   kind: "flow",
   hasChildren: true,
   label: { en: "Tabs", fa: "زبانه‌ها" },
   defaultChildren: '<Tab label="اول">\n\nمحتوای زبانهٔ اول\n\n</Tab>',
+  pdf() {
+    return { kind: "group", title: "Tabs" };
+  },
   render() {
     return h(
       "div",
@@ -102,12 +116,15 @@ export const TABS: MdxComponentSpec = {
   },
 };
 
-export const TAB: MdxComponentSpec = {
+export const TAB: PdfComponentSpec = {
   name: "Tab",
   kind: "flow",
   hasChildren: true,
   label: { en: "Tab", fa: "زبانه" },
   props: { label: { type: "string", required: true, dir: "auto", label: { en: "Label", fa: "برچسب" } } },
+  pdf(props) {
+    return { kind: "panel", title: str(props.label, "…"), accent: "#6366f1", edge: "top" };
+  },
   render(ctx) {
     return h(
       "div",
@@ -119,7 +136,7 @@ export const TAB: MdxComponentSpec = {
   },
 };
 
-export const FIGURE: MdxComponentSpec = {
+export const FIGURE: PdfComponentSpec = {
   name: "Figure",
   kind: "flow",
   hasChildren: true,
@@ -127,6 +144,9 @@ export const FIGURE: MdxComponentSpec = {
   props: {
     src: { type: "url", dir: "ltr", label: { en: "Image URL", fa: "نشانی تصویر" } },
     caption: { type: "string", dir: "auto", label: { en: "Caption", fa: "زیرنویس" } },
+  },
+  pdf(props) {
+    return { kind: "figure", src: str(props.src), caption: str(props.caption) };
   },
   render(ctx) {
     const src = str(ctx.props.src);
@@ -145,7 +165,7 @@ export const FIGURE: MdxComponentSpec = {
   },
 };
 
-export const BADGE: MdxComponentSpec = {
+export const BADGE: PdfComponentSpec = {
   name: "Badge",
   kind: "text",
   hasChildren: true,
@@ -153,6 +173,9 @@ export const BADGE: MdxComponentSpec = {
   defaultChildren: "جدید",
   props: {
     color: { type: "enum", options: ["green", "red", "blue", "gray"], default: "gray", label: { en: "Color", fa: "رنگ" } },
+  },
+  pdf(props) {
+    return { kind: "badge", color: BADGE_COLORS[str(props.color, "gray")] ?? BADGE_COLORS.gray! };
   },
   render(ctx) {
     const color = BADGE_COLORS[str(ctx.props.color, "gray")] ?? BADGE_COLORS.gray!;

@@ -125,3 +125,12 @@ test("justification is opt-in, updates live and leaves source, headings and cell
   await expect(paragraphs.last()).not.toHaveCSS("text-align", "justify");
   expect(await getValue(page)).toBe(doc);
 });
+
+test("decorative icons do not determine the direction of alert titles", async ({ page }) => {
+  await page.route("https://example.com/**", (route) => route.abort());
+  await openWorkbench(page, { mode: "split", fixture: "jsx-components", width: 1120 });
+  const title = page.locator(SEL.preview + ' [data-wb-component="Alert"] > div:first-child').first();
+  await expect(title).toHaveCSS("direction", "rtl");
+  await loadText(page, '<Alert type="info" title="Note">\n\nBody\n\n</Alert>');
+  await expect(title).toHaveCSS("direction", "ltr");
+});

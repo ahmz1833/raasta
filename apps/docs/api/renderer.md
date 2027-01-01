@@ -6,7 +6,7 @@ From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) 
 | ----------------------------------------- | ------------------------------------------------------------------------------------- |
 | `renderToHtml(input, options?)`           | An HTML string. Needs no browser                                                      |
 | `renderToDom(input, options?, document?)` | A `DocumentFragment` with diagrams and components                                     |
-| `toHast(input, options?)`                 | The sanitized [hast](https://github.com/syntax-tree/hast) tree                        |
+| `toHast(input, options?, handleComponent?)` | The sanitized [hast](https://github.com/syntax-tree/hast) tree                        |
 | `createPreview(element, options?)`        | A preview you can update                                                              |
 | `renderDiffToHtml(input, options?)`       | [Changes between two documents](#changes) as an HTML string                           |
 | `createDiff(element, options?)`           | A view of the changes, with a toolbar                                                 |
@@ -14,6 +14,10 @@ From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) 
 | `scrollToAnchor(view, href)`              | Scroll to a matching ID or heading                                                    |
 | `findHeading(headings, href, text)`       | Match a fragment using the text of each heading                                       |
 | `bindPreviewLinks(view, open)`            | Follow fragments locally and send other links to the host. Returns a cleanup function |
+
+The optional `handleComponent(element, spec, props)` runs after sanitization for registered components, children first. Return `true` to retain the children for a custom output format or `false` to use normal HTML rendering.
+
+`calloutAppearance(kind)` returns the color variant name and SVG icon for a callout so other output formats can reuse them.
 
 ## Options
 

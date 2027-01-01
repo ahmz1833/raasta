@@ -21,9 +21,9 @@ import licenseVazirmatn from "@fontsource-variable/vazirmatn/LICENSE?url&no-inli
 import vazirmatnArabicWghtNormal from "@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2?url&no-inline";
 import licenseEstedad from "@fontsource-variable/estedad/LICENSE?url&no-inline";
 import estedadArabicWghtNormal from "@fontsource-variable/estedad/files/estedad-arabic-wght-normal.woff2?url&no-inline";
-import licenseParastoo from "@fontsource/parastoo/LICENSE?url&no-inline";
-import parastooArabic400Normal from "@fontsource/parastoo/files/parastoo-arabic-400-normal.woff2?url&no-inline";
-import parastooArabic700Normal from "@fontsource/parastoo/files/parastoo-arabic-700-normal.woff2?url&no-inline";
+import licenseParastoo from "parastoo-font/LICENSE?url&no-inline";
+import parastooArabic400Normal from "parastoo-font/dist/Parastoo.woff2?url&no-inline";
+import parastooArabic700Normal from "parastoo-font/dist/Parastoo-Bold.woff2?url&no-inline";
 import licenseSourceSerif4 from "@fontsource-variable/source-serif-4/LICENSE?url&no-inline";
 import sourceSerif4LatinExtWghtNormal from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-ext-wght-normal.woff2?url&no-inline";
 import sourceSerif4LatinWghtNormal from "@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url&no-inline";

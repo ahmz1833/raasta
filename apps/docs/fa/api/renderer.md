@@ -6,7 +6,7 @@
 | ----------------------------------------- | ------------------------------------------------------------------------------------- |
 | `renderToHtml(input, options?)`           | یک رشتهٔ HTML. به مرورگر نیاز ندارد                                                    |
 | `renderToDom(input, options?, document?)` | یک `DocumentFragment` با نمودارها و کامپوننت‌ها                                       |
-| `toHast(input, options?)`                 | درخت [hast](https://github.com/syntax-tree/hast) پاکسازی‌شده                          |
+| `toHast(input, options?, handleComponent?)` | درخت [hast](https://github.com/syntax-tree/hast) پاکسازی‌شده                          |
 | `createPreview(element, options?)`        | پیش‌نمایشی که می‌توانید به‌روزش کنید                                                  |
 | `renderDiffToHtml(input, options?)`       | [تغییرات بین دو سند](#changes) به شکل رشتهٔ HTML                                       |
 | `createDiff(element, options?)`           | نمایی از تغییرات، همراه با نوار ابزار                                                 |
@@ -14,6 +14,10 @@
 | `scrollToAnchor(view, href)`              | رفتن به شناسه یا عنوان مقصد پیوند                                                     |
 | `findHeading(headings, href, text)`       | یافتن سرفصل با متن هر مورد و پیوند                                                    |
 | `bindPreviewLinks(view, open)`            | پیوندهای داخلی را دنبال می‌کند و بقیه را به برنامه می‌سپارد. خروجی تابع لغو اتصال است |
+
+تابع اختیاری `handleComponent(element, spec, props)` پس از پاکسازی، برای کامپوننت‌های ثبت‌شده از درونی‌ترین کامپوننت به بیرونی‌ترین فراخوانی می‌شود. با برگرداندن `true` فرزندان را برای خروجی سفارشی نگه دارید. با `false` رندر معمول HTML اجرا می‌شود.
+
+`calloutAppearance(kind)` نام گونهٔ رنگ و آیکون SVG فراخوان را برای استفاده در خروجی‌های دیگر برمی‌گرداند.
 
 ## گزینه‌ها {#options}
 
