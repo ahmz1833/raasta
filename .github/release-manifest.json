@@ -1,5 +1,5 @@
 {
-  "packages": "1.0.0",
+  "packages": "1.0.1",
   "apps/vscode": "1.0.0",
   "apps/notes": "0.2.0"
 }
