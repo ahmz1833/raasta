@@ -1,5 +1,6 @@
 import { detectDirection, pipelineOptionsFrom } from "@raasta/core";
 import { calloutAppearance, findHeading, isSafeUrl, toHast } from "@raasta/renderer";
+import { measureCodeTokens, type CodeRun } from "./code.js";
 import { diagram } from "./graphics.js";
 import { equation } from "./math.js";
 import type { ExportSource, ExportStyle, PdfComponent, PdfComponentSpec, PdfOptions } from "./index.js";
@@ -66,8 +67,21 @@ export async function prepareDocument(
   const files = new Map<number, string>();
   const graphics = new Map<Node, string>();
   const figures = new Map<Element, Element>();
-  const strings: string[] = [];
-  const literal = (value: string) => `d.at(${strings.push(value) - 1})`;
+  const data: (string | CodeRun[])[] = [];
+  const literal = (value: string | CodeRun[]) => `d.at(${data.push(value) - 1})`;
+  const tokens = new Set<string>();
+  function codeRuns(pre: Element): CodeRun[] {
+    const code = pre.children[0];
+    const parts =
+      code?.type === "element" && code.tagName === "code" && pre.children.length === 1 ? code.children : pre.children;
+    return parts.map((part, i) => {
+      const classes = part.type === "element" ? part.properties.className : undefined;
+      const token = Array.isArray(classes) ? classes.filter((c) => String(c).startsWith("tok-")).join(" ") : "";
+      if (token) tokens.add(token);
+      const text = plain(part);
+      return { token, text: i === parts.length - 1 ? text.replace(/\n$/, "") : text };
+    });
+  }
   function find(node: Node, name: string): Element | undefined {
     if (node.type !== "element") return;
     if (node.tagName === name) return node;
@@ -131,7 +145,9 @@ export async function prepareDocument(
       const display = mermaid || node.tagName === "div";
       const source = plain(annotation ?? node);
       try {
-        const image = math ? await equation(source, display, style) : await diagram(source, style);
+        const image = math
+          ? await equation(source, display, style)
+          : await diagram(source, style, settings.mermaidStyle);
         const file = images.push(image.bytes) - 1;
         const figure = `image("${file}.png",width: calc.min(size.width,${image.width}pt),alt:${literal(source)})`;
         graphics.set(
@@ -276,7 +292,7 @@ export async function prepareDocument(
       case "blockquote":
         return `#section(m.quote)[${content()}]\n`;
       case "pre":
-        return `#codeblock(${literal(plain(node).trimEnd())})\n`;
+        return `#codeblock(${literal(codeRuns(node))})\n`;
       case "kbd":
         return `\u200e#inlinecode(${literal(plain(node))})\u200e`;
       case "code":
@@ -315,7 +331,8 @@ export async function prepareDocument(
   };
   return {
     body: tree.children.map(render).join(""),
-    strings,
+    data,
+    tokens: measureCodeTokens(source, style.mode, tokens),
     images: images.map((bytes, i) => ({ name: files.get(i) ?? i + ".png", bytes })),
   };
 }

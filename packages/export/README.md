@@ -37,6 +37,8 @@ Page numbers default to enabled, centered, `full` and `auto`. Auto uses Raasta�
 
 ## Rich content
 
+Fenced code uses the renderer’s existing highlighted spans and reads their styles from the preview CSS for the export theme. Host overrides such as `--rst-syntax-function` apply to selectable PDF text. Unrecognized languages remain plain code. Mermaid diagrams use the editor’s `mermaidStyle` with the light or dark variant selected for the PDF.
+
 Callouts use the renderer’s icons and the preview’s colors. Folded callouts expand so the PDF includes their contents. Nested lists inherit marker shapes at each depth. Footnotes appear once on each page that cites them. The note’s own text determines its direction and whether its marker uses Persian or English digits.
 
 For custom MDX, register a `PdfComponentSpec` with your editor. Its `pdf(props)` method returns a static layout for the sanitized content. Supported kinds are `panel`, `group`, `badge`, `figure` and `video`. The workbench uses them for alerts, tabs, badges, figures and video links. Figure images use the same image resolver as Markdown. Missing images fall back to the caption and source. Document expressions are never executed.

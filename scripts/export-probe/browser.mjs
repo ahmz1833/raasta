@@ -207,6 +207,7 @@ for (const type of [chromium, firefox]) {
     assert.equal(await spacing.inputValue(), "1");
     await page.evaluate(() => window.test.embed.destroy());
     assert.equal(await page.locator(".rst-export").count(), 0);
+    await checkCodeAndDiagrams(page, type.name());
     await checkListMarkers(page, type.name());
     await checkSpacing(page, "split");
     await checkSpacing(page, "wysiwyg");
@@ -457,4 +458,106 @@ async function checkRichContent(name, bytes) {
   } finally {
     await task.destroy();
   }
+}
+
+async function checkCodeAndDiagrams(page, browser) {
+  const results = await page.evaluate(async () => {
+    const { api } = window.test;
+    const { createEditor } = await import("/editor.js");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const value = [
+      "~~~ts{1}",
+      "const result = client.fetch(user.id) ?? null;",
+      "/* first",
+      "second */",
+      "~~~",
+      "",
+      "~~~unknown",
+      "<tag>#literal</tag>",
+      "~~~",
+      "",
+      "~~~mermaid",
+      "flowchart LR",
+      "  A[Source] --> B[Preview]",
+      "~~~",
+    ].join("\n");
+    const editor = createEditor(host, { value, format: "md", mode: "split", theme: "light" });
+    try {
+      const samples = [];
+      for (const [mode, mermaidStyle] of [
+        ["light", "default"],
+        ["light", "redux-color"],
+        ["dark", "neo"],
+      ]) {
+        editor.updateOptions({ theme: mode, mermaidStyle });
+        editor.root.style.setProperty("--rst-syntax-function", "#a548cd");
+        const code = editor.root.querySelector(".rst-preview pre code.language-ts");
+        const colors = {};
+        for (const name of ["keyword", "function", "propertyName", "operator", "null", "comment"]) {
+          const span = code.querySelector(".tok-" + name);
+          const word = span.textContent.split("\n")[0];
+          const rgb = getComputedStyle(span).color.match(/\d+/g);
+          colors[word] = "#" + rgb.map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+        }
+        const result = await api.exportPdf({ editor }, { mode });
+        samples.push({
+          colors,
+          bytes: result.bytes.toBase64(),
+          warnings: result.warnings,
+          unchanged: value === editor.getValue(),
+        });
+      }
+      return samples;
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
+  });
+  const diagrams = [];
+  assert.notEqual(results[0].colors.const, results[2].colors.const);
+  for (const [i, result] of results.entries()) {
+    assert.ok(result.unchanged);
+    assert.deepEqual(result.warnings, []);
+    assert.equal(result.colors.fetch, "#a548cd");
+    const bytes = Buffer.from(result.bytes, "base64");
+    await writeFile(output + "/" + browser + "-syntax-" + i + ".pdf", bytes);
+    const task = getDocument({ data: new Uint8Array(bytes) });
+    try {
+      const pdf = await task.promise;
+      const sheet = await pdf.getPage(1);
+      const ops = await sheet.getOperatorList();
+      const runs = [];
+      let fill;
+      for (const [idx, op] of ops.fnArray.entries()) {
+        const args = ops.argsArray[idx];
+        if (op === OPS.setFillRGBColor) fill = args[0];
+        if (op === OPS.showText) {
+          const text = args[0].map((g) => g.unicode).join("");
+          if (runs.at(-1)?.fill === fill && runs.length) runs.at(-1).text += text;
+          else runs.push({ fill, text });
+        }
+        if (op === OPS.paintImageXObject) {
+          const image = await new Promise((resolve) => sheet.objs.get(args[0], resolve));
+          diagrams.push(image.data);
+        }
+      }
+      for (const [word, color] of Object.entries(result.colors)) {
+        assert.ok(
+          runs.some((run) => run.fill === color && run.text.includes(word)),
+          "Missing PDF token " + word + " in " + color,
+        );
+      }
+      assert.ok(
+        runs
+          .map((run) => run.text)
+          .join("")
+          .includes("<tag>#literal</tag>"),
+      );
+    } finally {
+      await task.destroy();
+    }
+  }
+  assert.equal(diagrams.length, 3);
+  assert.ok(!Buffer.from(diagrams[0]).equals(Buffer.from(diagrams[1])), "Diagram style should affect the saved PDF");
 }

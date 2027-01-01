@@ -1,3 +1,4 @@
+import type { MermaidStyle } from "@raasta/core";
 import { renderMermaidSvg, sanitizeMermaidSvg } from "@raasta/renderer";
 import type { ExportStyle } from "./index.js";
 
@@ -18,8 +19,11 @@ export async function raster(svg: string, width: number, height: number) {
   return { bytes: new Uint8Array(await blob.arrayBuffer()), width: width * 0.75 };
 }
 
-export async function diagram(code: string, style: ExportStyle) {
-  const svg = sanitizeMermaidSvg(await renderMermaidSvg(code, { theme: style.mode, fontFamily: style.font }), document);
+export async function diagram(code: string, style: ExportStyle, mermaidStyle: MermaidStyle) {
+  const svg = sanitizeMermaidSvg(
+    await renderMermaidSvg(code, { theme: style.mode, mermaidStyle, fontFamily: style.font }),
+    document,
+  );
   if (!svg) throw new Error("Invalid diagram");
   const { width, height } = svg.viewBox.baseVal;
   if (!width || !height) throw new Error("Missing view box");

@@ -21,16 +21,9 @@ export function capturePreviewStyle(
   };
   const points = (value: string) => parseFloat(value) * 0.75;
   const size = points(body.fontSize);
-  const paint = root.ownerDocument.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const theme = mode ?? (body.colorScheme === "dark" ? "dark" : "light");
   const token = (key: string, fallback: string) => body.getPropertyValue("--rst-" + key).trim() || fallback;
-  function color(value: string) {
-    paint.clearRect(0, 0, 1, 1);
-    paint.fillStyle = value;
-    paint.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
-    return "#" + [r, g, b, ...(a === 255 ? [] : [a])].map((channel) => channel!.toString(16).padStart(2, "0")).join("");
-  }
+  const color = colorReader(root.ownerDocument);
   const families = (value: string) =>
     value.split(",").map((s) =>
       s
@@ -80,5 +73,16 @@ export function capturePreviewStyle(
       color: color(grid?.borderTopColor ?? token("border", "#d8dee4")),
     },
     stripes: !!row && row.backgroundColor !== "rgba(0, 0, 0, 0)",
+  };
+}
+
+export function colorReader(doc: Document) {
+  const paint = doc.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  return function color(value: string) {
+    paint.clearRect(0, 0, 1, 1);
+    paint.fillStyle = value;
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = paint.getImageData(0, 0, 1, 1).data;
+    return "#" + [r, g, b, ...(a === 255 ? [] : [a])].map((channel) => channel!.toString(16).padStart(2, "0")).join("");
   };
 }

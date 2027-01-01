@@ -51,7 +51,7 @@ export async function renderPdf(source: ExportSource, options: PdfOptions): Prom
     ready = undefined;
     throw error;
   });
-  const [, files, { body, strings, images }] = await Promise.all([
+  const [, files, { body, data, tokens, images }] = await Promise.all([
     ready,
     Promise.all(names.flatMap((name) => fontUrls(source, name).map((url) => loadFont(url, name)))),
     prepared,
@@ -66,7 +66,8 @@ export async function renderPdf(source: ExportSource, options: PdfOptions): Prom
     }
     images.forEach(({ name, bytes }) => compiler.map_shadow("/" + name, bytes));
     map("style", style);
-    map("text", strings);
+    map("text", data);
+    map("tokens", tokens);
     map("numbers", []);
     compiler.add_source("/main.typ", template + body);
     const pages = JSON.parse(compiler.query("/main.typ", null, "metadata", "value"))[0] as number;

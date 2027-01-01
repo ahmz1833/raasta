@@ -52,7 +52,8 @@ export const template = `
   section(b, it.body, leading: leading, stick: true, stroke: rule)
 }
 #show link: set text(fill: rgb(s.accent))
-#let mono(body) = text(font: (s.codeFont, s.font), size: s.codeScale * 1em, dir: ltr, body)
+#let mono(body) = text(font: (s.codeFont, s.font), size: s.codeScale * 1em, dir: ltr,
+  ligatures: false, features: ("calt": 0), body)
 #let inlinecode(body) = box(baseline: (s.codeScale * 0.2 + 0.12) * 1em,
   inset: (x: 0.28em, y: 0.12em), radius: 0.25em, fill: rgb(s.codeBackground),
   text(top-edge: 0.8em, bottom-edge: -0.2em, mono(body)))
@@ -138,7 +139,21 @@ export const template = `
       align(center, text(size: 0.85em, dir: if caption-rtl { rtl } else { ltr }, fill: rgb(s.ink).transparentize(25%), caption))
     }
   })
-#let codeblock(body) = {
+#let tokens = json("tokens.json")
+#let codeblock(runs) = {
+  let body = {
+    for run in runs {
+      let token = tokens.at(run.token, default: none)
+      if token == none {
+        text(run.text)
+      } else {
+        let part = text(fill: if token.color == none { rgb(s.ink) } else { rgb(token.color) },
+          style: if token.italic { "italic" } else { "normal" },
+          weight: if token.bold { "bold" } else { "regular" }, run.text)
+        if token.underline { underline(part) } else { part }
+      }
+    }
+  }
   let leading = (m.code.lineHeight - 1) * s.codeScale * unit
   set par(leading: leading)
   set align(left)
