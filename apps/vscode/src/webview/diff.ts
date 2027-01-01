@@ -17,6 +17,7 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let diff: DiffHandle | null = null;
+let justified = false;
 /** Set when another page shows the other half. */
 let sync: ScrollSync | null = null;
 const notice = document.createElement("p");
@@ -63,6 +64,7 @@ function start(init: DiffInitMessage): void {
   preparePage(root, "raasta-diff", init, (href) =>
     href.startsWith("#") ? scrollToAnchor(diff!.dom, href) : post({ type: "openLink", href }),
   );
+  justified = init.view.justifyParagraphs;
   const created = createDiff(root, {
     ...renderOptions(init),
     layout: init.layout,
@@ -94,7 +96,12 @@ window.addEventListener("message", ({ data }: MessageEvent<DiffMessage>) => {
       root.lang = data.locale;
       return diff.setOptions({ locale: data.locale });
     case "view":
-      return applyView(root, data.view);
+      applyView(root, data.view);
+      if (data.view.justifyParagraphs !== justified) {
+        justified = data.view.justifyParagraphs;
+        diff.setOptions({ justifyParagraphs: justified });
+      }
+      return;
     case "scroll":
       return sync?.scrollTo(data.position);
     case "layout":

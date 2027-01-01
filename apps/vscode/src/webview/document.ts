@@ -35,6 +35,7 @@ export const renderOptions = (init: DocumentPage): RenderOptions => ({
   // Valid in the user's own files. Raasta shows such code as text and never runs it.
   pipeline: { allowEsm: true, allowExpressions: true },
   locale: init.locale,
+  justifyParagraphs: init.view.justifyParagraphs,
   theme: themeKind(),
   styleNonce: nonce,
   resolveUrl: (url) => imageUrl(url, init.documentBase, init.workspaceBase),

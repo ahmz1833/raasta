@@ -1,10 +1,28 @@
-import type { EditorMode, LayoutConfig, Locale } from "@raasta/editor";
+import type { EditorMode, FeatureFlags, LayoutConfig, Locale } from "@raasta/editor";
 
-/** The part of Raasta's layout that VS Code settings hold. */
-export type ViewSettings = Pick<
-  LayoutConfig,
-  "zoom" | "lineSpacing" | "fontFamily" | "codeFontFamily" | "lineNumberPosition"
->;
+export type NormalizePersianSetting = "auto" | "on" | "off";
+
+/** The layout and editing preferences that VS Code settings hold. */
+export interface ViewSettings
+  extends
+    Pick<LayoutConfig, "zoom" | "lineSpacing" | "fontFamily" | "codeFontFamily" | "lineNumberPosition">,
+    Pick<
+      FeatureFlags,
+      | "justifyParagraphs"
+      | "sourceWordWrap"
+      | "sourceLineNumbers"
+      | "sourceActiveLine"
+      | "sourceMonospace"
+      | "showInvisibles"
+      | "smartPairs"
+      | "inputRules"
+      | "scrollSync"
+      | "spellcheck"
+      | "pasteDigits"
+    > {
+  sourceFontFamily: string;
+  normalizePersianOnPaste: NormalizePersianSetting;
+}
 /** What the user can change in Raasta's own menu. */
 export type ViewChange = Partial<Pick<ViewSettings, "zoom" | "lineSpacing" | "lineNumberPosition">>;
 

@@ -9,6 +9,7 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let preview: PreviewHandle | null = null;
+let justified = false;
 
 interface Anchor {
   line: string;
@@ -131,6 +132,7 @@ function followLink(href: string): void {
 
 function start(init: PreviewInitMessage): void {
   preparePage(root, "raasta-preview", init, followLink);
+  justified = init.view.justifyParagraphs;
   const created = createPreview(root, renderOptions(init));
   preview = created;
   watchEditorFontSize();
@@ -167,7 +169,15 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
       root.lang = data.locale;
       return restyle(() => preview!.setOptions({ locale: data.locale }));
     case "view":
-      return preview ? restyle(() => applyView(root, data.view)) : undefined;
+      return preview
+        ? restyle(() => {
+            applyView(root, data.view);
+            if (data.view.justifyParagraphs !== justified) {
+              justified = data.view.justifyParagraphs;
+              preview!.setOptions({ justifyParagraphs: justified });
+            }
+          })
+        : undefined;
   }
 });
 

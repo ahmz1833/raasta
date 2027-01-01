@@ -5,11 +5,18 @@ import {
   type AssetRef,
   type EditorController,
   type EditorMode,
+  type Locale,
 } from "@raasta/editor";
 import type { HostMessage, InitMessage, ViewChange, ViewSettings, WebviewMessage } from "../shared/protocol.js";
 import { MAX_IMAGE_BYTES } from "../shared/protocol.js";
 import { SyncClient } from "../shared/sync-client.js";
 import { toLf } from "../shared/text.js";
+import {
+  diffViewSettings,
+  initialEditorPreferences,
+  resolveNormalizePersian,
+  sourceFontValue,
+} from "../shared/view-settings.js";
 import { headingSlug, imageUrl, linkAnchor } from "./paths.js";
 import { applySyntax, requestSyntax, themeKind, watchTheme } from "./theme.js";
 
@@ -25,6 +32,8 @@ const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce 
 
 let editor: EditorController | null = null;
 let sync: SyncClient | null = null;
+let currentLocale: Locale = "en";
+let lastView: ViewSettings | null = null;
 
 /* ------------------------------------------------------------------ images */
 
@@ -59,13 +68,39 @@ function viewChanged(change: ViewChange): void {
   savingView = setTimeout(saveView, 400);
 }
 
+function applySourceFont(root: HTMLElement, view: Pick<ViewSettings, "sourceFontFamily" | "codeFontFamily">): void {
+  const font = sourceFontValue(view.sourceFontFamily, view.codeFontFamily);
+  if (font) {
+    root.style.setProperty("--raasta-source-font", font);
+    root.dataset.sourceFont = "true";
+  } else {
+    root.style.removeProperty("--raasta-source-font");
+    delete root.dataset.sourceFont;
+  }
+}
+
 function applyView(view: ViewSettings): void {
-  // An unsaved choice is newer than these settings.
-  const { lineNumberPosition, ...text } = { ...view, ...viewChange };
-  // Raasta changes these in place, but only when they come alone.
-  editor!.updateOptions({ layout: text });
-  if (editor!.getOptions().layout.lineNumberPosition !== lineNumberPosition)
-    editor!.updateOptions({ layout: { lineNumberPosition } });
+  if (!editor || !lastView) return;
+  const patch = diffViewSettings(lastView, view, viewChange, currentLocale);
+  lastView = view;
+  if (patch.sourceFontChanged) applySourceFont(editor.root, view);
+
+  const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
+  const hasFeatures = Object.keys(patch.features).length > 0;
+  const positionChanged =
+    patch.lineNumberPosition !== undefined &&
+    editor.getOptions().layout.lineNumberPosition !== patch.lineNumberPosition;
+
+  // Raasta changes these in place (keeping open menus), but only when they come alone.
+  if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
+    editor.updateOptions({ layout: patch.viewLayout });
+  }
+  if (hasFeatures || positionChanged) {
+    editor.updateOptions({
+      ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
+      ...(hasFeatures ? { features: patch.features } : {}),
+    });
+  }
 }
 
 /* ----------------------------------------------------------------- startup */
@@ -81,6 +116,9 @@ function openLink(href: string): void {
 
 function start(init: InitMessage): void {
   const saved = vscode.getState();
+  currentLocale = init.locale;
+  lastView = init.view;
+  const prefs = initialEditorPreferences(init.view, init.locale);
   const history = (command: "undo" | "redo") => sync!.flush(() => post({ type: "history", command }));
   const created = createEditor(document.getElementById("root")!, {
     value: init.text,
@@ -91,11 +129,11 @@ function start(init: InitMessage): void {
     theme: themeKind(),
     styleNonce: nonce,
     katexFontsUrl: new URL("./fonts", import.meta.url).href,
-    layout: { height: "100vh", minHeight: "0", ...init.view },
+    layout: { height: "100vh", minHeight: "0", ...prefs.layout },
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
     chrome: { toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen") },
     // Valid in the user's own files. Raasta keeps such code as text and never runs it.
-    features: { allowEsm: true, allowExpressions: true, tabIndents: true },
+    features: { allowEsm: true, allowExpressions: true, tabIndents: true, ...prefs.features },
     history: { undo: () => history("undo"), redo: () => history("redo") },
     onOpenLink: openLink,
     onChange: () => sync?.capture(),
@@ -106,6 +144,7 @@ function start(init: InitMessage): void {
     },
   });
   editor = created;
+  applySourceFont(created.root, init.view);
   watchTheme(created.root, post, (theme) => created.updateOptions({ theme }));
   sync = new SyncClient(init.text, init.version, {
     read: () => toLf(created.getValue()),
@@ -153,7 +192,14 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
     case "anchor":
       return editor ? openLink(data.href) : undefined;
     case "locale":
-      return editor?.updateOptions({ locale: data.locale });
+      currentLocale = data.locale;
+      if (!editor) return;
+      return editor.updateOptions({
+        locale: data.locale,
+        ...(lastView?.normalizePersianOnPaste === "auto"
+          ? { features: { normalizePersianOnPaste: resolveNormalizePersian("auto", data.locale) } }
+          : {}),
+      });
     case "syntax":
       return applySyntax(data);
     case "view":

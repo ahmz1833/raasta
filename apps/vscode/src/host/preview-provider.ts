@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { parseWebviewMessage, type PreviewMessage } from "../shared/protocol.js";
 import { formatOf, interfaceLocale, linkablePage, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
-import { readView, VIEW_SETTINGS } from "./view-settings.js";
+import { PREVIEW_SETTINGS, readView } from "./view-settings.js";
 
 export const PREVIEW_TYPE = "raasta.preview";
 
@@ -50,7 +50,7 @@ export class RaastaPreviewProvider {
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("raasta.interfaceLanguage")) post({ type: "locale", locale: interfaceLocale() });
-        if (VIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
+        if (PREVIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
           post({ type: "view", view: readView() });
       }),
     ];
