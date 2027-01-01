@@ -430,8 +430,6 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   function tableStops(rowEl: HTMLElement): DiffStop[] {
     const groups = new Map<string, HTMLElement[]>();
     for (const tr of rowEl.querySelectorAll<HTMLElement>("tr[data-rst-diff-stop]")) {
-      // Skip outer table rows only when all their changes live inside nested tables.
-      if (tr.querySelector("tr[data-rst-diff-stop]") && !hasDirectRowChanges(tr)) continue;
       const id = tr.dataset.rstDiffStop!;
       let list = groups.get(id);
       if (!list) groups.set(id, (list = []));
@@ -439,6 +437,8 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     }
     const side = dom.closest<HTMLElement>("[data-side]")?.dataset.side;
     return [...groups.entries()]
+      // Suppress an outer wrapper row group only when all its changes live inside nested tables.
+      .filter(([, elements]) => !(elements.some((el) => el.querySelector("tr[data-rst-diff-stop]")) && !elements.some(hasDirectRowChanges)))
       .sort(([a], [b]) => compareStopIds(a, b))
       .map(([, elements]) => ({
         elements,

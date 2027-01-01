@@ -398,6 +398,14 @@ describe("createDiff", () => {
       expect(nestedView.next(), layout).toBe(3);
       expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("tail row");
     }
+
+    // Adding or removing a nested row alone produces one stop in both unified and split layouts.
+    const nestedAddA = "<table><tbody><tr><td>outer</td><td><table><tbody><tr><td>keep inner</td></tr></tbody></table></td></tr></tbody></table>";
+    const nestedAddB = "<table><tbody><tr><td>outer</td><td><table><tbody><tr><td>keep inner</td></tr><tr><td>added inner</td></tr></tbody></table></td></tr></tbody></table>";
+    for (const layout of ["unified", "split"] as const) {
+      expect(mount(nestedAddA, nestedAddB, { layout }).summary.changes, `add:${layout}`).toBe(1);
+      expect(mount(nestedAddB, nestedAddA, { layout }).summary.changes, `remove:${layout}`).toBe(1);
+    }
   });
 
   it("shows clickable overview markers when scrollable and reflects theme on the root", () => {
