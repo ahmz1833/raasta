@@ -27,9 +27,9 @@ To read a file without editing it, run **Raasta: Open Preview**, or choose **Raa
 - At the top of any text diff of a Markdown or MDX file, such as one from Source Control or Timeline.
 - At the top of a file open in Raasta, once it differs from the last commit.
 
-Old and new text appear on one page, or side by side. Press `Alt+F5` and `Shift+Alt+F5` to go through the changes. Some changes don't show on a formatted page, such as front matter. Raasta counts those and links to the text diff, and **Show Text Diff** takes you back at any time.
+Old and new text appear on one page, or side by side. Press `Alt+F5` and `Shift+Alt+F5` to go through the changes. Unchanged sections collapse automatically around each change; use **Expand all** / **Collapse all** in the toolbar (or the **Expand All Unchanged Sections** / **Collapse All Unchanged Sections** commands) to toggle them, and configure `raasta.diffContext` and `raasta.diffCollapseUnchanged` for live defaults. Some changes don't show on a formatted page, such as front matter. Raasta counts those and links to the text diff, and **Show Text Diff** takes you back at any time.
 
-To mark the changes in the diff tab itself, choose **Raasta Preview** in the editor menu at its top right. The old version is on the left and the new one on the right, their blocks line up, and both scroll together.
+To mark the changes in the diff tab itself, choose **Raasta Preview** in the editor menu at its top right. The old version is on the left and the new one on the right, their blocks line up, and both scroll together (unchanged sections stay expanded there so both halves stay aligned).
 
 The view is read-only. Images always come from your current files, so a replaced picture isn't marked as a change.
 

@@ -187,7 +187,7 @@ describe("createDiff", () => {
     expect(view.dom.querySelector(".rst-diff-fold")).toBeNull();
   });
 
-  it("keeps another collapsed section with matching leading text folded after a layout switch", () => {
+  it("keeps another collapsed section with matching leading text folded across layout switches, edits, and context changes", () => {
     const original = [
       "Change A old",
       "Context A1", "Same lead", "Block A2", "Block A3", "Context A2",
@@ -207,9 +207,20 @@ describe("createDiff", () => {
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
     expect(view.dom.textContent).toContain("Block A2");
     expect(view.dom.textContent).not.toContain("Block B2");
+
+    // Changing context keeps the manually opened section open and section B folded.
+    view.setOptions({ context: 0 });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    expect(view.dom.textContent).toContain("Block A2");
+    expect(view.dom.textContent).not.toContain("Block B2");
+
+    // Editing section A's leading block does not cause section B to inherit section A's opened key.
+    view.update({ original, modified: modified.replace("Same lead", "Edited lead") });
+    expect(view.dom.textContent).not.toContain("Block B2");
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
   });
 
-  it("supports configurable context, initial collapsed state, and expand/collapse all", () => {
+  it("supports configurable context, initial collapsed state, expand/collapse all, and preserves toolbar focus", () => {
     const original = [
       "First old",
       ...Array.from({ length: 8 }, (_, i) => `Middle ${i}`),
@@ -218,7 +229,10 @@ describe("createDiff", () => {
     const modified = original.replace("First old", "First new").replace("Last old", "Last new");
 
     // Starts expanded when collapsed: false, while still allowing Collapse all via toolbar or API.
-    const view = mount(original, modified, { context: 2, collapsed: false });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = createDiff(host, { ...OPTIONS, context: 2, collapsed: false });
+    view.update({ original, modified });
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
     const toggle = () => view.dom.querySelector<HTMLElement>(".rst-diff-fold-toggle");
     expect(toggle()!.textContent).toBe("Collapse all");
@@ -244,14 +258,24 @@ describe("createDiff", () => {
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
     expect(toggle()!.textContent).toBe("Expand all");
 
+    // Removing the fold toggle during a live context increase keeps focus on the active toolbar button.
+    const onePage = view.dom.querySelector<HTMLButtonElement>('.rst-diff-layouts [data-action="layout-unified"]')!;
+    onePage.focus();
+    expect(document.activeElement).toBe(onePage);
+    view.setOptions({ context: 4 });
+    expect(toggle()).toBeNull();
+    expect((document.activeElement as HTMLElement | null)?.dataset.action).toBe("layout-unified");
+
     // Toggling collapsed option live expands/collapses immediately; context: false hides toggle.
-    view.setOptions({ collapsed: false });
+    view.setOptions({ context: 2, collapsed: false });
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
     view.setOptions({ collapsed: true });
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
     view.setOptions({ context: false });
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
     expect(toggle()).toBeNull();
+    view.destroy();
+    host.remove();
   });
 
   it("counts and visits changes, in a circle", () => {
