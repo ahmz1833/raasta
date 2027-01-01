@@ -18,7 +18,11 @@ export type Entry =
   | { kind: "component"; spec: MdxComponentSpec; props: Record<string, PropValue>; inline: boolean }
   | { kind: "mermaid"; code: string };
 
+/** Return true to keep the sanitized children and supply a custom representation of this component. */
+export type ComponentHandler = (element: Element, spec: MdxComponentSpec, props: Record<string, PropValue>) => boolean;
+
 export interface BuildState {
+  handleComponent?: ComponentHandler;
   ctx: RenderContext;
   nonce: string;
   entries: Entry[];
@@ -370,7 +374,7 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
         } else if (entry.kind === "component" && mode === "html") {
           delete p.dataRstPh;
           for (const c of node.children) walk(c as Nodes);
-          renderComponentHtml(node, entry, st);
+          if (!st.handleComponent?.(node, entry.spec, entry.props)) renderComponentHtml(node, entry, st);
           return;
         }
       }

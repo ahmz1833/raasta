@@ -35,6 +35,12 @@ The PDF uses light mode by default, even with a dark editor. Set `mode` to `"dar
 
 Page numbers default to enabled, centered, `full` and `auto`. Auto uses Raasta’s document direction detector to choose Persian for RTL prose and English for LTR prose. Without directional prose the editor’s content language supplies the fallback. Set `pageNumbers.enabled` to `false` to hide them. Combine `plain`, `fraction` or `full` with `auto`, `english`, `persian` or `roman`. Full labels use Persian wording with Persian numerals and English wording otherwise. Ordered list markers follow the document language and each item's direction independently.
 
+## Rich content
+
+Callouts use the renderer’s icons and the preview’s colors. Folded callouts expand so the PDF includes their contents. Nested lists inherit marker shapes at each depth. Footnotes appear once on each page that cites them. The note’s own text determines its direction and whether its marker uses Persian or English digits.
+
+For custom MDX, register a `PdfComponentSpec` with your editor. Its `pdf(props)` method returns a static layout for the sanitized content. Supported kinds are `panel`, `group`, `badge`, `figure` and `video`. The workbench uses them for alerts, tabs, badges, figures and video links. Figure images use the same image resolver as Markdown. Missing images fall back to the caption and source. Document expressions are never executed.
+
 ## Browser assets
 
 The build prepares local WebAssembly, PDF.js worker and font resources. Use a bundler that handles ESM dynamic imports and static `new URL(..., import.meta.url)` assets. Serve those resources from your own origin and cache them for offline use. Typst loads on PDF generation. PDF.js loads when opening the workspace. No conversion service or printer is used.

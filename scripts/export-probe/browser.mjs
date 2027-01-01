@@ -17,6 +17,7 @@ const bundle = await build({
         editor: "packages/editor/src/index.ts",
         renderer: "packages/renderer/src/index.ts",
         api: "packages/export/src/index.ts",
+        components: "apps/workbench/src/components.ts",
       },
       preserveEntrySignatures: "strict",
       output: { entryFileNames: "[name].js" },
@@ -158,6 +159,7 @@ for (const type of [chromium, firefox]) {
       return { style, pages, after: api.capturePreviewStyle(source.preview) };
     });
     assert.deepEqual(meta.style, meta.after);
+    assert.deepEqual(meta.style.layout.markers, ["disc", "circle", "square"]);
     assert.equal(meta.style.ink, "#15191f");
     for (const [i, result] of meta.pages.entries()) {
       assert.deepEqual(result.warnings, []);
@@ -208,44 +210,71 @@ for (const type of [chromium, firefox]) {
     await checkListMarkers(page, type.name());
     await checkSpacing(page, "split");
     await checkSpacing(page, "wysiwyg");
-    for (const name of ["math-heavy", "kitchen-sink", "xss-expressions", "xss-vectors"]) {
-      const input = await readFile("fixtures/" + name + ".mdx", "utf8");
-      const result = await page.evaluate(async (value) => {
-        const { api } = window.test;
-        const { createEditor } = await import("/editor.js");
-        const host = document.createElement("div");
-        document.body.append(host);
-        const editor = createEditor(host, { format: "mdx", mode: "source", value });
-        try {
-          const file = await api.exportPdf(
-            { editor },
-            {
-              font: "Estedad",
-              frame: { kind: "dotted" },
-            },
-          );
-          const { renderToHtml } = await import("/renderer.js");
-          const equations = renderToHtml(value, { format: "mdx" }).split('class="katex"').length - 1;
-          return {
-            equations,
-            bytes: file.bytes.toBase64(),
-            warnings: file.warnings,
-            changed: editor.getValue() !== value,
-            unsafe: !!window.__xss,
-          };
-        } finally {
-          editor.destroy();
-          host.remove();
-        }
-      }, input);
+    for (const name of [
+      "math-heavy",
+      "kitchen-sink",
+      "xss-expressions",
+      "xss-vectors",
+      "jsx-components",
+      "callouts",
+      "export/notes",
+      "md-literals",
+    ]) {
+      const format = name === "md-literals" ? "md" : "mdx";
+      const input = await readFile("fixtures/" + name + "." + format, "utf8");
+      const result = await page.evaluate(
+        async ({ value, format, chapters }) => {
+          const { api } = window.test;
+          const { createEditor } = await import("/editor.js");
+          const host = document.createElement("div");
+          document.body.append(host);
+          const { sampleComponents } = await import("/components.js");
+          const editor = createEditor(host, {
+            format,
+            mode: "source",
+            locale: "en",
+            components: sampleComponents,
+            value,
+          });
+          try {
+            const file = await api.exportPdf(
+              { editor },
+              {
+                font: "Estedad",
+                breakBeforeHeadings: chapters,
+                frame: { kind: "dotted" },
+              },
+            );
+            const { renderToHtml } = await import("/renderer.js");
+            const equations = renderToHtml(value, { format }).split('class="katex"').length - 1;
+            return {
+              equations,
+              bytes: file.bytes.toBase64(),
+              warnings: file.warnings,
+              changed: editor.getValue() !== value,
+              unsafe: !!window.__xss,
+            };
+          } finally {
+            editor.destroy();
+            host.remove();
+          }
+        },
+        { value: input, format, chapters: name === "export/notes" },
+      );
       assert.equal(result.unsafe, false);
       assert.equal(result.changed, false);
       if (name === "math-heavy") {
         assert.deepEqual(result.warnings, []);
         await checkMath(Buffer.from(result.bytes, "base64"), result.equations);
       }
+      if (["jsx-components", "callouts", "export/notes", "md-literals"].includes(name)) {
+        await checkRichContent(name, Buffer.from(result.bytes, "base64"));
+      }
       console.log(name, result.warnings);
-      await writeFile(output + "/" + type.name() + "-" + name + ".pdf", Buffer.from(result.bytes, "base64"));
+      await writeFile(
+        output + "/" + type.name() + "-" + name.replace("export/", "") + ".pdf",
+        Buffer.from(result.bytes, "base64"),
+      );
     }
     console.log(type.name(), "passed");
   } finally {
@@ -371,6 +400,59 @@ async function checkListMarkers(page, browser) {
       assert.ok(line, "Marker must share the first line's baseline");
       const gap = rtl ? x - (line.transform[4] + line.width) : line.transform[4] - (x + marker.width);
       assert.ok(gap > 0 && gap < 14, "Unexpected marker gap " + gap);
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function checkRichContent(name, bytes) {
+  const task = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const pdf = await task.promise;
+    const colors = new Set();
+    const links = [];
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n);
+      pages.push((await page.getTextContent()).items.filter((item) => item.str?.trim()));
+      links.push(...(await page.getAnnotations()));
+      const ops = await page.getOperatorList();
+      ops.fnArray.forEach((op, i) => {
+        if (op === OPS.setFillRGBColor || op === OPS.setStrokeRGBColor) colors.add(ops.argsArray[i][0]);
+      });
+    }
+    const first = pages[0];
+    const word = (text) => first.find((item) => item.str.includes(text));
+    if (name === "jsx-components") {
+      for (const color of ["#2563eb", "#d97706", "#dc2626", "#15803d", "#6366f1"]) {
+        assert.ok(colors.has(color), "Missing MDX component color " + color);
+      }
+      assert.ok(links.some((link) => link.url === "https://example.com/mdast.mp4"));
+    } else if (name === "md-literals") {
+      assert.ok(links.some((link) => link.url === "mailto:user@example.com"));
+      assert.ok(links.some((link) => link.url?.startsWith("https://example.com/")));
+    } else if (name === "callouts") {
+      for (const color of ["#0b7285", "#2b8a3e", "#b35c00", "#c92a2a"]) {
+        assert.ok(colors.has(color), "Missing callout color " + color);
+      }
+      assert.ok(word("Shift").transform[4] < word("Space").transform[4]);
+      assert.ok(word("Note").transform[4] < 110);
+    } else {
+      assert.equal(pdf.numPages, 2);
+      for (const items of pages) {
+        assert.equal(items.filter((item) => item.str.includes("English")).length, 1);
+      }
+      const persian = new Intl.NumberFormat("fa").format(2);
+      const markers = first.filter((item) => item.str === persian);
+      assert.equal(markers.length, 2, "Persian citation and note should use the same digit");
+      assert.ok(markers[1].transform[4] > 490 && markers[1].transform[5] < 100);
+      assert.ok(word("English").transform[4] < 110 && word("English").transform[5] < 100);
+      assert.ok(!pages[1].some((item) => item.str.includes(persian)));
+      const baseline = word("Alpha").transform[5];
+      for (const text of ["InlineCode", "Stable"]) {
+        assert.ok(Math.abs(word(text).transform[5] - baseline) < 0.1, text + " baseline shifted");
+      }
     }
   } finally {
     await task.destroy();

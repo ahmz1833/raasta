@@ -1,8 +1,8 @@
-import { pipelineOptionsFrom } from "@raasta/core";
-import { findHeading, toHast } from "@raasta/renderer";
+import { detectDirection, pipelineOptionsFrom } from "@raasta/core";
+import { calloutAppearance, findHeading, isSafeUrl, toHast } from "@raasta/renderer";
 import { diagram } from "./graphics.js";
 import { equation } from "./math.js";
-import type { ExportSource, ExportStyle, PdfOptions } from "./index.js";
+import type { ExportSource, ExportStyle, PdfComponent, PdfComponentSpec, PdfOptions } from "./index.js";
 
 type Node = ReturnType<typeof toHast>["children"][number];
 type Element = Extract<Node, { type: "element" }>;
@@ -23,21 +23,49 @@ export async function prepareDocument(
   const { locale, dir, components, features, contentLanguage } = settings;
   const justify =
     options.justifyParagraphs === "follow" ? features.justifyParagraphs : (options.justifyParagraphs ?? true);
-  const tree = toHast(value, {
-    pipeline: pipelineOptionsFrom(settings),
-    theme: style.mode,
-    locale,
-    dir,
-    components,
-    contentLanguage,
-    wrapper: false,
-    math: features.math,
-    mermaid: features.mermaid,
-  });
+  const layouts = new Map<Element, PdfComponent>();
+  const tree = toHast(
+    value,
+    {
+      pipeline: pipelineOptionsFrom(settings),
+      theme: style.mode,
+      locale,
+      dir,
+      components,
+      contentLanguage,
+      wrapper: false,
+      math: features.math,
+      mermaid: features.mermaid,
+    },
+    (element, spec, props) => {
+      const layout = (spec as Partial<PdfComponentSpec>).pdf;
+      if (!layout) return false;
+      try {
+        layouts.set(element, layout(props));
+      } catch {
+        warnings.add("Could not format " + spec.name + ". Showing its contents.");
+      }
+      return true;
+    },
+  );
+  const notes = new Map<string, { number: number; item: Element }>();
+  const endnotes = tree.children.find(
+    (node): node is Element =>
+      node.type === "element" && node.tagName === "section" && node.properties.dataFootnotes === true,
+  );
+  if (endnotes) {
+    for (const item of find(endnotes, "ol")?.children ?? []) {
+      if (item.type !== "element" || item.tagName !== "li" || !item.properties.id) continue;
+      notes.set("#" + item.properties.id, { number: notes.size + 1, item });
+    }
+  }
+  let reference = 0;
+  let inNote = false;
   const headings = tree.children.filter((el): el is Element => el.type === "element" && /^h[1-6]$/.test(el.tagName));
   const images: Uint8Array[] = [];
   const files = new Map<number, string>();
   const graphics = new Map<Node, string>();
+  const figures = new Map<Element, Element>();
   const strings: string[] = [];
   const literal = (value: string) => `d.at(${strings.push(value) - 1})`;
   function find(node: Node, name: string): Element | undefined {
@@ -48,8 +76,21 @@ export async function prepareDocument(
       if (result) return result;
     }
   }
-  async function collect(node: Node) {
+  const listDepth = new Map<Element, number>();
+  async function collect(node: Node, depth = 0) {
     if (node.type !== "element") return;
+    if (node.tagName === "ol" || node.tagName === "ul") listDepth.set(node, depth++);
+    const layout = layouts.get(node);
+    if (layout?.kind === "figure" && layout.src && isSafeUrl(layout.src, "image")) {
+      const image: Element = {
+        type: "element",
+        tagName: "img",
+        properties: { src: layout.src, alt: layout.caption ?? "" },
+        children: [],
+      };
+      await collect(image);
+      figures.set(node, image);
+    }
     const classes = node.properties.className;
     const mermaid = !!node.properties.dataRstMermaidId;
     const math = Array.isArray(classes) && classes.includes("rst-math");
@@ -105,13 +146,13 @@ export async function prepareDocument(
       }
       return;
     }
-    for (const child of node.children) await collect(child);
+    for (const child of node.children) await collect(child, depth);
   }
   for (const child of tree.children) await collect(child);
   const render = (node: Node): string => {
     if (node.type === "text")
       return node.value.trim() || node.value === " " ? `#text(${literal(node.value.replace(/\r?\n/g, " "))})` : "";
-    if (node.type !== "element") return "";
+    if (node.type !== "element" || (node === endnotes && notes.size)) return "";
     if (graphics.has(node)) return graphics.get(node)!;
     const { tagName: tag, properties: p, children } = node;
     const rtl = p.dir === "rtl";
@@ -119,8 +160,58 @@ export async function prepareDocument(
       `#[\n#set align(${rtl ? "right" : "left"})\n#set text(dir: ${rtl ? "rtl" : "ltr"})\n${body}]\n`;
     const content = () => children.map(render).join("");
     const classes = Array.isArray(p.className) ? p.className : [];
+    const component = layouts.get(node);
+    if (component) {
+      const body = content();
+      const title = "caption" in component ? component.caption : "title" in component ? component.title : "";
+      const titleRtl = (detectDirection(title ?? "") ?? p.dir) === "rtl";
+      const label = literal(title ?? "");
+      switch (component.kind) {
+        case "panel": {
+          const blocks = children.filter((child): child is Element => child.type === "element");
+          const spacing = (tag?: string) =>
+            tag === "p"
+              ? "m.paragraph"
+              : tag === "ul" || tag === "ol"
+                ? "m.list"
+                : tag === "pre"
+                  ? "m.code"
+                  : "m.component";
+          const before = blocks.length && !title ? spacing(blocks[0]?.tagName) + ".before" : "0";
+          const after = blocks.length ? spacing(blocks.at(-1)?.tagName) + ".after" : "0";
+          return directed(
+            `#panel(${label},${titleRtl},${literal(component.accent ?? style.accent)},${literal(component.icon ?? "")},${component.edge === "top"},${rtl},${before},${after})[${body}]`,
+          );
+        }
+        case "badge":
+          return `#badge(${literal(component.color)},${rtl})[${body}]`;
+        case "group":
+          return directed(`#groupbox(${label})[${body}]`);
+        case "video": {
+          const url = /^https?:\/\//i.test(component.src) ? component.src : "";
+          return directed(`#poster(${label},${titleRtl},${literal(url)})`);
+        }
+        case "figure": {
+          const image = figures.get(node);
+          const media = image && graphics.get(image);
+          if (!media) warnings.add("An unavailable figure is represented by its caption and source.");
+          const url = /^https?:\/\//i.test(component.src) ? component.src : "";
+          return directed(`#figurebox(${label},${titleRtl},${literal(url)},[${media ?? ""}])[${body}]`);
+        }
+      }
+    }
     if (classes.includes("rst-code-header")) return "";
-    if (classes.includes("rst-callout")) return `#section(m.callout)[${content()}]\n`;
+    if (classes.includes("rst-callout")) {
+      const [title, body] = children;
+      if (title?.type === "element" && body?.type === "element" && children.length === 2) {
+        const { variant, svg } = calloutAppearance(String(p.dataCallout));
+        const accent = style.layout?.callout.colors[variant] ?? style.accent;
+        const icon = svg.replace("stroke='black'", `stroke='${accent}'`);
+        return directed(
+          `#callout(${literal(plain(title))},${title.properties.dir === "rtl"},${rtl},${literal(accent)},${literal(icon)})[${render(body)}]`,
+        );
+      }
+    }
 
     if (/^h[1-6]$/.test(tag)) {
       const id = headings.indexOf(node);
@@ -129,7 +220,20 @@ export async function prepareDocument(
     }
     if (tag === "a") {
       const href = String(p.href ?? "");
-      if (/^https?:\/\//i.test(href)) return `#link(${literal(href)})[${content()}]`;
+      if (p.dataFootnoteBackref !== undefined && inNote) return "";
+      const note = p.dataFootnoteRef ? notes.get(href) : undefined;
+      if (note && !inNote) {
+        inNote = true;
+        const body = render(note.item);
+        inNote = false;
+        const rtl = note.item.properties.dir === "rtl";
+        const label = new Intl.NumberFormat(rtl ? "fa" : "en", { useGrouping: false }).format(note.number);
+        return `#cite-note(${literal(label)}, ${++reference}, ${rtl})[${body.trim()}]`;
+      }
+      if (/^(?:https?:\/\/|mailto:|tel:)/i.test(href) && isSafeUrl(href)) {
+        const label = p.dir === "ltr" ? `#text(dir:ltr)[${content()}]` : content();
+        return `#link(${literal(href)})[${label}]`;
+      }
       if (href.startsWith("#")) {
         const target = findHeading(headings, href, plain);
         if (target) return `#link(<h${headings.indexOf(target)}>)[${content()}]`;
@@ -157,6 +261,7 @@ export async function prepareDocument(
     }
     switch (tag) {
       case "p":
+        if (inNote) return content() + "\n\n";
         return directed(`#prose[\n${justify ? "#set par(justify:true)\n" : ""}${content()}]`);
       case "em":
         return `#emph[${content()}]`;
@@ -172,10 +277,13 @@ export async function prepareDocument(
         return `#section(m.quote)[${content()}]\n`;
       case "pre":
         return `#codeblock(${literal(plain(node).trimEnd())})\n`;
+      case "kbd":
+        return `\u200e#inlinecode(${literal(plain(node))})\u200e`;
       case "code":
-        return `#mono(${literal(plain(node))})`;
+        return `#inlinecode(${literal(plain(node))})`;
       case "ol":
       case "ul": {
+        const depth = listDepth.get(node) ?? 0;
         const items = children.filter((child): child is Element => child.type === "element" && child.tagName === "li");
         const start = Number(p.start ?? 1);
         const persian = /^fa(?:-|$)/i.test(contentLanguage || locale);
@@ -185,10 +293,18 @@ export async function prepareDocument(
           const rtl = item.properties.dir === "rtl";
           const number = start + index;
           const text = rtl && persian ? digits.format(number) : String(number);
-          const marker = tag === "ol" ? text + "." : "•";
-          return `#listrow(${rtl}, ${literal(marker)}, ${width})[${render(item)}]`;
+          const first = item.children.find((child) => child.type === "element");
+          const control = first?.type === "element" && first.tagName === "p" ? first.children[0] : first;
+          const task =
+            control?.type === "element" && control.tagName === "input" && control.properties.type === "checkbox";
+          const marker = task
+            ? `taskmark(${!!control.properties.checked})`
+            : tag === "ol"
+              ? `text(fill: marker-color, ${literal(text + ".")})`
+              : `bullet(${depth})`;
+          return `#listrow(${rtl}, ${marker}, ${width})[${render(item)}]`;
         });
-        return `#section(m.list)[${rows.join("\n")}]\n`;
+        return `#section(${depth ? "m.nested" : "m.list"})[${rows.join("\n")}]\n`;
       }
       case "img":
         warnings.add("Images are represented by alternative text.");

@@ -7,11 +7,12 @@ import type { Root } from "mdast";
 import type { Root as HastRoot } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { resolveRenderContext, type RenderOptions } from "./options.js";
-import { buildHast, parseInput, wrap } from "./render.js";
+import { buildHast, newState, parseInput, wrap, type ComponentHandler } from "./render.js";
 import { wrapAttachedSymbols } from "./bidi.js";
 import { hastToFragment, hydrate } from "./dom.js";
 
 export { MERMAID_STYLES, type MermaidStyle } from "@raasta/core";
+export { calloutAppearance } from "./callout-style.js";
 export type { RenderOptions } from "./options.js";
 export { bindPreviewLinks, findHeading, renderedHeadings, scrollToAnchor } from "./headings.js";
 export { createPreview, type PreviewHandle } from "./preview.js";
@@ -28,9 +29,11 @@ export {
 } from "./mermaid.js";
 export { isSafeUrl } from "./sanitize.js";
 
-export function toHast(input: string | Root, options?: RenderOptions): HastRoot {
+export function toHast(input: string | Root, options?: RenderOptions, handleComponent?: ComponentHandler): HastRoot {
   const ctx = resolveRenderContext(options);
-  const { tree } = buildHast(parseInput(input, ctx), ctx, "html");
+  const state = newState(ctx);
+  state.handleComponent = handleComponent;
+  const { tree } = buildHast(parseInput(input, ctx), ctx, "html", ctx.dir, state);
   wrapAttachedSymbols(tree);
   return wrap(tree, ctx);
 }

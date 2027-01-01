@@ -85,6 +85,7 @@ export function resolveExportStyle(
     throw new RangeError("Page border margin must be between 0 and 100 points");
   return {
     ...preview,
+    ...alternateLayout(preview, mode, palettes[mode]?.layout),
     mode: theme.mode,
     background: theme.background,
     ink: theme.ink,
@@ -102,6 +103,24 @@ export function resolveExportStyle(
       align: "center",
       hideFirst: false,
       ...pageNumbers,
+    },
+  };
+}
+
+function alternateLayout(preview: PreviewStyle, mode: ColorMode, palette: PreviewStyle["layout"]) {
+  const { layout } = preview;
+  if (!layout || mode === preview.mode) return {};
+  const colors = palette?.callout.colors ?? {
+    ...layout.callout.colors,
+    ...(mode === "light"
+      ? { note: "#0b7285", tip: "#2b8a3e", warning: "#b35c00", danger: "#c92a2a", quote: "#6a6f76" }
+      : { note: "#3bc9db", tip: "#69db7c", warning: "#ffa94d", danger: "#ff6b6b", quote: "#9a9ca1" }),
+  };
+  return {
+    layout: {
+      ...layout,
+      markerColor: palette?.markerColor ?? colors.quote ?? layout.markerColor,
+      callout: { ...layout.callout, colors },
     },
   };
 }
@@ -147,8 +166,19 @@ export function pageLabel(page: number, total: number, options: PageNumbers) {
   return (persian ? fa : en).pageOf(current, count);
 }
 
-import type { EditorController } from "@raasta/core";
+import type { EditorController, MdxComponentSpec, PropValue } from "@raasta/core";
 import type { PreviewHandle } from "@raasta/renderer";
+
+export type PdfComponent =
+  | { kind: "panel"; title?: string; accent?: string; icon?: "info" | "warning" | "danger"; edge?: "start" | "top" }
+  | { kind: "group"; title?: string }
+  | { kind: "badge"; color: string }
+  | { kind: "video"; title?: string; src: string }
+  | { kind: "figure"; caption?: string; src: string };
+
+export interface PdfComponentSpec extends MdxComponentSpec {
+  pdf(props: Readonly<Record<string, PropValue>>): PdfComponent;
+}
 
 export interface ExportSource {
   editor: Pick<EditorController, "root" | "getValue" | "getOptions"> & Partial<Pick<EditorController, "on">>;

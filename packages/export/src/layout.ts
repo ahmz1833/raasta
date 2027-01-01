@@ -43,8 +43,19 @@ export function measureLayout(root: HTMLElement, color: (value: string) => strin
   const list = add("ul");
   add("li", "", list);
   const item = add("li", "", list);
+  add("span", "", item);
+  const nested = add("ul", "", item);
+  const child = add("li", "", nested);
+  const grandchild = add("li", "", add("ul", "", child));
+  const component = add("div", "rst-component");
   const quote = add("blockquote");
   const callout = add("div", "rst-callout");
+  const title = add("div", "rst-callout-title", callout);
+  const variants = ["note", "tip", "warning", "danger", "important", "quote", "question"].map((kind) => {
+    const panel = add("div", "rst-callout");
+    panel.dataset.callout = kind;
+    return panel;
+  });
   const divider = add("hr");
   add("div");
   root.after(sample);
@@ -77,10 +88,23 @@ export function measureLayout(root: HTMLElement, color: (value: string) => strin
       table: measure(table),
       cell: measure(cell),
       header: measure(header),
+      component: measure(component),
       list: measure(list),
+      nested: measure(nested),
+      markers: [item, child, grandchild].map((el) => view.getComputedStyle(el).listStyleType),
+      markerColor: color(view.getComputedStyle(item, "::marker").color),
+      indentation: em(view.getComputedStyle(item).marginInlineStart),
       item: measure(item),
       quote: measure(quote),
-      callout: measure(callout),
+      callout: {
+        ...measure(callout),
+        edge: em(view.getComputedStyle(callout).borderInlineStartWidth),
+        radius: em(view.getComputedStyle(callout).borderTopLeftRadius),
+        gap: em(view.getComputedStyle(title).marginBottom),
+        colors: Object.fromEntries(
+          variants.map((el) => [el.dataset.callout!, color(view.getComputedStyle(el).borderInlineStartColor)]),
+        ),
+      },
       divider: measure(divider),
     };
   } finally {

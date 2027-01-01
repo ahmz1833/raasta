@@ -1,7 +1,10 @@
 import type { ExportSource } from "./index.js";
 
 const builtIn: Record<string, URL[]> = {
-  Vazirmatn: [new URL("../assets/vazirmatn.ttf", import.meta.url)],
+  Vazirmatn: [
+    new URL("../assets/vazirmatn.ttf", import.meta.url),
+    new URL("../assets/vazirmatn-Bold.ttf", import.meta.url),
+  ],
   Estedad: [new URL("../assets/estedad.ttf", import.meta.url)],
   Parastoo: [
     new URL("../assets/parastoo.ttf", import.meta.url),
@@ -11,7 +14,7 @@ const builtIn: Record<string, URL[]> = {
     new URL("../assets/iransansx.ttf", import.meta.url),
     new URL("../assets/iransansx-Bold.ttf", import.meta.url),
   ],
-  Inter: [new URL("../assets/inter.ttf", import.meta.url)],
+  Inter: [new URL("../assets/inter.ttf", import.meta.url), new URL("../assets/inter-Bold.ttf", import.meta.url)],
   Roboto: [new URL("../assets/roboto.ttf", import.meta.url)],
   "Open Sans": [new URL("../assets/open-sans.ttf", import.meta.url)],
   "Source Serif 4": [new URL("../assets/source-serif-4.ttf", import.meta.url)],
