@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## [0.2.1](https://github.com/ahmz1833/raasta/compare/notes-v0.2.0...notes-v0.2.1) (2027-01-01)
+
+
+### Features
+
+* **editor:** add Mermaid styles, fix bidirectional labels and unify code highlighting ([#93](https://github.com/ahmz1833/raasta/issues/93)) ([17f4577](https://github.com/ahmz1833/raasta/commit/17f457748bd1ad0f38e6907750199c621a0d8323))
+* **editor:** share interactive outlines across visual mode and VS Code previews ([#90](https://github.com/ahmz1833/raasta/issues/90)) ([2e0894b](https://github.com/ahmz1833/raasta/commit/2e0894b4f8dbd20a1578d8e910132e009f6f31ec))
+
 ## [0.2.0](https://github.com/ahmz1833/raasta/compare/notes-v0.1.0...notes-v0.2.0) (2026-12-31)
 
 ### Fixes
