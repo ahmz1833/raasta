@@ -45,6 +45,7 @@ export interface InitMessage extends PageBases {
 
 /** Everything the read-only preview needs. It gets the whole text again after each change. */
 export interface PreviewInitMessage extends PageBases {
+  showOutline: boolean;
   type: "init";
   text: string;
   format: "md" | "mdx";
@@ -120,7 +121,12 @@ export interface AnchorMessage {
 
 type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: ViewSettings } | SyntaxMessage;
 
-export type PreviewMessage = PreviewInitMessage | LookMessage | AnchorMessage | { type: "text"; text: string };
+export type PreviewMessage =
+  | PreviewInitMessage
+  | { type: "outline"; visible: boolean }
+  | LookMessage
+  | AnchorMessage
+  | { type: "text"; text: string };
 
 export type DiffMessage =
   | DiffInitMessage

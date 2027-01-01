@@ -240,6 +240,11 @@
           "default": "",
           "description": "%config.codeFontFamily%"
         },
+        "raasta.preview.showOutline": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.preview.showOutline%"
+        },
         "raasta.justifyParagraphs": {
           "type": "boolean",
           "default": false,

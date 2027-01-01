@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { expect, test, type EditorView, type Workbench } from "./harness.js";
 
@@ -360,4 +361,73 @@ test("code in the document never runs, and the CSP holds", async ({ openFolder }
   await bench.page.waitForTimeout(300);
   expect(await view.frame.evaluate(() => "ran" in window)).toBe(false);
   expect(refused).toEqual([]);
+});
+
+test("the outline follows rendered headings, edits and scrolling", async ({ openFolder }) => {
+  const text = "# Guide\r\n\r\n## my_func\r\n\r\n###### Details\r\n\r\n" + LONG + "\n## Part 1\n\n" + LONG;
+  const bench = await openFolder({ files: { "guide.mdx": text } });
+  const view = await openPreview(bench, "guide.mdx");
+  const panel = view.frame.getByRole("navigation");
+  await expect(panel).toBeHidden();
+  const toggle = view.frame.getByRole("button", { name: "Outline", exact: true });
+  await toggle.press("Enter");
+  const branch = panel.getByRole("button", { name: "Toggle subsections of my_func" });
+  await branch.press("Space");
+  await expect(panel.getByText("Details")).toBeHidden();
+  await bench.edit("guide.mdx", 0, 7, " updated");
+  await expect(panel.getByText("Guide updated")).toBeVisible();
+  await expect(branch).toHaveAttribute("aria-expanded", "false");
+  await branch.click();
+  await expect(panel.getByText("Details")).toBeVisible();
+  const duplicate = panel.getByRole("button", { name: "Part 1", exact: true }).nth(1);
+  await duplicate.click();
+  await expect(duplicate).toHaveAttribute("aria-current", "location");
+  await expect
+    .poll(() =>
+      view.frame
+        .getByRole("heading", { name: "Part 1", exact: true })
+        .nth(1)
+        .evaluate((el) => Math.abs(el.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(40);
+  await view.frame.locator(".rst-preview").evaluate((el) => (el.scrollTop = 0));
+  await expect(panel.getByText("Guide updated")).toHaveAttribute("aria-current", "location");
+  await toggle.click();
+  await bench.configure("raasta.preview.showOutline", true);
+  await expect(panel).toBeVisible();
+  await bench.configure("raasta.preview.showOutline", false);
+  await expect(panel).toBeHidden();
+});
+
+test("a narrow preview dismisses the outline on navigation and Escape", async ({ openFolder }) => {
+  const bench = await openFolder({
+    files: {
+      "guide.md": readFileSync(new URL("../../../fixtures/bidi-basics.mdx", import.meta.url), "utf8") + "\n\n" + LONG,
+    },
+    settings: { "raasta.preview.showOutline": true, "raasta.interfaceLanguage": "fa" },
+  });
+  const view = await openPreview(bench, "guide.md");
+  const session = await bench.page.context().newCDPSession(bench.page);
+  const resize = (width: number) =>
+    session.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+  try {
+    await resize(740);
+    const panel = view.frame.getByRole("navigation");
+    await expect(panel).toHaveCSS("position", "absolute");
+    await expect(panel).toHaveAttribute("dir", "rtl");
+    await expect(panel.locator("button[dir]").first()).toHaveCSS("direction", "rtl");
+    await expect(panel.getByText(/^Installation/)).toHaveCSS("direction", "ltr");
+    await panel.getByText("Part 30", { exact: true }).press("Enter");
+    await expect(panel).toBeHidden();
+    await expect.poll(() => topOf(view, "Part 30")).toBeLessThan(40);
+    const toggle = view.frame.locator(".outline-toggle");
+    await toggle.press("Enter");
+    await expect(panel).toBeVisible();
+    await bench.page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
+  } finally {
+    await resize(1440);
+    await session.detach();
+  }
 });

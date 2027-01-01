@@ -2,6 +2,7 @@ import { createPreview, type PreviewHandle } from "@raasta/renderer";
 import type { PreviewInitMessage, PreviewMessage, WebviewMessage } from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
 import { applyView, preparePage, renderOptions, scrollToAnchor } from "./document.js";
+import { PreviewOutline } from "./outline.js";
 import { restyle as restyleDom } from "./reading-place.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
 
@@ -10,6 +11,7 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let preview: PreviewHandle | null = null;
+let outline: PreviewOutline;
 let justified = false;
 
 const restyle = (change: () => void): void => restyleDom(preview!.dom, change);
@@ -45,6 +47,7 @@ function start(init: PreviewInitMessage): void {
   created.update(toLf(init.text));
   created.flush();
 
+  outline = new PreviewOutline(root, created.dom, init.locale, init.showOutline);
   const saved = vscode.getState();
   if (saved) created.scrollToLine(saved.topLine);
   let saving: ReturnType<typeof setTimeout> | undefined;
@@ -66,9 +69,12 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
       return preview ? followLink(data.href) : undefined;
     case "syntax":
       return applySyntax(data);
+    case "outline":
+      return outline?.show(data.visible);
     case "locale":
       if (!preview) return;
       root.lang = data.locale;
+      outline.localize(data.locale);
       return restyle(() => preview!.setOptions({ locale: data.locale }));
     case "view":
       return preview

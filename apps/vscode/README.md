@@ -20,6 +20,8 @@ Files open in **split** mode, with the source and the preview side by side. Swit
 
 To read a file without editing it, run **Raasta: Open Preview**, or choose **Raasta Preview** in the editor menu at the top right of the tab. The preview updates as the file changes, and links to other Markdown files open as a preview too.
 
+Use **Outline** to jump to a heading or collapse its subsections. The current section is highlighted as you scroll. In narrow previews, choosing a heading closes the outline. Press **Escape** to close it without jumping. The toggle affects only this preview. Set `raasta.preview.showOutline` to `true` to open previews with the outline visible.
+
 ## Changes
 
 **Show Changes in Raasta** shows what changed as formatted text. You find the button in two places:

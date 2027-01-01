@@ -49,11 +49,15 @@ export function applyView(root: HTMLElement, { zoom, lineSpacing, fontFamily, co
   root.style.setProperty("--rst-content-font-mono", codeFontFamily);
 }
 
+export function renderedHeadings(dom: HTMLElement) {
+  return [...dom.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")];
+}
+
 export function scrollToAnchor(dom: HTMLElement, href: string): void {
   const anchor = linkAnchor(href);
   const target =
     // Footnotes have ids. Headings are found by their text.
     [...dom.querySelectorAll("[id]")].find((el) => el.id.toLowerCase() === anchor) ??
-    [...dom.querySelectorAll("h1, h2, h3, h4, h5, h6")].find((el) => headingSlug(el.textContent) === anchor);
+    renderedHeadings(dom).find((el) => headingSlug(el.textContent) === anchor);
   target?.scrollIntoView({ block: "start" });
 }
