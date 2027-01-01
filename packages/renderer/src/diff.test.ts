@@ -300,6 +300,158 @@ describe("createDiff", () => {
     host.remove();
   });
 
+  it("targets changed, added, removed, and replaced rows inside a table in both layouts", () => {
+    const original = [
+      "| Item | Status | Notes |",
+      "| --- | --- | --- |",
+      "| Row 1 | Same | Keep 1 |",
+      "| Row 2 | Old | Keep 2 |",
+      "| Row 3 | Same | Keep 3 |",
+      "| Row 4 | Drop | Gone 4 |",
+      "| Row 5 | Same | Keep 5 |",
+      "| Row 6 | OldX | Alpha |",
+      "| Row 7 | Same | Keep 7 |",
+      "| Row 8 | Same | |",
+    ].join("\n");
+    const modified = [
+      "| Item | Status | Notes |",
+      "| --- | --- | --- |",
+      "| Row 1 | Same | Keep 1 |",
+      "| Row 2 | New | Keep 2 |",
+      "| Row 3 | Same | Keep 3 |",
+      "| Row 5 | Same | Keep 5 |",
+      "| Completely | Different | Replacement |",
+      "| Row 7 | Same | Keep 7 |",
+      "| Row 7b | Added | Extra |",
+      "| Row 8 | Same | Filled |",
+    ].join("\n");
+
+    for (const layout of ["unified", "split"] as const) {
+      const view = mount(original, modified, { layout });
+      expect(view.summary, layout).toEqual({ changes: 5, hidden: 0 });
+      const activeText = () => [...view.dom.querySelectorAll("tr[data-current]")].map((tr) => tr.textContent).join(" | ");
+
+      expect(view.previous(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+      expect(view.next(), layout).toBe(1);
+      expect(activeText(), layout).toContain("Row 2");
+      expect(view.next(), layout).toBe(2);
+      expect(activeText(), layout).toContain("Row 4");
+      expect(view.next(), layout).toBe(3);
+      expect(activeText(), layout).toContain("Row 6");
+      expect(activeText(), layout).toContain("Completely");
+      expect(view.next(), layout).toBe(4);
+      expect(activeText(), layout).toContain("Row 7b");
+      expect(view.next(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+      expect(view.next(), layout).toBe(1);
+      expect(view.previous(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+    }
+
+    const view = mount(original, modified, { layout: "unified" });
+    expect([view.next(), view.next(), view.next()]).toEqual([1, 2, 3]);
+    view.setOptions({ layout: "split" });
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 5");
+    expect([...view.dom.querySelectorAll("tr[data-current]")].map((tr) => tr.textContent).join(" | ")).toContain("Row 6");
+
+    // Table inside a blockquote, multiple HTML tbody sections, and header-only table gaining body rows.
+    const quotedA = "> | A | B |\n> | - | - |\n> | r1 | old1 |\n> | r2 | same |\n> | r3 | old3 |";
+    const quotedB = "> | A | B |\n> | - | - |\n> | r1 | new1 |\n> | r2 | same |\n> | r3 | new3 |";
+    expect(mount(quotedA, quotedB).summary.changes).toBe(2);
+
+    const multiA = "<table><tbody><tr><td>section alpha old</td></tr></tbody><tbody><tr><td>section beta old</td></tr></tbody></table>";
+    const multiB = "<table><tbody><tr><td>section alpha new</td></tr></tbody><tbody><tr><td>section beta new</td></tr></tbody></table>";
+    expect(mount(multiA, multiB).summary.changes).toBe(2);
+
+    const headerOnly = "| A | B |\n| - | - |";
+    const withBody = "| A | B |\n| - | - |\n| r1 | 1 |\n| r2 | 2 |";
+    expect(mount(headerOnly, withBody).summary.changes).toBe(2);
+    expect(mount(withBody, headerOnly).summary.changes).toBe(2);
+
+    // Table footer (tfoot) changes are counted alongside tbody changes.
+    const footA = "<table><tbody><tr><td>body row old</td></tr></tbody><tfoot><tr><td>total sum old</td></tr></tfoot></table>";
+    const footB = "<table><tbody><tr><td>body row new</td></tr></tbody><tfoot><tr><td>total sum new</td></tr></tfoot></table>";
+    expect(mount(footA, footB).summary.changes).toBe(2);
+
+    // Nested tables preserve independent outer-cell changes and document order.
+    const nestedA = [
+      "<table><tbody>",
+      "<tr><td>keep row 1</td><td>ok</td></tr>",
+      "<tr><td>keep row 2</td><td>ok</td></tr>",
+      "<tr><td>keep row 3</td><td>ok</td></tr>",
+      "<tr><td>outer cell old</td><td><table><tbody><tr><td>inner cell old</td></tr></tbody></table></td></tr>",
+      "<tr><td>tail row old</td><td>ok</td></tr>",
+      "</tbody></table>",
+    ].join("");
+    const nestedB = nestedA
+      .replace("outer cell old", "outer cell new")
+      .replace("inner cell old", "inner cell new")
+      .replace("tail row old", "tail row new");
+    for (const layout of ["unified", "split"] as const) {
+      const nestedView = mount(nestedA, nestedB, { layout });
+      expect(nestedView.summary.changes, layout).toBe(3);
+      expect(nestedView.next(), layout).toBe(1);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("outer cell");
+      expect(nestedView.next(), layout).toBe(2);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("inner cell");
+      expect(nestedView.next(), layout).toBe(3);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("tail row");
+    }
+
+    // Adding or removing a nested row alone produces one stop in both unified and split layouts.
+    const nestedAddA = "<table><tbody><tr><td>outer</td><td><table><tbody><tr><td>keep inner</td></tr></tbody></table></td></tr></tbody></table>";
+    const nestedAddB = "<table><tbody><tr><td>outer</td><td><table><tbody><tr><td>keep inner</td></tr><tr><td>added inner</td></tr></tbody></table></td></tr></tbody></table>";
+    for (const layout of ["unified", "split"] as const) {
+      expect(mount(nestedAddA, nestedAddB, { layout }).summary.changes, `add:${layout}`).toBe(1);
+      expect(mount(nestedAddB, nestedAddA, { layout }).summary.changes, `remove:${layout}`).toBe(1);
+    }
+  });
+
+  it("shows clickable overview markers when scrollable and reflects theme on the root", () => {
+    expect(diff("a", "b", { theme: "dark" }).querySelector(".rst-diff")!.getAttribute("data-theme")).toBe("dark");
+
+    const view = createDiff(document.createElement("div"), { ...OPTIONS, theme: "light", context: false });
+    Object.defineProperties(view.dom, {
+      clientHeight: { value: 300, configurable: true },
+      scrollHeight: { value: 1200, configurable: true },
+    });
+    view.update({
+      original: "Removed block\n\nsame 1\n\nold word here",
+      modified: "same 1\n\nnew word here\n\nAdded block",
+    });
+    expect(view.dom.dataset.theme).toBe("light");
+    const overview = view.dom.querySelector<HTMLElement>(".rst-diff-overview")!;
+    expect(overview.hidden).toBe(false);
+    const markers = [...overview.querySelectorAll<HTMLElement>(".rst-diff-marker")];
+    expect(markers.map((m) => m.dataset.status)).toEqual(["removed", "changed", "added"]);
+    // Consecutive markers get distinct vertical offsets even when their DOM rects coincide.
+    expect(new Set(markers.map((m) => m.style.top)).size).toBe(3);
+
+    markers[2]!.click();
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 3");
+    expect(markers[2]!.hasAttribute("data-current")).toBe(true);
+
+    view.setOptions({ theme: "dark", overview: false });
+    expect(view.dom.dataset.theme).toBe("dark");
+    expect(overview.hidden).toBe(true);
+
+    // Dense markers near the bottom of a very tall document separate backward without collapsing to one pixel.
+    const bottomView = createDiff(document.createElement("div"), { ...OPTIONS, context: false });
+    Object.defineProperties(bottomView.dom, {
+      clientHeight: { value: 300, configurable: true },
+      scrollHeight: { value: 30_000, configurable: true },
+    });
+    bottomView.dom.getBoundingClientRect = () =>
+      ({ top: -29_950, height: 300, bottom: -29_650, left: 0, right: 100, width: 100, x: 0, y: -29_950, toJSON: () => ({}) });
+    bottomView.update({
+      original: "c1 old\n\nc2 old\n\nc3 old\n\nc4 old",
+      modified: "c1 new\n\nc2 new\n\nc3 new\n\nc4 new",
+    });
+    const bottomTops = [...bottomView.dom.querySelectorAll<HTMLElement>(".rst-diff-marker")].map((m) => Number.parseInt(m.style.top, 10));
+    expect(bottomTops).toEqual([290, 292, 294, 296]);
+  });
+
   it("counts and visits changes, in a circle", () => {
     const view = mount("one two three\n\nsame\n\nremoved text", "one 2 three\n\nsame\n\ncompletely other");
     expect(view.summary).toEqual({ changes: 2, hidden: 0 });

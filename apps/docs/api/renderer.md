@@ -68,6 +68,7 @@ They take the [options above](#options) and these:
 | `context`        | `2`         | Unchanged blocks kept around a change. `false` folds nothing       |
 | `collapsed`      | `true`      | Whether unchanged sections start collapsed                         |
 | `toolbar`        | `true`      | Counter, next and previous buttons, fold toggle, and layout switch |
+| `overview`       | `true`      | Color-coded change markers along the scrollbar                     |
 | `onLayoutChange` | none        | Called when the reader switches the layout                         |
 | `onShowSource`   | none        | Called when the reader asks for changes that the page doesn't show |
 
@@ -85,7 +86,7 @@ They take the [options above](#options) and these:
 
 Give the element a height, such as `height: 80vh` on `diff.dom`, to keep the toolbar in view. Without one, the view is as tall as its text and the page scrolls.
 
-Set the colors with `--rst-diff-added`, `--rst-diff-removed` and `--rst-diff-format`.
+Set the colors with `--rst-diff-added`, `--rst-diff-removed`, `--rst-diff-changed` and `--rst-diff-format`.
 
 ## Styles
 

@@ -29,6 +29,7 @@ interface Token {
  */
 const MARK = "dataRstDiff";
 const NOTE = "dataRstDiffNote";
+const STOP = "dataRstDiffStop";
 
 const INLINE = new Set(["a", "abbr", "b", "bdi", "bdo", "br", "cite", "code", "del", "dfn", "em", "i", "img", "input", "ins", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "u", "var", "wbr"]);
 const TEXT_BLOCK = /^(?:p|h[1-6]|dt|figcaption|caption|summary)$/;
@@ -114,7 +115,7 @@ export class TreeDiff {
     if (a.tagName === "table" && columns(a) !== columns(b)) return 0;
     if (isInlineBox(a) && a.properties.dir !== b.properties.dir) return 0;
     if (a.tagName === "div" && classesOf(a)[0] !== classesOf(b)[0]) return 0;
-    if (/^(?:thead|tbody|colgroup)$/.test(a.tagName)) return 1;
+    if (/^(?:thead|tbody|tfoot|colgroup)$/.test(a.tagName)) return 1;
     const similarity = this.similarity(a, b);
     // Rewritten text reads better as a whole old and a whole new block.
     const least = alone ? 0.25 : TEXT_BLOCK.test(a.tagName) ? 0.45 : 0.3;
@@ -157,18 +158,32 @@ export class TreeDiff {
   }
 
   render(row: DiffRow, side: DiffSide): Element[] {
-    return this.pair(row.old, row.new, side) as Element[];
+    return this.pair(row.old, row.new, side, "0") as Element[];
   }
 
-  private pair(a: ElementContent | null, b: ElementContent | null, side: DiffSide): ElementContent[] {
-    if (!a) return b && side !== "old" ? [marked(b, "added")] : [];
-    if (!b) return side !== "new" ? [marked(a, "removed")] : [];
+  private pair(a: ElementContent | null, b: ElementContent | null, side: DiffSide, path = "0"): ElementContent[] {
+    if (!a) {
+      if (!b || side === "old") return [];
+      if (isElement(b) && (b.tagName === "thead" || b.tagName === "tbody" || b.tagName === "tfoot")) {
+        return [{ ...b, properties: { ...b.properties }, children: this.tableRows([], b.children, side, path) }];
+      }
+      return [marked(b, "added")];
+    }
+    if (!b) {
+      if (side === "new") return [];
+      if (isElement(a) && (a.tagName === "thead" || a.tagName === "tbody" || a.tagName === "tfoot")) {
+        return [{ ...a, properties: { ...a.properties }, children: this.tableRows(a.children, [], side, path) }];
+      }
+      return [marked(a, "removed")];
+    }
     if (this.key(a) === this.key(b) || !isElement(a) || !isElement(b)) return [side === "old" ? a : b];
     const base = side === "old" ? a : b;
     let children: ElementContent[];
     if (base.tagName === "pre") children = this.code(a, b, side);
+    else if (base.tagName === "thead" || base.tagName === "tbody" || base.tagName === "tfoot")
+      children = this.tableRows(a.children, b.children, side, path);
     else if (isInlineBox(a) && isInlineBox(b)) children = this.inline(a.children, b.children, side);
-    else children = this.flow(a.children, b.children, side);
+    else children = this.flow(a.children, b.children, side, path);
     const el: Element = { ...base, properties: { ...base.properties }, children };
     const [from, to] = [this.shell(a), this.shell(b)];
     if (from !== to) {
@@ -181,10 +196,35 @@ export class TreeDiff {
   }
 
   /** Children that mix text and blocks, as in a list item with a nested list. */
-  private flow(a: ElementContent[], b: ElementContent[], side: DiffSide): ElementContent[] {
-    return this.match(runs(a), runs(b)).flatMap(([x, y]) =>
-      this.pair(x, y, side).flatMap((node) => (isRun(node) ? unwrapRun(node as Element) : [node])),
+  private flow(a: ElementContent[], b: ElementContent[], side: DiffSide, path = "0"): ElementContent[] {
+    return this.match(runs(a), runs(b)).flatMap(([x, y], index) =>
+      this.pair(x, y, side, `${path}.${index}`).flatMap((node) => (isRun(node) ? unwrapRun(node as Element) : [node])),
     );
+  }
+
+  /** Table rows keep matching structural stop ids across unified and split views so navigation visits each changed row in order. */
+  private tableRows(
+    a: ElementContent[],
+    b: ElementContent[],
+    side: DiffSide,
+    path: string,
+  ): ElementContent[] {
+    let groupIndex = -1;
+    let prev: DiffStatus = "same";
+    const out: ElementContent[] = [];
+    for (const [index, [x, y]] of this.match(runs(a), runs(b)).entries()) {
+      const status: DiffStatus = !x ? "added" : !y ? "removed" : this.key(x) === this.key(y) ? "same" : "changed";
+      if (status !== "same" && !(status === "added" && prev === "removed")) groupIndex = index;
+      prev = status;
+      for (const node of this.pair(x, y, side, `${path}.${index}`)) {
+        for (const item of isRun(node) ? unwrapRun(node as Element) : [node]) {
+          if (status !== "same" && isElement(item) && item.tagName === "tr")
+            out.push({ ...item, properties: { ...item.properties, [STOP]: `${path}.${groupIndex}` } });
+          else out.push(item);
+        }
+      }
+    }
+    return out;
   }
 
   private code(a: Element, b: Element, side: DiffSide): ElementContent[] {

@@ -128,7 +128,7 @@ test("unchanged context settings, live updates, and expand/collapse all actions 
   await expect(fold).toHaveCount(0);
   await expect(toggle).toHaveText("Collapse all");
   const currentInView = await view.frame.locator(".rst-diff").evaluate((dom) => {
-    const active = dom.querySelector("[data-current]")!.getBoundingClientRect();
+    const active = dom.querySelector(".rst-content [data-current]")!.getBoundingClientRect();
     const bar = dom.querySelector(".rst-diff-bar")!.getBoundingClientRect();
     const box = dom.getBoundingClientRect();
     return active.top >= bar.bottom - 1 && active.bottom <= box.bottom + 1;
@@ -147,6 +147,87 @@ test("unchanged context settings, live updates, and expand/collapse all actions 
   await bench.configure("raasta.diffCollapseUnchanged", false);
   await expect(fold).toHaveCount(0);
   await expect(toggle).toHaveText("Collapse all");
+});
+
+test("table changes navigate row by row, keep added row tint, and show overview markers", async ({ openFolder }) => {
+  const rowsA = Array.from({ length: 30 }, (_, i) => `| Row ${i + 1} | Value ${i + 1} | Note ${i + 1} |`);
+  const rowsB = [...rowsA];
+  rowsB[1] = "| Row 2 | Updated 2 | Note 2 |";
+  rowsB[27] = "| Row 28 | Updated 28 | Note 28 |";
+  rowsB.splice(11, 1); // Row 12 removed (12th unified tbody row = even)
+  rowsB.splice(14, 0, "| Added row | New | Even row |"); // 16th unified tbody row = even
+  const table = (rows: string[]) => `| Item | Value | Note |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
+
+  const bench = await openFolder({ files: { "a.md": table(rowsA), "b.md": table(rowsB) } });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  const count = view.frame.locator(".rst-diff-count");
+  await expect(count).toHaveText("4 changes");
+
+  // Overview markers reflect all 4 stops and jumping via the last marker scrolls directly to Row 28.
+  const markers = view.frame.locator(".rst-diff-marker");
+  await expect(markers).toHaveCount(4);
+  await markers.last().click();
+  await expect(count).toHaveText("Change 4 of 4");
+  const row28Visible = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const tr = dom.querySelector("tr[data-current]");
+    const bar = dom.querySelector(".rst-diff-bar")!.getBoundingClientRect();
+    const rect = tr!.getBoundingClientRect();
+    const box = dom.getBoundingClientRect();
+    return Boolean(tr?.textContent?.includes("Row 28") && rect.top >= bar.bottom - 1 && rect.bottom <= box.bottom + 1);
+  });
+  expect(row28Visible).toBe(true);
+
+  // Even added and even removed rows keep their diff tints instead of gray zebra striping.
+  const evenRowCheck = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const trs = [...dom.querySelectorAll("tbody tr")];
+    const added = dom.querySelector('tbody tr[data-rst-diff="added"]')!;
+    const removed = dom.querySelector('tbody tr[data-rst-diff="removed"]')!;
+    const sameEven = trs.find((tr, i) => i % 2 === 1 && !tr.hasAttribute("data-rst-diff"))!;
+    const sameBg = getComputedStyle(sameEven).backgroundColor;
+    return {
+      addedEven: (trs.indexOf(added) + 1) % 2 === 0,
+      removedEven: (trs.indexOf(removed) + 1) % 2 === 0,
+      addedDiffers: getComputedStyle(added).backgroundColor !== sameBg,
+      removedDiffers: getComputedStyle(removed).backgroundColor !== sameBg,
+    };
+  });
+  expect(evenRowCheck).toEqual({ addedEven: true, removedEven: true, addedDiffers: true, removedDiffers: true });
+
+  // Switching to side-by-side keeps all 4 table row stops and navigates to the first change.
+  await view.frame.getByRole("button", { name: "Side by side" }).click();
+  await expect(count).toHaveText("Change 4 of 4");
+  await view.frame.getByRole("button", { name: "Next change" }).click();
+  await expect(count).toHaveText("Change 1 of 4");
+  await expect(view.frame.locator("tr[data-current]").first()).toContainText("Row 2");
+});
+
+test("split layout reveals a changed far column inside a wide RTL table", async ({ openFolder }) => {
+  const cols = Array.from({ length: 12 }, (_, i) => `ستون ${i + 1}`);
+  const header = `| ${cols.join(" | ")} |\n| ${cols.map(() => "---").join(" | ")} |`;
+  const row = (last: string) =>
+    `| ${Array.from({ length: 11 }, (_, i) => `مقدار طولانی برای ستون ${i + 1}`).join(" | ")} | ${last} |`;
+  const doc = (last: string) => `${header}\n${row("مقدار یکسان")}\n${row(last)}\n`;
+
+  const bench = await openFolder({
+    files: { "a.md": doc("مقدار قدیمی آخر"), "b.md": doc("مقدار جدید آخر") },
+    settings: { "raasta.diffLayout": "split" },
+  });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  await view.frame.getByRole("button", { name: "Next change" }).click();
+  const visible = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const newCell = dom.querySelector(".rst-diff-cell:last-child tr[data-current] td:last-child")!;
+    const table = newCell.closest("table")!;
+    const t = table.getBoundingClientRect();
+    const c = newCell.getBoundingClientRect();
+    return { overflows: table.scrollWidth > table.clientWidth, inView: c.left >= t.left - 1 && c.right <= t.right + 1 };
+  });
+  expect(visible).toEqual({ overflows: true, inView: true });
 });
 
 test("the tab comes back after a reload", async ({ openFolder }) => {
