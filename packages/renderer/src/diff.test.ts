@@ -368,6 +368,36 @@ describe("createDiff", () => {
     const withBody = "| A | B |\n| - | - |\n| r1 | 1 |\n| r2 | 2 |";
     expect(mount(headerOnly, withBody).summary.changes).toBe(2);
     expect(mount(withBody, headerOnly).summary.changes).toBe(2);
+
+    // Table footer (tfoot) changes are counted alongside tbody changes.
+    const footA = "<table><tbody><tr><td>body row old</td></tr></tbody><tfoot><tr><td>total sum old</td></tr></tfoot></table>";
+    const footB = "<table><tbody><tr><td>body row new</td></tr></tbody><tfoot><tr><td>total sum new</td></tr></tfoot></table>";
+    expect(mount(footA, footB).summary.changes).toBe(2);
+
+    // Nested tables preserve independent outer-cell changes and document order.
+    const nestedA = [
+      "<table><tbody>",
+      "<tr><td>keep row 1</td><td>ok</td></tr>",
+      "<tr><td>keep row 2</td><td>ok</td></tr>",
+      "<tr><td>keep row 3</td><td>ok</td></tr>",
+      "<tr><td>outer cell old</td><td><table><tbody><tr><td>inner cell old</td></tr></tbody></table></td></tr>",
+      "<tr><td>tail row old</td><td>ok</td></tr>",
+      "</tbody></table>",
+    ].join("");
+    const nestedB = nestedA
+      .replace("outer cell old", "outer cell new")
+      .replace("inner cell old", "inner cell new")
+      .replace("tail row old", "tail row new");
+    for (const layout of ["unified", "split"] as const) {
+      const nestedView = mount(nestedA, nestedB, { layout });
+      expect(nestedView.summary.changes, layout).toBe(3);
+      expect(nestedView.next(), layout).toBe(1);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("outer cell");
+      expect(nestedView.next(), layout).toBe(2);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("inner cell");
+      expect(nestedView.next(), layout).toBe(3);
+      expect(nestedView.dom.querySelector("tr[data-current]")!.textContent, layout).toContain("tail row");
+    }
   });
 
   it("shows clickable overview markers when scrollable and reflects theme on the root", () => {
@@ -397,6 +427,21 @@ describe("createDiff", () => {
     view.setOptions({ theme: "dark", overview: false });
     expect(view.dom.dataset.theme).toBe("dark");
     expect(overview.hidden).toBe(true);
+
+    // Dense markers near the bottom of a very tall document separate backward without collapsing to one pixel.
+    const bottomView = createDiff(document.createElement("div"), { ...OPTIONS, context: false });
+    Object.defineProperties(bottomView.dom, {
+      clientHeight: { value: 300, configurable: true },
+      scrollHeight: { value: 30_000, configurable: true },
+    });
+    bottomView.dom.getBoundingClientRect = () =>
+      ({ top: -29_950, height: 300, bottom: -29_650, left: 0, right: 100, width: 100, x: 0, y: -29_950, toJSON: () => ({}) });
+    bottomView.update({
+      original: "c1 old\n\nc2 old\n\nc3 old\n\nc4 old",
+      modified: "c1 new\n\nc2 new\n\nc3 new\n\nc4 new",
+    });
+    const bottomTops = [...bottomView.dom.querySelectorAll<HTMLElement>(".rst-diff-marker")].map((m) => Number.parseInt(m.style.top, 10));
+    expect(bottomTops).toEqual([290, 292, 294, 296]);
   });
 
   it("counts and visits changes, in a circle", () => {

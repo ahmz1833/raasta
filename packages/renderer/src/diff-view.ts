@@ -419,11 +419,19 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     return 0;
   }
 
+  function hasDirectRowChanges(tr: HTMLElement): boolean {
+    if (tr.hasAttribute("data-rst-diff")) return true;
+    for (const el of tr.querySelectorAll<HTMLElement>("[data-rst-diff], [data-rst-diff-line]")) {
+      if (el.closest("tr") === tr) return true;
+    }
+    return false;
+  }
+
   function tableStops(rowEl: HTMLElement): DiffStop[] {
     const groups = new Map<string, HTMLElement[]>();
     for (const tr of rowEl.querySelectorAll<HTMLElement>("tr[data-rst-diff-stop]")) {
-      // Skip outer table rows that merely wrap a nested table whose own rows carry stops.
-      if (tr.querySelector("tr[data-rst-diff-stop]")) continue;
+      // Skip outer table rows only when all their changes live inside nested tables.
+      if (tr.querySelector("tr[data-rst-diff-stop]") && !hasDirectRowChanges(tr)) continue;
       const id = tr.dataset.rstDiffStop!;
       let list = groups.get(id);
       if (!list) groups.set(id, (list = []));
@@ -520,25 +528,35 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     overview.style.setProperty("--_overview-top", `${barHeight}px`);
     overview.style.setProperty("--_overview-height", `${trackHeight}px`);
     const origin = dom.getBoundingClientRect().top - dom.scrollTop + barHeight;
-    const markers = doc.createDocumentFragment();
     const minStep = list.length * 2 <= trackHeight ? 2 : 0;
-    let prevY = -Infinity;
+    const heights: number[] = [];
+    const tops: number[] = [];
     for (let i = 0; i < list.length; i++) {
-      const stop = list[i]!;
-      const rect = stop.target.getBoundingClientRect();
+      const rect = list[i]!.target.getBoundingClientRect();
       const top = Math.max(0, rect.top - origin);
       const height = Math.max(4, Math.round((rect.height / total) * trackHeight));
-      const rawY = Math.round((top / total) * trackHeight);
-      const y = Math.min(Math.max(rawY, prevY + minStep), Math.max(0, trackHeight - height));
-      prevY = y;
+      heights.push(height);
+      tops.push(Math.min(Math.round((top / total) * trackHeight), Math.max(0, trackHeight - height)));
+    }
+    if (minStep > 0) {
+      for (let i = 1; i < tops.length; i++) tops[i] = Math.max(tops[i]!, tops[i - 1]! + minStep);
+      for (let i = tops.length - 1; i >= 0; i--) {
+        const maxBottom = Math.max(0, trackHeight - heights[i]!);
+        const limit = i === tops.length - 1 ? maxBottom : Math.min(maxBottom, tops[i + 1]! - minStep);
+        if (tops[i]! > limit) tops[i] = Math.max(0, limit);
+      }
+    }
+    const markers = doc.createDocumentFragment();
+    for (let i = 0; i < list.length; i++) {
+      const stop = list[i]!;
       const marker = doc.createElement("button");
       marker.type = "button";
       marker.tabIndex = -1;
       marker.className = "rst-diff-marker";
       marker.dataset.status = stopStatus(stop);
       if (i === current) marker.setAttribute("data-current", "");
-      marker.style.top = `${y}px`;
-      marker.style.height = `${height}px`;
+      marker.style.top = `${tops[i]!}px`;
+      marker.style.height = `${heights[i]!}px`;
       marker.addEventListener("click", () => jumpTo(i));
       markers.append(marker);
     }
