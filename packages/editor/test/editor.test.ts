@@ -769,3 +769,15 @@ describe("outline extraction", () => {
     ]);
   });
 });
+
+it("reads CRLF headings, literal underscores and an opening rule without front matter", () => {
+  expect(extractHeadings("---\r\n\r\n# my_func\r\n\r\n## _Details_\r\n")).toEqual([
+    { level: 1, text: "my_func", line: 3 },
+    { level: 2, text: "Details", line: 5 },
+  ]);
+});
+
+it("shows the empty outline for a document without headings", () => {
+  create({ chrome: { outline: true }, value: "Plain text" });
+  expect($(".rst-outline-empty")?.textContent).toBe("No headings yet");
+});

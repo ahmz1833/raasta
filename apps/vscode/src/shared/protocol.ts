@@ -20,6 +20,7 @@ export interface ViewSettings
       | "spellcheck"
       | "pasteDigits"
     > {
+  visualOutline: boolean;
   sourceFontFamily: string;
   normalizePersianOnPaste: NormalizePersianSetting;
 }

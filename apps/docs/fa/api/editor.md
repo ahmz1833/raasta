@@ -113,11 +113,24 @@ const editor = createEditor(element, options);
 | `themeFromCssVariables(map)`                    | این متغیرها را از متغیرهای برنامهٔ شما می‌سازد |
 | `VSCODE_THEME`                                  | نگاشت آماده برای VS Code                      |
 
+## فهرست سرفصل‌ها {#outline}
+
+برای نمایش فهرست سرفصل‌ها در ویرایشگر، `chrome.outline` را روی `true` بگذارید. فهرست در کنار متن و در ویرایشگر باریک بالای آن قرار می‌گیرد. برای پیش‌نمایش مستقل از `createPreviewOutline` استفاده کنید، `outlineCss` را همراه سبک‌های رندرکننده بارگذاری کنید و پیش‌نمایش را در ظرفی جدا قرار دهید.
+
+```ts
+import { createPreviewOutline } from "@raasta/editor";
+
+const outline = createPreviewOutline(preview.dom, { visible: true });
+```
+
+با `outline.show(false)` فهرست را ببندید و با `outline.localize("fa")` زبان را تغییر دهید. پیش از حذف پیش‌نمایش، `outline.destroy()` را فراخوانی کنید. برای حفظ جای خواندن، تابع اختیاری `preservePosition` باید هنگام تغییر چیدمان، تابعی را که دریافت می‌کند اجرا کند.
+
 ## ابزارهای کمکی {#helpers}
 
-| خروجی                     | توضیح                                                 |
-| ------------------------- | ----------------------------------------------------- |
-| `extractHeadings(source)` | سرتیترها، به شکل `{ level, text, line }`              |
-| `computeOverflow`         | نوار ابزار با آن تصمیم می‌گیرد کدام موردها جا می‌شوند |
+| خروجی                           | توضیح                                                 |
+| ------------------------------- | ----------------------------------------------------- |
+| `revealHeading(editor, target)` | رفتن به شمارهٔ خط یا نشانی سرفصل مانند `#intro`        |
+| `extractHeadings(source)`       | سرتیترها، به شکل `{ level, text, line }`              |
+| `computeOverflow`               | نوار ابزار با آن تصمیم می‌گیرد کدام موردها جا می‌شوند |
 
 `@raasta/editor` همهٔ خروجی‌های [`@raasta/core`](/fa/api/core) را هم دارد. `@raasta/editor/element` تابع `defineRaastaElement` و نوع `RaastaEditorElement` را برای [Web Component](/fa/integrate/web-component) در اختیارتان می‌گذارد.

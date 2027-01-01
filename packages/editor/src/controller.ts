@@ -28,15 +28,14 @@ import {
   type SelectionInfo,
   type ThemeName,
 } from "@raasta/core";
-import type { RenderOptions } from "@raasta/renderer";
+import { bindPreviewLinks, findHeading, type RenderOptions } from "@raasta/renderer";
 import * as sourcePkg from "@raasta/source";
 import * as wysiwygPkg from "@raasta/wysiwyg";
-import { findAnchor } from "./anchor.js";
 import { componentDialog, defaultProps, helpDialog, imageDialog, Notices, type DialogHandle } from "./dialogs.js";
 import { h, icon, matchKey, schedule } from "./dom.js";
 import { FIND_KEY, FindBar, NEXT_KEYS, PREVIOUS_KEYS, replaceKey } from "./find-bar.js";
 import { ICONS } from "./icons.js";
-import { Outline } from "./outline.js";
+import { extractHeadings, Outline } from "./outline.js";
 import { createPlainEngine } from "./plain-engine.js";
 import { SplitView } from "./split.js";
 import { StatusBar } from "./statusbar.js";
@@ -63,6 +62,22 @@ const internals = new WeakMap<EditorController, EditorInternals>();
 /** @internal */
 export function getInternals(editor: EditorController): EditorInternals {
   return internals.get(editor)!;
+}
+
+export function revealHeading(editor: EditorController, target: string | number): void {
+  const line = typeof target === "number" ? target : findHeading(extractHeadings(editor.getValue()), target, (h) => h.text)?.line;
+  if (!line) return;
+  const split = getInternals(editor)?.split();
+  if (split?.isCollapsed() && split.getTab() === "preview") {
+    split.preview.flush();
+    split.preview.scrollToLine(line);
+    split.preview.dom.focus();
+    return;
+  }
+  const engine = editor.getEngine();
+  engine?.setCursorLine(line);
+  engine?.scrollToLine(line);
+  engine?.focus();
 }
 
 type Listener = (payload: never) => void;
@@ -303,6 +318,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   function buildChrome() {
     toolbar?.destroy();
     statusbar?.destroy();
+    const outlineOpen = outline?.el.dataset.open !== "false";
     outline?.destroy();
     toolbar = statusbar = outline = null;
     if (Array.isArray(o.chrome.toolbar) && (o.chrome.toolbar.length || o.chrome.modeSwitcher)) {
@@ -341,13 +357,8 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       if (!toolbar && o.chrome.modeSwitcher) statusbar.endSlot.append(standaloneModeSwitch(o.chrome.modeSwitcher));
     }
     if (o.chrome.outline) {
-      outline = new Outline(doc, (k) => t(k), (line) => {
-        if (!engine) return;
-        engine.setCursorLine(line);
-        engine.scrollToLine(line);
-        engine.focus();
-      });
-      outline.update(controller.getValue());
+      outline = new Outline(doc, t, ({ line }) => revealHeading(controller, line), outlineOpen);
+      outline.update(extractHeadings(controller.getValue()));
     }
     // Keep notices, body (hosting the live editing surface), and overlay attached so focus and selection survive chrome rebuilds.
     if (toolbar) root.insertBefore(toolbar.el, notices.el);
@@ -452,7 +463,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     pull();
     words = countWords(value);
     chars = Array.from(value.replace(/\r?\n/g, "")).length;
-    outline?.update(value);
+    outline?.update(extractHeadings(value));
     refreshDiagnostics();
     updateChrome();
   }
@@ -600,6 +611,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
           engine: () => engine,
           onRatio: (r) => (splitRatio = r),
         });
+        bindPreviewLinks(split.preview, openLink);
       } else split.update(controller.getValue());
       split.sourcePane.append(engineHost);
       main.replaceChildren(split.el);
@@ -798,6 +810,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
 
   function openLink(href: string) {
     if (!href) return;
+    if (href.startsWith("#")) return revealHeading(controller, href);
     if (o.onOpenLink) return o.onOpenLink(href);
     const win = doc.defaultView;
     win?.open(href, "_blank", "noopener,noreferrer");
@@ -905,19 +918,6 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       const next = mode === "wysiwyg" ? "source" : "wysiwyg";
       if (o.features.modes.includes(next)) controller.setMode(next);
     }
-  }
-
-  function onClick(e: MouseEvent) {
-    const a = (e.target as Element | null)?.closest?.("a[href]");
-    const preview = a?.closest(".rst-preview");
-    if (!a || !preview || !root.contains(a)) return;
-    e.preventDefault();
-    const href = a.getAttribute("href") ?? "";
-    if (href.startsWith("#")) {
-      findAnchor(preview, href)?.scrollIntoView({ block: "start" });
-      return;
-    }
-    openLink(href);
   }
 
   /* --------------------------------------------------------- controller */
@@ -1108,7 +1108,6 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
       colorSchemeMedia?.removeEventListener?.("change", onColorSchemeChange);
       closeDialog();
       root.removeEventListener("keydown", onKeyDown);
-      root.removeEventListener("click", onClick);
       destroyEngine();
       split?.destroy();
       toolbar?.destroy();
@@ -1142,7 +1141,6 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
   root.append(notices.el, body, overlay);
   target.append(root);
   root.addEventListener("keydown", onKeyDown);
-  root.addEventListener("click", onClick);
   buildChrome();
 
   let initialBlocked: Diagnostic[] | null = null;

@@ -1,4 +1,4 @@
-import { createDiff, type DiffHandle } from "@raasta/renderer";
+import { bindPreviewLinks, createDiff, type DiffHandle } from "@raasta/renderer";
 import type {
   DiffContent,
   DiffInitMessage,
@@ -8,7 +8,7 @@ import type {
   WebviewMessage,
 } from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
-import { applyView, preparePage, renderOptions, scrollToAnchor } from "./document.js";
+import { applyView, preparePage, renderOptions } from "./document.js";
 import { ScrollSync } from "./scroll-sync.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
 
@@ -62,9 +62,7 @@ function start(init: DiffInitMessage): void {
   // VS Code restores a half by itself, and gives this state to the page that it replaces.
   if (init.side) root.dataset.side = init.side;
   else vscode.setState(init.source);
-  preparePage(root, "raasta-diff", init, (href) =>
-    href.startsWith("#") ? scrollToAnchor(diff!.dom, href) : post({ type: "openLink", href }),
-  );
+  preparePage(root, "raasta-diff", init);
   justified = init.view.justifyParagraphs;
   lastCollapseUnchanged = init.context.collapseUnchanged;
   const created = createDiff(root, {
@@ -76,6 +74,7 @@ function start(init: DiffInitMessage): void {
     onShowSource: () => post({ type: "showSource" }),
   });
   diff = created;
+  bindPreviewLinks(created, (href) => post({ type: "openLink", href }));
   if (init.side) sync = new ScrollSync(created.dom, (position) => post({ type: "scroll", position }));
   watchTheme(root, post, (theme) => {
     root.style.colorScheme = theme;

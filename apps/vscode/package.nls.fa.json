@@ -26,6 +26,7 @@
   "config.lineNumberPosition.left": "همیشه در سمت چپ.",
   "config.lineNumberPosition.right": "همیشه در سمت راست.",
   "config.highlightActiveLine": "برجسته‌سازی سطر فعال در متن خام مارک‌داون.",
+  "config.wysiwyg.showOutline": "فهرست باز و بسته‌شوندهٔ سرفصل‌ها را در حالت دیداری نمایش بده.",
   "config.sourceMonospace": "استفاده از قلم هم‌عرض در متن خام مارک‌داون. در صورت خاموش بودن از قلم سند استفاده می‌شود.",
   "config.showInvisibles": "نمایش نویسه‌های نامرئی مانند نیم‌فاصله، فاصلهٔ نشکن و نشانه‌های جهت.",
   "config.smartPairs": "بستن خودکار پرانتزها، گیومه‌ها و نشانه‌های درون‌خطی مارک‌داون.",

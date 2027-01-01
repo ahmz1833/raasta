@@ -12,6 +12,7 @@ import { wrapAttachedSymbols } from "./bidi.js";
 import { hastToFragment, hydrate } from "./dom.js";
 
 export type { RenderOptions } from "./options.js";
+export { bindPreviewLinks, findHeading, renderedHeadings, scrollToAnchor } from "./headings.js";
 export { createPreview, type PreviewHandle } from "./preview.js";
 export { createDiff, renderDiffToHtml, type DiffHandle, type DiffInput, type DiffOptions, type DiffSummary } from "./diff-view.js";
 export { codeCopyCss, createCodeCopyButton } from "./code-copy.js";

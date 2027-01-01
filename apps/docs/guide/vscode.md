@@ -31,6 +31,8 @@ To keep the text editor as the default, add this to your settings:
 
 Files larger than 500 KB always open in the text editor.
 
+Set `raasta.wysiwyg.showOutline` to `true` to show the outline in visual mode. It sits beside the text or above it in narrow editors. Use the outline button to collapse or reopen it.
+
 ## Preview only
 
 To read a file without editing it, run **Raasta: Open Preview**, or choose **Raasta Preview** in the editor menu at the top right of the tab. The preview updates as the file changes, and links to other Markdown files open as a preview too.

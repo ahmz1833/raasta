@@ -113,11 +113,24 @@ const editor = createEditor(element, options);
 | `themeFromCssVariables(map)`                    | Build those variables from your app's own       |
 | `VSCODE_THEME`                                  | A ready map for VS Code                         |
 
+## Outline
+
+Set `chrome.outline` to `true` to show headings beside the editor or above it in narrow layouts. For a standalone preview, use `createPreviewOutline`. Load `outlineCss` alongside the renderer styles and give the preview its own container.
+
+```ts
+import { createPreviewOutline } from "@raasta/editor";
+
+const outline = createPreviewOutline(preview.dom, { visible: true });
+```
+
+Use `outline.show(false)` to close the list and `outline.localize("fa")` to change languages. Call `outline.destroy()` before removing the preview. The optional `preservePosition` callback receives the layout change to run while preserving the reading position.
+
 ## Helpers
 
-| Export                    | Description                                   |
-| ------------------------- | --------------------------------------------- |
-| `extractHeadings(source)` | The headings, as `{ level, text, line }`      |
-| `computeOverflow`         | Used by the toolbar to decide which items fit |
+| Export                          | Description                                                  |
+| ------------------------------- | ------------------------------------------------------------ |
+| `revealHeading(editor, target)` | Jump to a line number or a heading fragment such as `#intro` |
+| `extractHeadings(source)`       | The headings, as `{ level, text, line }`                     |
+| `computeOverflow`               | Used by the toolbar to decide which items fit                |
 
 `@raasta/editor` also exports everything in [`@raasta/core`](/api/core). `@raasta/editor/element` exports `defineRaastaElement` and the `RaastaEditorElement` type for the [Web Component](/integrate/web-component).

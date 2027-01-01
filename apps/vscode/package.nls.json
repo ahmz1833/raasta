@@ -26,6 +26,7 @@
   "config.lineNumberPosition.left": "Always on the left.",
   "config.lineNumberPosition.right": "Always on the right.",
   "config.highlightActiveLine": "Highlight the current line in the Markdown source.",
+  "config.wysiwyg.showOutline": "Show a collapsible heading outline in visual mode.",
   "config.sourceMonospace": "Use a monospace font in the Markdown source. Turn off to use the document font.",
   "config.showInvisibles": "Show invisible characters such as ZWNJ, non-breaking spaces and direction marks.",
   "config.smartPairs": "Automatically close brackets, quotes and inline Markdown delimiters.",

@@ -301,7 +301,7 @@ export interface ChromeConfig {
   modeSwitcher: boolean | EditorMode[];
   statusBar: boolean | Partial<StatusBarConfig>;
   blockHandles: boolean;
-  /** Typora-like floating outline of headings. */
+  /** Collapsible list of headings beside or above the editing surface. */
   outline: boolean;
 }
 

@@ -16,6 +16,8 @@ Files open in **split** mode, with the source and the preview side by side. Swit
 
 ![Visual mode in a light theme](media/visual-light.png)
 
+Set `raasta.wysiwyg.showOutline` to `true` to show the outline in visual mode. It sits beside the text or above it in narrow editors. Use the outline button to collapse or reopen it.
+
 ## Preview only
 
 To read a file without editing it, run **Raasta: Open Preview**, or choose **Raasta Preview** in the editor menu at the top right of the tab. The preview updates as the file changes, and links to other Markdown files open as a preview too.
@@ -63,6 +65,8 @@ Files larger than 500 KB open in the text editor.
 
 | Setting                          | Values                                | Meaning                                                                                                                           |
 | -------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `raasta.preview.showOutline`     | `false` (default), `true`             | Open the outline in read-only previews                                                                                            |
+| `raasta.wysiwyg.showOutline`     | `false` (default), `true`             | Show the outline in visual mode                                                                                                   |
 | `raasta.startMode`               | `split` (default), `visual`, `source` | Mode in which a file opens                                                                                                        |
 | `raasta.zoom`                    | `50` to `200`, default `100`          | Text size in percent of the editor font size                                                                                      |
 | `raasta.lineSpacing`             | `0.7` to `1.5`, default `0.8`         | Line height and space between blocks                                                                                              |

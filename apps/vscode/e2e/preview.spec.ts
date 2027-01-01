@@ -416,11 +416,16 @@ test("a narrow preview dismisses the outline on navigation and Escape", async ({
     await expect(panel).toHaveCSS("position", "absolute");
     await expect(panel).toHaveAttribute("dir", "rtl");
     await expect(panel.locator("button[dir]").first()).toHaveCSS("direction", "rtl");
-    await expect(panel.getByText(/^Installation/)).toHaveCSS("direction", "ltr");
+    const mixed = view.frame.getByRole("heading", { name: /^Installation/ });
+    await expect(panel.getByText(/^Installation/)).toHaveCSS(
+      "direction",
+      await mixed.evaluate((el) => getComputedStyle(el).direction),
+    );
+    await expect(panel.getByText("Part 30", { exact: true })).toHaveCSS("direction", "ltr");
     await panel.getByText("Part 30", { exact: true }).press("Enter");
     await expect(panel).toBeHidden();
     await expect.poll(() => topOf(view, "Part 30")).toBeLessThan(40);
-    const toggle = view.frame.locator(".outline-toggle");
+    const toggle = view.frame.locator(".rst-outline-toggle");
     await toggle.press("Enter");
     await expect(panel).toBeVisible();
     await bench.page.keyboard.press("Escape");

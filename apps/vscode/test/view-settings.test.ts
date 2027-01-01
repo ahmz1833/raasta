@@ -19,6 +19,7 @@ const defaults = () => parseViewSettings(() => undefined);
 describe("view settings", () => {
   it("parses defaults and ignores invalid values from settings.json", () => {
     expect(defaults()).toEqual({
+      visualOutline: false,
       zoom: 1,
       lineSpacing: 0.8,
       fontFamily: "",
@@ -64,6 +65,7 @@ describe("view settings", () => {
 
   it("reads trimmed fonts, booleans and enums", () => {
     const values: Record<string, unknown> = {
+      "wysiwyg.showOutline": true,
       zoom: 130,
       lineSpacing: 1.2,
       fontFamily: "  Georgia  ",
@@ -84,6 +86,7 @@ describe("view settings", () => {
       pasteDigits: "persian",
     };
     expect(parseViewSettings((name) => values[name])).toEqual({
+      visualOutline: true,
       zoom: 1.3,
       lineSpacing: 1.2,
       fontFamily: "Georgia",

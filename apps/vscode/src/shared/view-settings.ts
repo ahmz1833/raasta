@@ -5,6 +5,7 @@ export const PREVIEW_SETTINGS = ["zoom", "lineSpacing", "fontFamily", "codeFontF
 
 export const VIEW_SETTINGS = [
   ...PREVIEW_SETTINGS,
+  "wysiwyg.showOutline",
   "sourceFontFamily",
   "lineNumberPosition",
   "wordWrap",
@@ -57,6 +58,7 @@ export function parseViewSettings(get: (name: string) => unknown): ViewSettings 
   const normalize = text("normalizePersianOnPaste");
   const digits = text("pasteDigits");
   return {
+    visualOutline: bool("wysiwyg.showOutline", false),
     zoom: number("zoom", 100) / 100,
     lineSpacing: number("lineSpacing", 0.8),
     fontFamily: text("fontFamily"),

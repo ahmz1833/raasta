@@ -1,9 +1,6 @@
 import type { Locale } from "@raasta/editor";
 
 const en = {
-  outline: "Outline",
-  outlineEmpty: "No headings yet",
-  toggleSection: "Toggle subsections of {0}",
   linkRefused: "Raasta can't open this link: {0}",
   linkMissing: "File not found: {0}",
   editRefused: "Your last change to {0} was not applied because the file can't be edited.",
@@ -21,9 +18,6 @@ const en = {
 };
 
 const fa: typeof en = {
-  outline: "سرفصل‌ها",
-  outlineEmpty: "هنوز سرفصلی نیست",
-  toggleSection: "باز و بسته کردن زیرعنوان‌های {0}",
   linkRefused: "راستا نمی‌تواند این پیوند را باز کند: {0}",
   linkMissing: "فایل پیدا نشد: {0}",
   editRefused: "آخرین تغییر شما در {0} اعمال نشد، چون این فایل قابل ویرایش نیست.",

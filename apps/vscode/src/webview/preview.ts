@@ -1,8 +1,8 @@
-import { createPreview, type PreviewHandle } from "@raasta/renderer";
+import { bindPreviewLinks, createPreview, scrollToAnchor, type PreviewHandle } from "@raasta/renderer";
 import type { PreviewInitMessage, PreviewMessage, WebviewMessage } from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
-import { applyView, preparePage, renderOptions, scrollToAnchor } from "./document.js";
-import { PreviewOutline } from "./outline.js";
+import { applyView, preparePage, renderOptions } from "./document.js";
+import { createPreviewOutline } from "@raasta/editor";
 import { restyle as restyleDom } from "./reading-place.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
 
@@ -11,7 +11,7 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let preview: PreviewHandle | null = null;
-let outline: PreviewOutline;
+let outline: ReturnType<typeof createPreviewOutline>;
 let justified = false;
 
 const restyle = (change: () => void): void => restyleDom(preview!.dom, change);
@@ -28,17 +28,12 @@ function watchEditorFontSize(): void {
   }).observe(host, { attributes: true, attributeFilter: ["style"] });
 }
 
-function followLink(href: string): void {
-  if (!href.startsWith("#")) return post({ type: "openLink", href });
-  preview!.flush();
-  scrollToAnchor(preview!.dom, href);
-}
-
 function start(init: PreviewInitMessage): void {
-  preparePage(root, "raasta-preview", init, followLink);
+  preparePage(root, "raasta-preview", init);
   justified = init.view.justifyParagraphs;
   const created = createPreview(root, renderOptions(init));
   preview = created;
+  bindPreviewLinks(created, (href) => post({ type: "openLink", href }));
   watchEditorFontSize();
   watchTheme(root, post, (theme) => {
     root.style.colorScheme = theme;
@@ -47,7 +42,11 @@ function start(init: PreviewInitMessage): void {
   created.update(toLf(init.text));
   created.flush();
 
-  outline = new PreviewOutline(root, created.dom, init.locale, init.showOutline);
+  outline = createPreviewOutline(created.dom, {
+    locale: init.locale,
+    visible: init.showOutline,
+    preservePosition: restyle,
+  });
   const saved = vscode.getState();
   if (saved) created.scrollToLine(saved.topLine);
   let saving: ReturnType<typeof setTimeout> | undefined;
@@ -66,7 +65,7 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
     case "text":
       return preview?.update(toLf(data.text));
     case "anchor":
-      return preview ? followLink(data.href) : undefined;
+      return preview ? scrollToAnchor(preview, data.href) : undefined;
     case "syntax":
       return applySyntax(data);
     case "outline":

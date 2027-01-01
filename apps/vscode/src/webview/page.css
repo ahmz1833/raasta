@@ -98,110 +98,12 @@ body {
   --rst-selection: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent) !important;
 }
 
-.raasta-preview {
-  display: flex;
-}
-.raasta-preview:lang(fa) {
-  flex-direction: row-reverse;
-}
-.raasta-preview > .rst-preview {
-  flex: 1;
-  min-width: 0;
-}
-.outline-toggle,
-.preview-outline button {
-  border: none;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
-}
-.outline-toggle {
-  position: absolute;
-  z-index: 2;
-  top: 4px;
-  left: 3px;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  background: var(--vscode-editor-background);
-}
-.raasta-preview:lang(fa) .outline-toggle {
-  left: auto;
-  right: 3px;
-}
-.outline-toggle::before {
-  content: "";
-  display: block;
-  width: 14px;
-  height: 2px;
-  background: currentColor;
-  box-shadow:
-    0 -5px,
-    0 5px;
-}
-.preview-outline {
-  flex: none;
-  width: min(248px, 30vw);
-  padding: 6px;
-  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
-  border-inline-end: 1px solid var(--vscode-panel-border);
-}
-.preview-outline > ol {
-  max-height: calc(100% - 28px);
-  overflow: auto;
-}
-.preview-outline::before {
-  display: block;
-  content: attr(aria-label);
-  padding-inline-start: 28px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.preview-outline ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.preview-outline li {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
-}
-.preview-outline ol ol {
-  grid-column: 1 / -1;
-  padding-inline-start: 12px;
-}
-.preview-outline button[dir] {
-  grid-column: 2;
-  text-align: start;
-  padding: 5px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.preview-outline button[aria-expanded]::before {
-  content: "⌄";
-}
-.preview-outline button[aria-expanded="false"]::before {
-  content: "›";
-}
-.preview-outline:dir(rtl) button[aria-expanded="false"]::before {
-  content: "‹";
-}
-.outline-toggle:hover,
-.preview-outline button:hover {
-  background: var(--vscode-list-hoverBackground);
-}
-.preview-outline button[aria-current] {
-  background: var(--vscode-list-activeSelectionBackground);
-  color: var(--vscode-list-activeSelectionForeground);
-}
-@media (max-width: 760px) {
-  .preview-outline {
-    position: absolute;
-    z-index: 1;
-    inset-block: 0;
-    width: min(280px, 90vw);
-    box-shadow: 0 0 12px var(--vscode-widget-shadow);
-  }
+.raasta-preview .rst-outline {
+  --rst-bg: var(--vscode-editor-background);
+  --rst-surface: var(--vscode-sideBar-background, var(--rst-bg));
+  --rst-surface-2: var(--vscode-list-hoverBackground);
+  --rst-border: var(--vscode-panel-border);
+  --rst-accent: var(--vscode-list-activeSelectionBackground);
+  --rst-accent-fg: var(--vscode-list-activeSelectionForeground);
+  --rst-focus-ring: var(--vscode-focusBorder);
 }

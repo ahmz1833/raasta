@@ -1,6 +1,6 @@
 import {
   createEditor,
-  extractHeadings,
+  revealHeading,
   TOOLBAR_FULL,
   type AssetRef,
   type EditorController,
@@ -19,7 +19,7 @@ import {
   resolveNormalizePersian,
   sourceFontValue,
 } from "../shared/view-settings.js";
-import { headingSlug, imageUrl, linkAnchor } from "./paths.js";
+import { imageUrl } from "./paths.js";
 import { readingPlace, restoreReadingPlace, type ReadingPlace } from "./reading-place.js";
 import { applySyntax, requestSyntax, themeKind, watchTheme } from "./theme.js";
 
@@ -293,11 +293,13 @@ function applyView(view: ViewSettings): void {
     if (current.features[key] !== value) (features as Record<string, unknown>)[key] = value;
   }
 
+  const outline = view.visualOutline && editor.getMode() === "wysiwyg";
+  const outlineChanged = current.chrome.outline !== outline;
   const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
   const hasFeatures = Object.keys(features).length > 0;
   const positionChanged =
     patch.lineNumberPosition !== undefined && current.layout.lineNumberPosition !== patch.lineNumberPosition;
-  if (!patch.sourceFontChanged && !hasViewLayout && !hasFeatures && !positionChanged) return;
+  if (!outlineChanged && !patch.sourceFontChanged && !hasViewLayout && !hasFeatures && !positionChanged) return;
 
   preserveScroll(
     editor,
@@ -307,8 +309,9 @@ function applyView(view: ViewSettings): void {
       if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
         editor!.updateOptions({ layout: patch.viewLayout });
       }
-      if (hasFeatures || positionChanged) {
+      if (hasFeatures || positionChanged || outlineChanged) {
         editor!.updateOptions({
+          ...(outlineChanged ? { chrome: { outline } } : {}),
           ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
           ...(hasFeatures ? { features } : {}),
         });
@@ -320,25 +323,17 @@ function applyView(view: ViewSettings): void {
 
 /* ----------------------------------------------------------------- startup */
 
-function openLink(href: string): void {
-  if (!href.startsWith("#")) return post({ type: "openLink", href });
-  const anchor = linkAnchor(href);
-  const heading = extractHeadings(editor!.getValue()).find((h) => headingSlug(h.text) === anchor);
-  if (!heading) return;
-  editor!.getEngine()?.setCursorLine(heading.line);
-  editor!.getEngine()?.scrollToLine(heading.line);
-}
-
 function start(init: InitMessage): void {
   const saved = vscode.getState();
   currentLocale = init.locale;
   lastView = init.view;
   const prefs = initialEditorPreferences(init.view, init.locale);
   const history = (command: "undo" | "redo") => sync!.flush(() => post({ type: "history", command }));
+  const mode = saved?.mode ?? init.mode;
   const created = createEditor(document.getElementById("root")!, {
     value: init.text,
     format: init.format,
-    mode: saved?.mode ?? init.mode,
+    mode,
     locale: init.locale,
     readOnly: init.readOnly,
     theme: themeKind(),
@@ -346,11 +341,14 @@ function start(init: InitMessage): void {
     katexFontsUrl: new URL("./fonts", import.meta.url).href,
     layout: { height: "100vh", minHeight: "0", ...prefs.layout },
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
-    chrome: { toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen") },
+    chrome: {
+      outline: mode === "wysiwyg" && init.view.visualOutline,
+      toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen"),
+    },
     // Valid in the user's own files. Raasta keeps such code as text and never runs it.
     features: { allowEsm: true, allowExpressions: true, tabIndents: true, ...prefs.features },
     history: { undo: () => history("undo"), redo: () => history("redo") },
-    onOpenLink: openLink,
+    onOpenLink: (href) => post({ type: "openLink", href }),
     onChange: () => sync?.capture(),
     assets: {
       upload: (file, { signal }) => saveImage(file, signal),
@@ -395,7 +393,10 @@ function start(init: InitMessage): void {
     }, 300);
   };
   created.on("selectionChange", saveState);
-  created.on("modeChange", saveState);
+  created.on("modeChange", () => {
+    if (lastView?.visualOutline) applyView(lastView);
+    saveState();
+  });
   created.on("layoutChange", ({ layout: { zoom, lineSpacing, lineNumberPosition } }) =>
     viewChanged(JSON.parse(JSON.stringify({ zoom, lineSpacing, lineNumberPosition })) as ViewChange),
   );
@@ -415,7 +416,7 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
     case "flush":
       return sync?.flush(() => post({ type: "flushed", id: data.id }));
     case "anchor":
-      return editor ? openLink(data.href) : undefined;
+      return editor ? revealHeading(editor, data.href) : undefined;
     case "locale":
       currentLocale = data.locale;
       if (!editor) return;
