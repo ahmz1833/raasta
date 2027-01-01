@@ -35,8 +35,8 @@
   "config.normalizePersianOnPaste.off": "متن چسبانده‌شده بدون تغییر بماند.",
   "config.pasteDigits": "نحوهٔ برخورد با ارقام هنگام یکسان‌سازی متن فارسی چسبانده‌شده.",
   "config.pasteDigits.keep": "نگه داشتن ارقام به همان شکل چسبانده‌شده.",
-  "config.pasteDigits.persian": "تبدیل ارقام به فارسی (۰ تا ۹).",
-  "config.pasteDigits.latin": "تبدیل ارقام به لاتین (0 تا 9).",
+  "config.pasteDigits.persian": "تبدیل ارقام عربی (٠ تا ٩) به فارسی (۰ تا ۹)؛ ارقام لاتین (0 تا 9) بدون تغییر می‌مانند.",
+  "config.pasteDigits.latin": "تبدیل ارقام فارسی و عربی به لاتین (0 تا 9).",
   "config.diffLayout": "شیوهٔ نمایش تغییرات فایل در راستا.",
   "config.diffLayout.unified": "متن قدیم و جدید در یک صفحه.",
   "config.diffLayout.split": "نسخهٔ قدیم و جدید کنار هم."

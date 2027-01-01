@@ -59,29 +59,29 @@ Files larger than 500 KB open in the text editor.
 
 ## Settings
 
-| Setting                          | Values                                | Meaning                                                        |
-| -------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| `raasta.startMode`               | `split` (default), `visual`, `source` | Mode in which a file opens                                     |
-| `raasta.zoom`                    | `50` to `200`, default `100`          | Text size in percent of the editor font size                   |
-| `raasta.lineSpacing`             | `0.7` to `1.5`, default `0.8`         | Line height and space between blocks                           |
-| `raasta.fontFamily`              | Font names                            | Fonts for previews and visual mode                             |
-| `raasta.sourceFontFamily`        | Font names                            | Fonts for Markdown source (falls back to code/editor font)     |
-| `raasta.codeFontFamily`          | Font names                            | Fonts for inline code and code blocks                          |
-| `raasta.justifyParagraphs`       | `false` (default), `true`             | Justify paragraphs in visual mode and previews                 |
-| `raasta.wordWrap`                | `true` (default), `false`             | Wrap long lines in the Markdown source                         |
-| `raasta.lineNumbers`             | `true` (default), `false`             | Show line numbers in the Markdown source                       |
-| `raasta.lineNumberPosition`      | `auto` (default), `left`, `right`     | Side of the line numbers                                       |
-| `raasta.highlightActiveLine`     | `true` (default), `false`             | Highlight the current line in the Markdown source              |
-| `raasta.sourceMonospace`         | `true` (default), `false`             | Use a monospace font in the Markdown source                    |
-| `raasta.showInvisibles`          | `false` (default), `true`             | Show invisible characters (ZWNJ, NBSP, bidi marks)             |
-| `raasta.smartPairs`              | `true` (default), `false`             | Auto-close brackets, quotes and inline Markdown delimiters     |
-| `raasta.inputRules`              | `true` (default), `false`             | Convert Markdown shortcuts while typing in visual mode         |
-| `raasta.scrollSync`              | `true` (default), `false`             | Keep source and preview scrolled together in split mode        |
-| `raasta.spellcheck`              | `false` (default), `true`             | Enable browser spellcheck while editing                        |
-| `raasta.normalizePersianOnPaste` | `auto` (default), `on`, `off`         | Normalize Arabic yeh/kaf and spacing when pasting Persian text |
-| `raasta.pasteDigits`             | `keep` (default), `persian`, `latin`  | Convert digits when normalizing pasted Persian text            |
-| `raasta.diffLayout`              | `unified` (default), `split`          | Changes on one page or side by side                            |
-| `raasta.interfaceLanguage`       | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages                    |
+| Setting                          | Values                                | Meaning                                                                                                                           |
+| -------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `raasta.startMode`               | `split` (default), `visual`, `source` | Mode in which a file opens                                                                                                        |
+| `raasta.zoom`                    | `50` to `200`, default `100`          | Text size in percent of the editor font size                                                                                      |
+| `raasta.lineSpacing`             | `0.7` to `1.5`, default `0.8`         | Line height and space between blocks                                                                                              |
+| `raasta.fontFamily`              | Font names                            | Fonts for previews and visual mode                                                                                                |
+| `raasta.sourceFontFamily`        | Font names                            | Fonts for Markdown source (falls back to code/editor font)                                                                        |
+| `raasta.codeFontFamily`          | Font names                            | Fonts for inline code and code blocks                                                                                             |
+| `raasta.justifyParagraphs`       | `false` (default), `true`             | Justify paragraphs in visual mode and previews                                                                                    |
+| `raasta.wordWrap`                | `true` (default), `false`             | Wrap long lines in the Markdown source                                                                                            |
+| `raasta.lineNumbers`             | `true` (default), `false`             | Show line numbers in the Markdown source                                                                                          |
+| `raasta.lineNumberPosition`      | `auto` (default), `left`, `right`     | Side of the line numbers                                                                                                          |
+| `raasta.highlightActiveLine`     | `true` (default), `false`             | Highlight the current line in the Markdown source                                                                                 |
+| `raasta.sourceMonospace`         | `true` (default), `false`             | Use a monospace font in the Markdown source                                                                                       |
+| `raasta.showInvisibles`          | `false` (default), `true`             | Show invisible characters (ZWNJ, NBSP, bidi marks)                                                                                |
+| `raasta.smartPairs`              | `true` (default), `false`             | Auto-close brackets, quotes and inline Markdown delimiters                                                                        |
+| `raasta.inputRules`              | `true` (default), `false`             | Convert Markdown shortcuts while typing in visual mode                                                                            |
+| `raasta.scrollSync`              | `true` (default), `false`             | Keep source and preview scrolled together in split mode                                                                           |
+| `raasta.spellcheck`              | `false` (default), `true`             | Enable browser spellcheck while editing                                                                                           |
+| `raasta.normalizePersianOnPaste` | `auto` (default), `on`, `off`         | Normalize Arabic yeh/kaf and spacing when pasting Persian text                                                                    |
+| `raasta.pasteDigits`             | `keep` (default), `persian`, `latin`  | Digit conversion on Persian paste (`persian`: Arabic-Indic to Persian, keeping Latin; `latin`: Persian and Arabic-Indic to Latin) |
+| `raasta.diffLayout`              | `unified` (default), `split`          | Changes on one page or side by side                                                                                               |
+| `raasta.interfaceLanguage`       | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages                                                                                       |
 
 You can also change zoom, line spacing and the line number side under **View options** in the toolbar; Raasta saves those choices in your settings. Toggling source options or invisible characters from the toolbar applies to the open tab and stays intact when unrelated settings change. By default, previews and visual mode use VS Code's UI font together with the bundled Arabic-script Vazirmatn for Persian letters. Don't end `raasta.fontFamily` with a generic name such as `serif`, because the system may then pick another Persian font.
 

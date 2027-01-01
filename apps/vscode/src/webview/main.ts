@@ -4,7 +4,9 @@ import {
   TOOLBAR_FULL,
   type AssetRef,
   type EditorController,
+  type EditorEngine,
   type EditorMode,
+  type FeatureFlags,
   type Locale,
 } from "@raasta/editor";
 import type { HostMessage, InitMessage, ViewChange, ViewSettings, WebviewMessage } from "../shared/protocol.js";
@@ -18,6 +20,7 @@ import {
   sourceFontValue,
 } from "../shared/view-settings.js";
 import { headingSlug, imageUrl, linkAnchor } from "./paths.js";
+import { readingPlace, restoreReadingPlace, type ReadingPlace } from "./reading-place.js";
 import { applySyntax, requestSyntax, themeKind, watchTheme } from "./theme.js";
 
 interface ViewState {
@@ -79,28 +82,216 @@ function applySourceFont(root: HTMLElement, view: Pick<ViewSettings, "sourceFont
   }
 }
 
+interface SourcePlace {
+  line: number;
+  fraction: number;
+}
+
+interface SettlingScroll {
+  preview: HTMLElement | null;
+  place: ReadingPlace | null;
+  controller: EditorController;
+  engine: EditorEngine | null;
+  source: HTMLElement | null;
+  sourcePlace: SourcePlace | null;
+  sourceAdjustsLeft: number;
+  onSourceScroll: (() => void) | null;
+  adjustFrame: number;
+  repinFrame: number;
+  endFrame1: number;
+  endFrame2: number;
+}
+
+let settling: SettlingScroll | null = null;
+
+function stopSettling(): void {
+  if (!settling) return;
+  const active = settling;
+  settling = null;
+  if (active.source && active.onSourceScroll) active.source.removeEventListener("scroll", active.onSourceScroll);
+  if (active.adjustFrame) cancelAnimationFrame(active.adjustFrame);
+  if (active.repinFrame) cancelAnimationFrame(active.repinFrame);
+  if (active.endFrame1) cancelAnimationFrame(active.endFrame1);
+  if (active.endFrame2) cancelAnimationFrame(active.endFrame2);
+}
+
+function sourceTopLineElement(
+  source: HTMLElement,
+  curLine: number,
+  docText: string,
+): { lines: HTMLElement[]; index: number; top: number } | null {
+  const top = source.getBoundingClientRect().top;
+  const lines = [...source.querySelectorAll<HTMLElement>(".cm-line")];
+  if (!lines.length) return null;
+  let index = lines.findIndex((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top <= top && r.bottom > top;
+  });
+  if (index < 0) {
+    index = lines.findIndex((el) => el.getBoundingClientRect().bottom > top);
+    if (index < 0) index = lines.length - 1;
+  }
+  // Subpixel rounding at a line seam can make getTopLine() and bounding rects disagree by 1 line.
+  const expected = docText.split(/\r?\n/)[curLine - 1];
+  if (expected !== undefined && lines[index]!.textContent !== expected) {
+    if (index > 0 && lines[index - 1]!.textContent === expected) index--;
+    else if (index + 1 < lines.length && lines[index + 1]!.textContent === expected) index++;
+  }
+  return { lines, index, top };
+}
+
+function captureSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string): SourcePlace | null {
+  if (source.scrollTop <= 0) return null;
+  const line = engine.getTopLine();
+  const hit = sourceTopLineElement(source, line, docText);
+  if (!hit) return { line, fraction: 0 };
+  const r = hit.lines[hit.index]!.getBoundingClientRect();
+  const fraction = r.height > 0 ? Math.min(Math.max((hit.top - r.top) / r.height, 0), 1) : 0;
+  return { line, fraction };
+}
+
+function adjustSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string, place: SourcePlace): boolean {
+  const curLine = engine.getTopLine();
+  const hit = sourceTopLineElement(source, curLine, docText);
+  if (!hit) return false;
+  const target = hit.lines[hit.index + (place.line - curLine)];
+  if (!target) return false;
+  const r = target.getBoundingClientRect();
+  const delta = r.top - hit.top + place.fraction * r.height;
+  if (Math.abs(delta) < 0.5) return false;
+  source.scrollTop += delta;
+  return true;
+}
+
+function restorePreview(dom: HTMLElement, place: ReadingPlace | null): void {
+  if (place) restoreReadingPlace(dom, place);
+  else if (dom.scrollTop !== 0) dom.scrollTop = 0;
+}
+
+/**
+ * Updating options in Raasta resets the split preview DOM and CodeMirror's height map. Keep each
+ * pane at its own reading position and block the resulting scroll-sync feedback until layout settles.
+ */
+function preserveScroll(controller: EditorController, apply: () => void, restoreSource: boolean): void {
+  const engine = controller.getEngine();
+  const preview = controller.root.querySelector<HTMLElement>(".rst-preview");
+  const source = engine?.kind === "source" ? (engine.scrollDOM ?? null) : null;
+  const sourcePlace =
+    settling && settling.source === source && settling.sourcePlace !== null
+      ? settling.sourcePlace
+      : source && engine
+        ? captureSourcePlace(source, engine, controller.getValue())
+        : null;
+  const previewPlace =
+    settling && settling.preview === preview ? settling.place : preview ? readingPlace(preview) : null;
+  stopSettling();
+
+  apply();
+
+  const nextEngine = controller.getEngine();
+  const nextPreview = controller.root.querySelector<HTMLElement>(".rst-preview");
+  const nextSource = nextEngine?.kind === "source" ? (nextEngine.scrollDOM ?? null) : null;
+
+  if (nextPreview) restorePreview(nextPreview, previewPlace);
+  if (restoreSource && nextEngine?.kind === "source" && sourcePlace && sourcePlace.line > 1) {
+    nextEngine.scrollToLine(sourcePlace.line);
+  }
+  if (!nextPreview && !sourcePlace) return;
+
+  const active: SettlingScroll = {
+    preview: nextPreview,
+    place: previewPlace,
+    controller,
+    engine: nextEngine,
+    source: nextSource,
+    sourcePlace,
+    sourceAdjustsLeft: sourcePlace && nextSource && nextEngine ? 4 : 0,
+    onSourceScroll: null,
+    adjustFrame: 0,
+    repinFrame: 0,
+    endFrame1: 0,
+    endFrame2: 0,
+  };
+  const armEnd = () => {
+    if (active.endFrame1) cancelAnimationFrame(active.endFrame1);
+    if (active.endFrame2) cancelAnimationFrame(active.endFrame2);
+    active.endFrame1 = requestAnimationFrame(() => {
+      active.endFrame1 = 0;
+      active.endFrame2 = requestAnimationFrame(() => {
+        active.endFrame2 = 0;
+        if (settling === active) stopSettling();
+      });
+    });
+  };
+  const tryAdjustSource = () => {
+    if (settling !== active || active.sourceAdjustsLeft <= 0 || !active.source || !active.engine || !active.sourcePlace)
+      return;
+    if (adjustSourcePlace(active.source, active.engine, active.controller.getValue(), active.sourcePlace)) {
+      active.sourceAdjustsLeft--;
+      armEnd();
+    }
+  };
+  if (nextSource) {
+    // Registered after SourceEngine's scroll listener, so our rAF runs right after SplitView's
+    // fromEngine in the same frame before paint.
+    active.onSourceScroll = () => {
+      if (settling !== active) return;
+      if (active.repinFrame) cancelAnimationFrame(active.repinFrame);
+      active.repinFrame = requestAnimationFrame(() => {
+        active.repinFrame = 0;
+        if (settling !== active) return;
+        tryAdjustSource();
+        if (active.preview) restorePreview(active.preview, active.place);
+      });
+      armEnd();
+    };
+    nextSource.addEventListener("scroll", active.onSourceScroll, { passive: true });
+    if (active.sourceAdjustsLeft > 0) {
+      // CodeMirror's scrollIntoView applies a 5px yMargin on its measure rAF; remove that drift.
+      active.adjustFrame = requestAnimationFrame(() => {
+        active.adjustFrame = 0;
+        tryAdjustSource();
+      });
+    }
+  }
+  settling = active;
+  armEnd();
+}
+
 function applyView(view: ViewSettings): void {
   if (!editor || !lastView) return;
   const patch = diffViewSettings(lastView, view, viewChange, currentLocale);
   lastView = view;
-  if (patch.sourceFontChanged) applySourceFont(editor.root, view);
+
+  const current = editor.getOptions();
+  const features: Partial<FeatureFlags> = {};
+  for (const [key, value] of Object.entries(patch.features) as Array<[keyof FeatureFlags, unknown]>) {
+    if (current.features[key] !== value) (features as Record<string, unknown>)[key] = value;
+  }
 
   const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
-  const hasFeatures = Object.keys(patch.features).length > 0;
+  const hasFeatures = Object.keys(features).length > 0;
   const positionChanged =
-    patch.lineNumberPosition !== undefined &&
-    editor.getOptions().layout.lineNumberPosition !== patch.lineNumberPosition;
+    patch.lineNumberPosition !== undefined && current.layout.lineNumberPosition !== patch.lineNumberPosition;
+  if (!patch.sourceFontChanged && !hasViewLayout && !hasFeatures && !positionChanged) return;
 
-  // Raasta changes these in place (keeping open menus), but only when they come alone.
-  if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
-    editor.updateOptions({ layout: patch.viewLayout });
-  }
-  if (hasFeatures || positionChanged) {
-    editor.updateOptions({
-      ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
-      ...(hasFeatures ? { features: patch.features } : {}),
-    });
-  }
+  preserveScroll(
+    editor,
+    () => {
+      if (patch.sourceFontChanged) applySourceFont(editor!.root, view);
+      // Raasta changes these in place (keeping open menus), but only when they come alone.
+      if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
+        editor!.updateOptions({ layout: patch.viewLayout });
+      }
+      if (hasFeatures || positionChanged) {
+        editor!.updateOptions({
+          ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
+          ...(hasFeatures ? { features } : {}),
+        });
+      }
+    },
+    hasFeatures || positionChanged,
+  );
 }
 
 /* ----------------------------------------------------------------- startup */
@@ -145,7 +336,17 @@ function start(init: InitMessage): void {
   });
   editor = created;
   applySourceFont(created.root, init.view);
-  watchTheme(created.root, post, (theme) => created.updateOptions({ theme }));
+  created.root.addEventListener(
+    "scroll",
+    (e) => {
+      if (settling && e.target === settling.preview) e.stopPropagation();
+    },
+    { capture: true },
+  );
+  for (const type of ["wheel", "pointerdown", "touchstart", "keydown"] as const) {
+    created.root.addEventListener(type, stopSettling, { capture: true, passive: true });
+  }
+  watchTheme(created.root, post, (theme) => preserveScroll(created, () => created.updateOptions({ theme }), true));
   sync = new SyncClient(init.text, init.version, {
     read: () => toLf(created.getValue()),
     write: (text, reveal) => created.setValue(text, { markClean: true, revealChange: reveal }),
@@ -194,12 +395,17 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
     case "locale":
       currentLocale = data.locale;
       if (!editor) return;
-      return editor.updateOptions({
-        locale: data.locale,
-        ...(lastView?.normalizePersianOnPaste === "auto"
-          ? { features: { normalizePersianOnPaste: resolveNormalizePersian("auto", data.locale) } }
-          : {}),
-      });
+      return preserveScroll(
+        editor,
+        () =>
+          editor!.updateOptions({
+            locale: data.locale,
+            ...(lastView?.normalizePersianOnPaste === "auto"
+              ? { features: { normalizePersianOnPaste: resolveNormalizePersian("auto", data.locale) } }
+              : {}),
+          }),
+        true,
+      );
     case "syntax":
       return applySyntax(data);
     case "view":
