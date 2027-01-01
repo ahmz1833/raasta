@@ -187,6 +187,119 @@ describe("createDiff", () => {
     expect(view.dom.querySelector(".rst-diff-fold")).toBeNull();
   });
 
+  it("keeps another collapsed section with matching leading text folded across layout switches, edits, and context changes", () => {
+    const original = [
+      "Change A old",
+      "Context A1", "Same lead", "Block A2", "Block A3", "Context A2",
+      "Change B old",
+      "Context B1", "Same lead", "Block B2", "Block B3", "Context B2",
+      "Change C old",
+    ].join("\n\n");
+    const modified = original
+      .replace("Change A old", "Change A new")
+      .replace("Change B old", "Change B new")
+      .replace("Change C old", "Change C new");
+    const view = mount(original, modified, { context: 1 });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+    view.dom.querySelector<HTMLElement>(".rst-diff-fold")!.click();
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    view.setOptions({ layout: "split" });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    expect(view.dom.textContent).toContain("Block A2");
+    expect(view.dom.textContent).not.toContain("Block B2");
+
+    // Changing context keeps the manually opened section open and section B folded.
+    view.setOptions({ context: 0 });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    expect(view.dom.textContent).toContain("Block A2");
+    expect(view.dom.textContent).not.toContain("Block B2");
+
+    // Editing section A's leading block does not cause section B to inherit section A's opened key.
+    view.update({ original, modified: modified.replace("Same lead", "Edited lead") });
+    expect(view.dom.textContent).not.toContain("Block B2");
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+
+    // Identical full runs invalidate opened keys in both 1 -> 2 and 2 -> 1 transitions.
+    const dupRun = Array.from({ length: 7 }, (_, i) => `Identical ${i}`).join("\n\n");
+    const dupBase = ["Top old", dupRun, "Mid old", dupRun, "Bot old"].join("\n\n");
+    const dupBothChanged = dupBase.replace("Top old", "Top new").replace("Mid old", "Mid new").replace("Bot old", "Bot new");
+    const dupFirstSplit = dupBothChanged.replace("Identical 3", "Identical 3 edited");
+
+    // 1 -> 2: open B while A is split, then revert A so both runs match; A must not inherit B's opened key.
+    const dup12 = mount(dupBase, dupFirstSplit, { context: 2 });
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    dup12.dom.querySelector<HTMLElement>(".rst-diff-fold")!.click();
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    dup12.update({ original: dupBase, modified: dupBothChanged });
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+
+    // 2 -> 1: open A while both runs match, then edit A; B must stay folded.
+    const dup21 = mount(dupBase, dupBothChanged, { context: 2 });
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+    dup21.dom.querySelector<HTMLElement>(".rst-diff-fold")!.click();
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    dup21.update({ original: dupBase, modified: dupFirstSplit });
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+  });
+
+  it("supports configurable context, initial collapsed state, expand/collapse all, and preserves toolbar focus", () => {
+    const original = [
+      "First old",
+      ...Array.from({ length: 8 }, (_, i) => `Middle ${i}`),
+      "Last old",
+    ].join("\n\n");
+    const modified = original.replace("First old", "First new").replace("Last old", "Last new");
+
+    // Starts expanded when collapsed: false, while still allowing Collapse all via toolbar or API.
+    const host = document.createElement("div");
+    document.body.append(host);
+    const view = createDiff(host, { ...OPTIONS, context: 2, collapsed: false });
+    view.update({ original, modified });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    const toggle = () => view.dom.querySelector<HTMLElement>(".rst-diff-fold-toggle");
+    expect(toggle()!.textContent).toBe("Collapse all");
+
+    toggle()!.click();
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    expect(view.dom.querySelector(".rst-diff-fold")!.textContent).toBe("4 unchanged blocks");
+    expect(toggle()!.textContent).toBe("Expand all");
+
+    // Updating context live changes the folded block count without reopening.
+    view.setOptions({ context: 1 });
+    expect(view.dom.querySelector(".rst-diff-fold")!.textContent).toBe("6 unchanged blocks");
+    view.setOptions({ context: 0 });
+    expect(view.dom.querySelector(".rst-diff-fold")!.textContent).toBe("8 unchanged blocks");
+
+    // Expand all and Collapse all methods work directly and keep current change.
+    expect(view.next()).toBe(1);
+    view.expandAll();
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 1 of 2");
+    expect(toggle()!.textContent).toBe("Collapse all");
+    view.collapseAll();
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    expect(toggle()!.textContent).toBe("Expand all");
+
+    // Removing the fold toggle during a live context increase keeps focus on the active toolbar button.
+    const onePage = view.dom.querySelector<HTMLButtonElement>('.rst-diff-layouts [data-action="layout-unified"]')!;
+    onePage.focus();
+    expect(document.activeElement).toBe(onePage);
+    view.setOptions({ context: 4 });
+    expect(toggle()).toBeNull();
+    expect((document.activeElement as HTMLElement | null)?.dataset.action).toBe("layout-unified");
+
+    // Toggling collapsed option live expands/collapses immediately; context: false hides toggle.
+    view.setOptions({ context: 2, collapsed: false });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    view.setOptions({ collapsed: true });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    view.setOptions({ context: false });
+    expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    expect(toggle()).toBeNull();
+    view.destroy();
+    host.remove();
+  });
+
   it("counts and visits changes, in a circle", () => {
     const view = mount("one two three\n\nsame\n\nremoved text", "one 2 three\n\nsame\n\ncompletely other");
     expect(view.summary).toEqual({ changes: 2, hidden: 0 });

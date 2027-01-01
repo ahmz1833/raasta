@@ -4,6 +4,8 @@
   "command.openPreview": "Open Preview",
   "command.showChanges": "Show Changes in Raasta",
   "command.showTextDiff": "Show Text Diff",
+  "command.expandAllUnchanged": "Expand All Unchanged Sections",
+  "command.collapseAllUnchanged": "Collapse All Unchanged Sections",
   "config.startMode": "Mode in which Raasta opens a file.",
   "config.startMode.split": "Source and preview side by side.",
   "config.startMode.visual": "Edit the formatted text directly.",
@@ -39,5 +41,7 @@
   "config.pasteDigits.latin": "Convert Persian and Arabic-Indic digits to Latin (0-9).",
   "config.diffLayout": "How Raasta shows the changes in a file.",
   "config.diffLayout.unified": "Old and new text on one page.",
-  "config.diffLayout.split": "Old and new versions side by side."
+  "config.diffLayout.split": "Old and new versions side by side.",
+  "config.diffCollapseUnchanged": "Automatically collapse unchanged sections in the Changes view.",
+  "config.diffContext": "Number of unchanged blocks to keep before and after each change, from 0 to 50."
 }

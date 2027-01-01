@@ -6,7 +6,14 @@ import { LARGE_FILE_BYTES } from "./editor-provider.js";
 import { headOf, onRepositoryChange, workingFile } from "./git.js";
 import { formatOf, interfaceLocale, nameOf, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
-import { PREVIEW_SETTINGS, readDiffLayout, readView, saveView } from "./view-settings.js";
+import {
+  DIFF_CONTEXT_SETTINGS,
+  PREVIEW_SETTINGS,
+  readDiffContext,
+  readDiffLayout,
+  readView,
+  saveView,
+} from "./view-settings.js";
 
 export const DIFF_TYPE = "raasta.diff";
 
@@ -29,7 +36,7 @@ const warn = (key: Parameters<typeof message>[1], ...values: string[]) =>
  * VS Code lets only its own extensions replace the diff editor.
  */
 export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
-  private readonly panels = new Map<vscode.WebviewPanel, Uris>();
+  private readonly panels = new Map<vscode.WebviewPanel, { pair: Uris; post: (message: DiffMessage) => void }>();
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -42,7 +49,7 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
     const pair = input instanceof vscode.TabInputTextDiff ? input : uri && isMarkdown(uri) ? await headOf(uri) : null;
     if (typeof pair === "string") return warn(pair, nameOf(uri!));
     if (!pair || !isMarkdown(pair.modified)) return warn("changesNone");
-    for (const [panel, open] of this.panels) if (keyOf(open) === keyOf(pair)) return panel.reveal();
+    for (const [panel, open] of this.panels) if (keyOf(open.pair) === keyOf(pair)) return panel.reveal();
     await this.settle(pair.modified);
     const content = await read(pair);
     if (content.type === "problem") return void vscode.window.showWarningMessage(content.text);
@@ -67,6 +74,12 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
     if (pair) await this.openText(pair);
   }
 
+  /** Expand or collapse all unchanged sections in the active Changes tab. */
+  foldAll(action: "expand" | "collapse"): void {
+    const entry = [...this.panels].find(([panel]) => panel.active)?.[1];
+    entry?.post({ type: "foldAll", action });
+  }
+
   /** The file behind the active tab, when that tab shows changes. */
   activeFile(): vscode.Uri | undefined {
     const pair = this.active();
@@ -83,7 +96,7 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
   }
 
   private active(): Uris | undefined {
-    return [...this.panels].find(([panel]) => panel.active)?.[1];
+    return [...this.panels].find(([panel]) => panel.active)?.[1].pair;
   }
 
   private async openText({ original, modified }: Uris): Promise<void> {
@@ -93,10 +106,10 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
   }
 
   private fill(panel: vscode.WebviewPanel, pair: Uris): void {
-    this.panels.set(panel, pair);
     panel.iconPath = new vscode.ThemeIcon("diff-single");
     panel.onDidDispose(() => this.panels.delete(panel));
-    this.connect(panel, pair);
+    const post = this.connect(panel, pair);
+    this.panels.set(panel, { pair, post });
   }
 
   /** Load the page into a panel and keep it up to date. Returns how to send it a message. */
@@ -131,6 +144,7 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
               view: readView(),
               // Each half is one column of the same comparison, so that their rows line up.
               layout: half ? "split" : readDiffLayout(),
+              context: readDiffContext(),
               side: half?.side,
               ...bases,
             });
@@ -154,6 +168,8 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("raasta.interfaceLanguage")) post({ type: "locale", locale: interfaceLocale() });
         if (!half && e.affectsConfiguration("raasta.diffLayout")) post({ type: "layout", layout: readDiffLayout() });
+        if (!half && DIFF_CONTEXT_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
+          post({ type: "diffContext", ...readDiffContext() });
         if (PREVIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
           post({ type: "view", view: readView() });
       }),

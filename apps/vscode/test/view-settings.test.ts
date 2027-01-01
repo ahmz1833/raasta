@@ -212,7 +212,7 @@ describe("view settings", () => {
       expect(key in fa, `missing ${key} in package.nls.fa.json`).toBe(true);
     }
 
-    const nonView = new Set(["startMode", "interfaceLanguage", "diffLayout"]);
+    const nonView = new Set(["startMode", "interfaceLanguage", "diffLayout", "diffCollapseUnchanged", "diffContext"]);
     const declared = Object.keys(pkg.contributes.configuration.properties)
       .map((key) => key.replace(/^raasta\./, ""))
       .filter((name) => !nonView.has(name))

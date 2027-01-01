@@ -4,6 +4,8 @@
   "command.openPreview": "باز کردن پیش‌نمایش",
   "command.showChanges": "نمایش تغییرات در راستا",
   "command.showTextDiff": "نمایش مقایسهٔ متنی",
+  "command.expandAllUnchanged": "باز کردن همهٔ بخش‌های بدون تغییر",
+  "command.collapseAllUnchanged": "جمع کردن همهٔ بخش‌های بدون تغییر",
   "config.startMode": "حالتی که راستا هر فایل را با آن باز می‌کند.",
   "config.startMode.split": "متن خام و پیش‌نمایش کنار هم.",
   "config.startMode.visual": "ویرایش مستقیم متن قالب‌بندی‌شده.",
@@ -39,5 +41,7 @@
   "config.pasteDigits.latin": "تبدیل ارقام فارسی و عربی به لاتین (0 تا 9).",
   "config.diffLayout": "شیوهٔ نمایش تغییرات فایل در راستا.",
   "config.diffLayout.unified": "متن قدیم و جدید در یک صفحه.",
-  "config.diffLayout.split": "نسخهٔ قدیم و جدید کنار هم."
+  "config.diffLayout.split": "نسخهٔ قدیم و جدید کنار هم.",
+  "config.diffCollapseUnchanged": "جمع کردن خودکار بخش‌های بدون تغییر در نمای تغییرات.",
+  "config.diffContext": "تعداد بلوک‌های بدون تغییر که پیش و پس از هر تغییر نمایش داده می‌شوند، از ۰ تا ۵۰."
 }

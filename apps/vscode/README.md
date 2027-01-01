@@ -27,9 +27,9 @@ To read a file without editing it, run **Raasta: Open Preview**, or choose **Raa
 - At the top of any text diff of a Markdown or MDX file, such as one from Source Control or Timeline.
 - At the top of a file open in Raasta, once it differs from the last commit.
 
-Old and new text appear on one page, or side by side. Press `Alt+F5` and `Shift+Alt+F5` to go through the changes. Some changes don't show on a formatted page, such as front matter. Raasta counts those and links to the text diff, and **Show Text Diff** takes you back at any time.
+Old and new text appear on one page, or side by side. Press `Alt+F5` and `Shift+Alt+F5` to go through the changes. Unchanged sections collapse automatically around each change; use **Expand all** / **Collapse all** in the toolbar (or the **Expand All Unchanged Sections** / **Collapse All Unchanged Sections** commands) to toggle them, and configure `raasta.diffContext` and `raasta.diffCollapseUnchanged` for live defaults. Some changes don't show on a formatted page, such as front matter. Raasta counts those and links to the text diff, and **Show Text Diff** takes you back at any time.
 
-To mark the changes in the diff tab itself, choose **Raasta Preview** in the editor menu at its top right. The old version is on the left and the new one on the right, their blocks line up, and both scroll together.
+To mark the changes in the diff tab itself, choose **Raasta Preview** in the editor menu at its top right. The old version is on the left and the new one on the right, their blocks line up, and both scroll together (unchanged sections stay expanded there so both halves stay aligned).
 
 The view is read-only. Images always come from your current files, so a replaced picture isn't marked as a change.
 
@@ -81,6 +81,8 @@ Files larger than 500 KB open in the text editor.
 | `raasta.normalizePersianOnPaste` | `auto` (default), `on`, `off`         | Normalize Arabic yeh/kaf and spacing when pasting Persian text                                                                    |
 | `raasta.pasteDigits`             | `keep` (default), `persian`, `latin`  | Digit conversion on Persian paste (`persian`: Arabic-Indic to Persian, keeping Latin; `latin`: Persian and Arabic-Indic to Latin) |
 | `raasta.diffLayout`              | `unified` (default), `split`          | Changes on one page or side by side                                                                                               |
+| `raasta.diffCollapseUnchanged`   | `true` (default), `false`             | Automatically collapse unchanged sections                                                                                         |
+| `raasta.diffContext`             | `0` to `50`, default `2`              | Unchanged blocks kept before and after each change                                                                                |
 | `raasta.interfaceLanguage`       | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages                                                                                       |
 
 You can also change zoom, line spacing and the line number side under **View options** in the toolbar; Raasta saves those choices in your settings. Toggling source options or invisible characters from the toolbar applies to the open tab and stays intact when unrelated settings change. By default, previews and visual mode use VS Code's UI font together with the bundled Arabic-script Vazirmatn for Persian letters. Don't end `raasta.fontFamily` with a generic name such as `serif`, because the system may then pick another Persian font.

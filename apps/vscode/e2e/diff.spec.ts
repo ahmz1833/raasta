@@ -100,6 +100,55 @@ test("the layout is saved, keys visit the changes, and hidden ones lead to the t
   await expect.poll(() => bench.tab()).toBe("text diff");
 });
 
+test("unchanged context settings, live updates, and expand/collapse all actions work", async ({ openFolder }) => {
+  const middle = Array.from({ length: 24 }, (_, i) => `Unchanged block ${i + 1}`).join("\n\n");
+  const doc = (n: number) => `First ${n}\n\n${middle}\n\nLast ${n}\n`;
+  const bench = await openFolder({
+    files: { "a.md": doc(1), "b.md": doc(2) },
+    settings: { "raasta.diffContext": 2, "raasta.diffCollapseUnchanged": true },
+  });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  const fold = view.frame.locator(".rst-diff-fold");
+  const toggle = view.frame.locator(".rst-diff-fold-toggle");
+  await expect(fold).toHaveCount(1);
+  await expect(fold).toHaveText("20 unchanged blocks");
+  await expect(toggle).toHaveText("Expand all");
+
+  // Changing diffContext updates the open diff live without reopening.
+  await bench.configure("raasta.diffContext", 1);
+  await expect(fold).toHaveText("22 unchanged blocks");
+
+  // Selecting the last change and expanding all keeps that change visible in the viewport.
+  await view.frame.getByRole("button", { name: "Previous change" }).click();
+  await expect(view.frame.locator(".rst-diff-count")).toHaveText("Change 2 of 2");
+  await toggle.click();
+  await expect(fold).toHaveCount(0);
+  await expect(toggle).toHaveText("Collapse all");
+  const currentInView = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const active = dom.querySelector("[data-current]")!.getBoundingClientRect();
+    const bar = dom.querySelector(".rst-diff-bar")!.getBoundingClientRect();
+    const box = dom.getBoundingClientRect();
+    return active.top >= bar.bottom - 1 && active.bottom <= box.bottom + 1;
+  });
+  expect(currentInView).toBe(true);
+  await toggle.click();
+  await expect(fold).toHaveCount(1);
+
+  // Command Palette commands also expand and collapse all unchanged sections.
+  await bench.command("raasta.expandAllUnchanged");
+  await expect(fold).toHaveCount(0);
+  await bench.command("raasta.collapseAllUnchanged");
+  await expect(fold).toHaveCount(1);
+
+  // Disabling automatic collapse expands the open diff live.
+  await bench.configure("raasta.diffCollapseUnchanged", false);
+  await expect(fold).toHaveCount(0);
+  await expect(toggle).toHaveText("Collapse all");
+});
+
 test("the tab comes back after a reload", async ({ openFolder }) => {
   const bench = await openFolder({ files: { "a.md": "one\n", "b.md": "two\n" } });
   await compare(bench, "a.md", "b.md");

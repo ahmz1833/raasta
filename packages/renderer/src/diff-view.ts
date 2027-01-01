@@ -19,6 +19,8 @@ export interface DiffOptions extends RenderOptions {
   layout?: "unified" | "split";
   /** Unchanged blocks to keep around each change. The rest is folded. `false` shows everything. Default 2. */
   context?: number | false;
+  /** Whether unchanged sections start collapsed when `context` is not `false`. Default true. */
+  collapsed?: boolean;
   /** A bar with the number of changes, buttons to visit them and a layout switch. Default true. */
   toolbar?: boolean;
   /** The reader chose a layout in the toolbar. */
@@ -42,6 +44,10 @@ export interface DiffHandle {
   /** Scroll to the next change and return its number, starting at 1, or 0 when there is none. */
   next(): number;
   previous(): number;
+  /** Expand all collapsed unchanged sections. */
+  expandAll(): void;
+  /** Collapse all unchanged sections outside the configured context. */
+  collapseAll(): void;
   destroy(): void;
 }
 
@@ -153,6 +159,10 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   let current = -1;
   /** Folds that the reader opened, which stay open while the document changes. */
   const opened = new Set<string>();
+  let lastRunCounts = new Map<string, number>();
+  let expandAllActive = opts.collapsed === false;
+  let foldableCount = 0;
+  let foldedCount = 0;
 
   const dom = doc.createElement("div");
   dom.className = "rst-diff";
@@ -195,12 +205,29 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
       const notice = onShowSource ? button(t("diff.hidden", hidden), "", () => onShowSource()) : doc.createElement("span");
       notice.textContent = t("diff.hidden", hidden);
       notice.className = "rst-diff-hidden";
+      if (notice instanceof HTMLButtonElement) notice.dataset.action = "hidden";
       parts.push(notice);
     }
     const steps = doc.createElement("span");
     steps.className = "rst-diff-steps";
-    steps.append(button("↑", t("diff.previous"), () => visit(-1)), button("↓", t("diff.next"), () => visit(1)));
+    const prevBtn = button("↑", t("diff.previous"), () => visit(-1));
+    prevBtn.dataset.action = "previous";
+    const nextBtn = button("↓", t("diff.next"), () => visit(1));
+    nextBtn.dataset.action = "next";
+    steps.append(prevBtn, nextBtn);
     for (const el of steps.children) (el as HTMLButtonElement).disabled = !changes;
+    parts.push(steps);
+    if (foldableCount > 0) {
+      const expand = foldedCount > 0;
+      const toggle = button(
+        t(expand ? "diff.expandAll" : "diff.collapseAll"),
+        t(expand ? "diff.expandAllLabel" : "diff.collapseAllLabel"),
+        () => (expand ? expandAll() : collapseAll()),
+      );
+      toggle.className = "rst-diff-fold-toggle";
+      toggle.dataset.action = "fold-toggle";
+      parts.push(toggle);
+    }
     const layouts = doc.createElement("span");
     layouts.className = "rst-diff-layouts";
     for (const name of ["unified", "split"] as const) {
@@ -212,13 +239,14 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
         opts.onLayoutChange?.(name);
       });
       el.ariaPressed = String(layout() === name);
+      el.dataset.action = `layout-${name}`;
       layouts.append(el);
     }
-    parts.push(steps, layouts);
+    parts.push(layouts);
     // Keep the focus of a reader who steps through the changes with the keyboard.
-    const focused = [...bar.querySelectorAll("button")].indexOf(doc.activeElement as HTMLButtonElement);
+    const focusedAction = (doc.activeElement as HTMLElement | null)?.closest<HTMLButtonElement>(".rst-diff-bar button")?.dataset.action;
     bar.replaceChildren(...parts);
-    if (focused >= 0) bar.querySelectorAll("button")[focused]?.focus();
+    if (focusedAction) bar.querySelector<HTMLButtonElement>(`button[data-action="${focusedAction}"]`)?.focus();
   }
 
   function build(trees: Element[]): DocumentFragment {
@@ -228,19 +256,42 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     return fragment;
   }
 
-  function fold(rows: DiffRow[]): HTMLElement {
+  function resolvedContext(): number | false {
+    if (opts.context === false) return false;
+    return Math.max(0, Math.floor(typeof opts.context === "number" && Number.isFinite(opts.context) ? opts.context : 2));
+  }
+
+  function fold(rows: DiffRow[], foldKey: string): HTMLElement {
     const el = button(t("diff.unchanged", rows.length), "", () => {
-      opened.add(result!.diff.key(rows[0]!.new!));
+      opened.add(foldKey);
+      foldedCount = Math.max(0, foldedCount - 1);
       el.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
+      renderBar();
     });
     el.className = "rst-diff-fold";
     return el;
+  }
+
+  function expandAll(): void {
+    if (resolvedContext() === false || !foldableCount) return;
+    expandAllActive = true;
+    opened.clear();
+    render(true);
+  }
+
+  function collapseAll(): void {
+    if (resolvedContext() === false || !foldableCount) return;
+    expandAllActive = false;
+    opened.clear();
+    render(true);
   }
 
   /** `stay` keeps the reader at the current change, for when the documents are the same as before. */
   function render(stay = false): void {
     if (!input) return;
     const top = dom.scrollTop;
+    const prevCurrent = stay && current >= 0 ? stops()[current] : undefined;
+    const anchorOffset = prevCurrent ? prevCurrent.getBoundingClientRect().top - dom.getBoundingClientRect().top : null;
     destroyMounted(mounted);
     mounted = [];
     dom.dataset.layout = layout();
@@ -249,23 +300,60 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     if (ctx.lang) content.lang = ctx.lang;
     result = compare(input, ctx, "dom");
     const { rows, diff, hidden } = result;
-    const out = doc.createDocumentFragment();
-    if (layout() === "split") out.append(build([heads(ctx)]));
-    const context = opts.context ?? 2;
+    const runs: Array<{ start: number; end: number; fingerprint: string; occ: number }> = [];
+    const runCounts = new Map<string, number>();
     for (let i = 0; i < rows.length; ) {
       let end = i;
       while (end < rows.length && rows[end]!.status === "same") end++;
-      const from = i ? i + Number(context) : 0;
-      const to = end < rows.length ? end - Number(context) : end;
-      // A fold that hides a single block saves no space.
-      const folds = context !== false && to - from > 1 && !opened.has(diff.key(rows[from]!.new!));
-      const show = (a: number, b: number) => b > a && out.append(build(rows.slice(a, b).map((row) => rowTree(result!, row, layout()))));
-      if (folds) {
-        show(i, from);
-        out.append(fold(rows.slice(from, to)));
-        show(to, end);
-      } else show(i, end);
-      for (i = end; i < rows.length && rows[i]!.status !== "same"; i++) show(i, i + 1);
+      if (end > i) {
+        const fingerprint = rows
+          .slice(i, end)
+          .map((row) => diff.key(row.new!))
+          .join("\u0002");
+        const occ = runCounts.get(fingerprint) ?? 0;
+        runCounts.set(fingerprint, occ + 1);
+        runs.push({ start: i, end, fingerprint, occ });
+      }
+      for (i = end; i < rows.length && rows[i]!.status !== "same"; i++);
+    }
+    if (!stay) {
+      for (const key of [...opened]) {
+        const sep = key.lastIndexOf("\u0000");
+        const fp = sep >= 0 ? key.slice(0, sep) : key;
+        const prevCount = lastRunCounts.get(fp) ?? 0;
+        const nextCount = runCounts.get(fp) ?? 0;
+        if (prevCount !== nextCount && (prevCount > 1 || nextCount > 1)) opened.delete(key);
+      }
+    }
+    lastRunCounts = runCounts;
+    const out = doc.createDocumentFragment();
+    if (layout() === "split") out.append(build([heads(ctx)]));
+    const context = resolvedContext();
+    foldableCount = 0;
+    foldedCount = 0;
+    let runIdx = 0;
+    for (let i = 0; i < rows.length; ) {
+      let end = i;
+      while (end < rows.length && rows[end]!.status === "same") end++;
+      if (end > i) {
+        const run = runs[runIdx++]!;
+        const from = i ? i + Number(context) : 0;
+        const to = end < rows.length ? end - Number(context) : end;
+        const foldKey = `${run.fingerprint}\u0000${run.occ}`;
+        // A fold that hides a single block saves no space.
+        const foldable = context !== false && to - from > 1;
+        if (foldable) foldableCount++;
+        const folds = foldable && !expandAllActive && !opened.has(foldKey);
+        const show = (a: number, b: number) => b > a && out.append(build(rows.slice(a, b).map((row) => rowTree(result!, row, layout()))));
+        if (folds) {
+          foldedCount++;
+          show(i, from);
+          out.append(fold(rows.slice(from, to), foldKey));
+          show(to, end);
+        } else show(i, end);
+      }
+      for (i = end; i < rows.length && rows[i]!.status !== "same"; i++)
+        out.append(build([rowTree(result!, rows[i]!, layout())]));
     }
     if (rows.every((row) => row.status === "same")) {
       const empty = doc.createElement("p");
@@ -277,7 +365,13 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     dom.scrollTop = top;
     const list = stops();
     if (!stay || current >= list.length) current = -1;
-    list[current]?.setAttribute("data-current", "");
+    const active = current >= 0 ? list[current] : undefined;
+    active?.setAttribute("data-current", "");
+    if (active && anchorOffset !== null && dom.scrollHeight > dom.clientHeight + 1) {
+      const afterOffset = active.getBoundingClientRect().top - dom.getBoundingClientRect().top;
+      const targetOffset = anchorOffset >= 0 && anchorOffset <= dom.clientHeight ? anchorOffset : dom.clientHeight / 4;
+      dom.scrollTop += afterOffset - targetOffset;
+    }
     summary = { changes: list.length, hidden };
     renderBar();
   }
@@ -318,11 +412,17 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     },
     setOptions(next) {
       opts = { ...opts, ...next };
+      if ("collapsed" in next) {
+        expandAllActive = opts.collapsed === false;
+        opened.clear();
+      }
       ctx = resolveRenderContext(contextOf(opts));
       render(true);
     },
     next: () => visit(1),
     previous: () => visit(-1),
+    expandAll,
+    collapseAll,
     destroy() {
       destroyMounted(mounted);
       dom.remove();
