@@ -140,6 +140,7 @@ export const en = {
     Appearance: "Appearance",
     Fonts: "Fonts",
     Language: "Language",
+    "Mermaid style": "Mermaid style",
     "Layout direction": "Layout direction",
     Automatic: "Automatic",
     "Left to right": "Left to right",
@@ -250,6 +251,7 @@ export const en = {
     "Gruber Darker": "Gruber Darker",
   },
   settings: {
+    mermaidStyles: { default: "Default", classic: "Classic", neo: "Neo", redux: "Redux", "redux-color": "Redux Color" },
     general: "General",
     description: "Configure language, layout direction, appearance, and fonts.",
   },

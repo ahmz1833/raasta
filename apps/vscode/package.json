@@ -255,6 +255,18 @@
           "default": false,
           "description": "%config.preview.showOutline%"
         },
+        "raasta.mermaidStyle": {
+          "type": "string",
+          "enum": [
+            "default",
+            "classic",
+            "neo",
+            "redux",
+            "redux-color"
+          ],
+          "default": "default",
+          "description": "%config.mermaidStyle%"
+        },
         "raasta.justifyParagraphs": {
           "type": "boolean",
           "default": false,

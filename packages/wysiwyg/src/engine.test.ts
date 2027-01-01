@@ -303,14 +303,26 @@ describe("wysiwyg engine", () => {
     const cancel = vi.fn();
     const mount = vi.spyOn(renderer, "mountMermaidDiagram").mockImplementation(() => cancel);
     try {
-      const { engine, ctx, parent, view } = setup("~~~MeRmAiD\ngraph TD\n~~~\n", { theme: "auto", styleNonce: "test-nonce" });
+      const { engine, ctx, parent, view } = setup("~~~MeRmAiD\ngraph TD\n~~~\n", {
+        theme: "auto",
+        mermaidStyle: "neo",
+        styleNonce: "test-nonce",
+      });
       parent.dataset.theme = "dark";
       const preview = parent.querySelector<HTMLElement>(".rst-mermaid-preview")!;
       expect(preview).toBeTruthy();
       vi.advanceTimersByTime(180);
-      expect(mount).toHaveBeenCalledWith(preview, "graph TD", {
-        theme: "dark", styleNonce: "test-nonce", loadingMessage: ctx.t("mermaid.loading"), errorMessage: ctx.t("mermaid.error"),
-      });
+      expect(mount).toHaveBeenCalledWith(
+        preview,
+        "graph TD",
+        expect.objectContaining({
+          theme: "dark",
+          mermaidStyle: "neo",
+          styleNonce: "test-nonce",
+          loadingMessage: ctx.t("mermaid.loading"),
+          errorMessage: ctx.t("mermaid.error"),
+        }),
+      );
       preview.click();
       const cm = CMView.findFromDOM(parent.querySelector<HTMLElement>(".cm-editor")!)!;
       expect(cm.hasFocus).toBe(true);

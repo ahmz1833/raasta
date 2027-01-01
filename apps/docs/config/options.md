@@ -18,6 +18,7 @@ Pass these to `createEditor`, to the React component as props, or to the Web Com
 | `placeholder`     | built-in hint          | Text shown in an empty document                                                      |
 | `readOnly`        | `false`                | Show the document without allowing edits                                             |
 | `theme`           | `"auto"`               | `"light"`, `"dark"`, or `"auto"` to follow the system                                |
+| `mermaidStyle`    | `"default"`            | Mermaid diagram style                                                                |
 | `className`       |                        | Extra CSS class for the editor element                                               |
 | `components`      | `[]`                   | [MDX components](/integrate/components) a document may use                           |
 | `assets`          |                        | Your [upload and file picker](/integrate/assets)                                     |

@@ -1,7 +1,7 @@
 import "@fontsource/vazirmatn/400.css";
 import "@fontsource/vazirmatn/700.css";
 import "./styles.css";
-import { createComponentRegistry, createPipeline, pipelineOptionsFrom } from "@raasta/core";
+import { createComponentRegistry, createPipeline, MERMAID_STYLES, pipelineOptionsFrom } from "@raasta/core";
 import type {
   ChromeConfig,
   DocumentFormat,
@@ -194,6 +194,7 @@ function buildOptions(value: string): EditorOptions {
     mode: state.mode,
     locale: state.locale,
     theme: state.theme,
+    mermaidStyle: state.mermaidStyle,
     dir: state.dir,
     readOnly: state.readOnly,
     features: { ...state.features },
@@ -472,6 +473,11 @@ function buildThemeSection(): HTMLElement {
     writeState(state);
     updateOptions({ theme: v });
   }, "theme");
+  const diagrams = selectField("Mermaid style", MERMAID_STYLES, state.mermaidStyle, (v) => {
+    state.mermaidStyle = v;
+    writeState(state);
+    updateOptions({ mermaidStyle: v });
+  }, "mermaidStyle");
   const palette = selectField("Palette", [["default", "Default"], ["custom", "Custom (--rst-* overrides)"]] as const, state.palette, (v) => {
     state.palette = v;
     applyAppClasses();
@@ -496,7 +502,7 @@ function buildThemeSection(): HTMLElement {
     const r = resolved();
     if (r) inv.input.checked = r.features.showInvisibles;
   });
-  return section("Theme & locale", locale.root, theme.root, palette.root, font.root, dir.root, inv.root);
+  return section("Theme & locale", locale.root, theme.root, diagrams.root, palette.root, font.root, dir.root, inv.root);
 }
 
 function buildAssetSection(): HTMLElement {

@@ -1,4 +1,5 @@
 export type * from "./types.js";
+export { MERMAID_STYLES } from "./types.js";
 export type { Callout, CalloutData } from "./mdast-ext.js";
 export { languageDirection, resolveOptions, resolvePreset, pipelineOptionsFrom } from "./config.js";
 export { PRESETS, DEFAULT_FEATURES, DEFAULT_CHROME, DEFAULT_LAYOUT, TOOLBAR_FULL, TOOLBAR_COMPACT } from "./presets.js";

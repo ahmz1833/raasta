@@ -11,6 +11,7 @@ import { buildHast, parseInput, wrap } from "./render.js";
 import { wrapAttachedSymbols } from "./bidi.js";
 import { hastToFragment, hydrate } from "./dom.js";
 
+export { MERMAID_STYLES, type MermaidStyle } from "@raasta/core";
 export type { RenderOptions } from "./options.js";
 export { bindPreviewLinks, findHeading, renderedHeadings, scrollToAnchor } from "./headings.js";
 export { createPreview, type PreviewHandle } from "./preview.js";

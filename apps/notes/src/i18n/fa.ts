@@ -144,6 +144,7 @@ export const fa = {
     Appearance: "ظاهر",
     Fonts: "فونت‌ها",
     Language: "زبان",
+    "Mermaid style": "سبک نمودار Mermaid",
     "Layout direction": "جهت چیدمان",
     Automatic: "خودکار",
     "Left to right": "چپ‌به‌راست",
@@ -252,6 +253,7 @@ export const fa = {
     "Gruber Darker": "گروبر دارکر",
   },
   settings: {
+    mermaidStyles: { default: "پیش‌فرض", classic: "Classic", neo: "Neo", redux: "Redux", "redux-color": "Redux Color" },
     general: "عمومی",
     description: "تنظیمات زبان، جهت چیدمان، ظاهر و فونت‌ها.",
   },

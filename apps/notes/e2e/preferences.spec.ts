@@ -201,3 +201,28 @@ test("the sidebar mark and favicon follow system, preset and saved custom colors
   await page.reload();
   await verify("#ffbe70", "#1b1c24");
 });
+
+test("Mermaid style persists and matches the reading view", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("aside input[type=file]").setInputFiles({
+    name: "Diagram.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```"),
+  });
+  const visual = page.locator(".rst-mermaid-preview svg");
+  await expect(visual).toContainText("Finish");
+  const initial = await visual.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"));
+  await page.getByRole("button", { name: "Settings" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Appearance" }).click();
+  await dialog.getByLabel("Mermaid style").click();
+  await page.getByRole("option", { name: "Classic", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => visual.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"))).not.toBe(initial);
+  const classic = await visual.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"));
+  await page.reload();
+  await page.getByRole("button", { name: "Reading view", exact: true }).click();
+  const reading = page.locator("article .rst-mermaid svg");
+  await expect(reading).toContainText("Finish");
+  expect(await reading.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"))).toBe(classic);
+});

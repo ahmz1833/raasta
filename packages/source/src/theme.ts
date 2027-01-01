@@ -1,5 +1,6 @@
-import { syntaxColor } from "@raasta/core/code";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { commonmarkLanguage } from "@codemirror/lang-markdown";
+import { codeHighlighter, codeTokenCss, syntaxColor } from "@raasta/core/code";
+import { HighlightStyle, languageDataProp, syntaxHighlighting } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -153,46 +154,42 @@ export const sourceTheme = EditorView.theme({
   ".cm-panel .cm-button:hover": { background: "var(--rst-surface-2, #f3f4f6)" },
 });
 
-export const sourceHighlight = HighlightStyle.define([
-  { tag: t.heading, fontWeight: "700" },
-  { tag: t.strong, fontWeight: "700" },
-  { tag: t.emphasis, fontStyle: "italic" },
-  { tag: t.strikethrough, textDecoration: "line-through" },
-  // Programming ligatures can paint consecutive Markdown markers outside their RTL selection boxes.
-  { tag: [t.processingInstruction, t.contentSeparator], color: muted, fontVariantLigatures: "none" },
-  { tag: t.quote, color: muted },
-  { tag: t.monospace, fontFamily: mono, fontSize: "0.9em", color: "var(--rst-code-fg, inherit)" },
-  { tag: [t.link, t.url], color: accent },
-  { tag: t.labelName, color: muted },
-  { tag: t.meta, color: muted, fontFamily: mono },
-  { tag: t.special(t.string), fontFamily: mono, color: "var(--rst-math-fg, #7c3aed)" },
-  { tag: [t.tagName, t.angleBracket], color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
-  { tag: t.attributeName, color: `var(--rst-attr-fg, ${syntaxColor("property")})` },
-  { tag: [t.attributeValue, t.string], color: `var(--rst-string-fg, ${syntaxColor("string")})` },
-  { tag: t.special(t.brace), color: "var(--rst-expr-fg, #a21caf)", fontFamily: mono },
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: `var(--rst-keyword-fg, ${syntaxColor("keyword")})` },
-  { tag: [t.number, t.bool, t.null, t.atom], color: `var(--rst-number-fg, ${syntaxColor("number")})` },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: syntaxColor("comment"), fontStyle: "italic" },
-  {
-    tag: [
-      t.function(t.variableName),
-      t.function(t.propertyName),
-      t.definition(t.variableName),
-      t.standard(t.variableName),
-    ],
-    color: `var(--rst-fn-fg, ${syntaxColor("function")})`,
-  },
-  { tag: t.typeName, color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
-  { tag: t.inserted, color: syntaxColor("type") },
-  { tag: [t.deleted, t.invalid], color: "var(--rst-danger, #dc2626)" },
-]);
+export const sourceHighlight = HighlightStyle.define(
+  [
+    { tag: t.heading, fontWeight: "700" },
+    { tag: t.strong, fontWeight: "700" },
+    { tag: t.emphasis, fontStyle: "italic" },
+    { tag: t.strikethrough, textDecoration: "line-through" },
+    // Programming ligatures can paint consecutive Markdown markers outside their RTL selection boxes.
+    { tag: [t.processingInstruction, t.contentSeparator], color: muted, fontVariantLigatures: "none" },
+    { tag: t.quote, color: muted },
+    { tag: t.monospace, fontFamily: mono, fontSize: "0.9em", color: "var(--rst-code-fg, inherit)" },
+    { tag: [t.link, t.url], color: accent },
+    { tag: t.labelName, color: muted },
+    { tag: t.meta, color: muted, fontFamily: mono },
+    { tag: t.special(t.string), fontFamily: mono, color: "var(--rst-math-fg, #7c3aed)" },
+    { tag: [t.tagName, t.angleBracket], color: `var(--rst-tag-fg, ${syntaxColor("type")})` },
+    { tag: t.attributeName, color: `var(--rst-attr-fg, ${syntaxColor("property")})` },
+    { tag: [t.attributeValue, t.string], color: `var(--rst-string-fg, ${syntaxColor("string")})` },
+    { tag: t.special(t.brace), color: "var(--rst-expr-fg, #a21caf)", fontFamily: mono },
+  ],
+  { scope: commonmarkLanguage },
+);
 
 export function themeExtension(): Extension {
-  return [sourceTheme, syntaxHighlighting(sourceHighlight)];
+  return [
+    sourceTheme,
+    syntaxHighlighting(sourceHighlight),
+    syntaxHighlighting({
+      ...codeHighlighter,
+      scope: (type) => type.prop(languageDataProp) !== commonmarkLanguage.data,
+    }),
+  ];
 }
 
 /** Wrapper chrome; CodeMirror's own theme is injected by the view at runtime. */
 export const sourceCss = `@layer raasta {
+  ${codeTokenCss(".rst-source .cm-content")}
   .rst-source[data-line-number-position="auto"][data-document-dir="rtl"] { --_rst-gutter-dir: var(--rst-line-number-direction, rtl); }
   .rst-source[data-line-number-position="auto"][data-document-dir="ltr"] { --_rst-gutter-dir: var(--rst-line-number-direction, ltr); }
   .rst-source[data-line-number-position="left"] { --_rst-gutter-dir: ltr; }

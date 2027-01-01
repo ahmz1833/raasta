@@ -111,7 +111,13 @@ describe("mountMermaidDiagram", () => {
       default: { initialize: initSpy, render: renderSpy },
     }));
 
-    const { createPreview, renderToDom } = await import("./index.js");
+    const { createPreview, renderToDom, renderMermaidSvg } = await import("./index.js");
+
+    const source = "graph LR\n  C-->D";
+    const expected = await renderMermaidSvg(source, { mermaidStyle: "default" });
+    expect(await renderMermaidSvg(source, { mermaidStyle: "unknown" as never })).toBe(expected);
+    await renderMermaidSvg(source, { mermaidStyle: "redux-color", theme: "dark" });
+    expect(initSpy).toHaveBeenLastCalledWith(expect.objectContaining({ theme: "redux-dark-color" }));
 
     const domHost = document.createElement("div");
     document.body.append(domHost);

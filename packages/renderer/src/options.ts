@@ -10,6 +10,7 @@ import {
   type MdxComponentSpec,
   type MdxPipeline,
   type Messages,
+  type MermaidStyle,
   type PipelineOptions,
   type TextDirection,
 } from "@raasta/core";
@@ -32,6 +33,8 @@ export interface RenderOptions {
   math?: boolean;
   /** Render fenced `mermaid` code blocks as live diagrams in DOM/preview. Default true. */
   mermaid?: boolean;
+  /** Diagram style, with light and dark variants selected by theme. */
+  mermaidStyle?: MermaidStyle;
   /** Raw HTML passes the allowlist sanitizer; when false it is dropped/escaped. */
   rawHtml?: boolean;
   /** Diagram/preview color theme (`"light"` or `"dark"`). Default `"light"`. */
@@ -68,9 +71,11 @@ export interface RenderContext {
   justifyParagraphs: boolean;
   math: boolean;
   mermaid: boolean;
+  mermaidStyle: MermaidStyle;
   rawHtml: boolean;
   callouts: boolean;
   theme: "light" | "dark";
+  codeScheme: RenderOptions["theme"];
   styleNonce: string | undefined;
   resolveUrl: RenderOptions["resolveUrl"];
   schema: Schema;
@@ -111,9 +116,11 @@ export function resolveRenderContext(options: RenderOptions = {}): RenderContext
     justifyParagraphs: options.justifyParagraphs ?? false,
     math: options.math ?? pipeline.options.math ?? true,
     mermaid: options.mermaid ?? true,
+    mermaidStyle: options.mermaidStyle ?? "default",
     rawHtml: options.rawHtml ?? pipeline.options.rawHtml ?? true,
     callouts: pipeline.options.callouts ?? true,
     theme: options.theme === "dark" ? "dark" : "light",
+    codeScheme: options.theme,
     styleNonce: options.styleNonce,
     resolveUrl: options.resolveUrl,
     schema: extendSchema(options.sanitize),

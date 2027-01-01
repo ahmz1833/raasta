@@ -19,6 +19,7 @@
   "config.codeFontFamily": "Fonts for inline code and code blocks, separated by commas. Also used for Markdown source when sourceFontFamily is empty. Leave empty for the editor font of VS Code.",
   "config.outlineLayout": "Choose the outline layout for visual mode and previews. Auto uses the document margin when space allows.",
   "config.preview.showOutline": "Show the outline when opening a Raasta preview.",
+  "config.mermaidStyle": "Mermaid diagram style in visual mode and previews. Light and dark variants follow the VS Code theme.",
   "config.justifyParagraphs": "Justify paragraphs in visual mode and previews. Markdown source stays start-aligned.",
   "config.wordWrap": "Wrap long lines in the Markdown source.",
   "config.lineNumbers": "Show line numbers in the Markdown source.",

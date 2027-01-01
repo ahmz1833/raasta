@@ -294,12 +294,21 @@ function applyView(view: ViewSettings): void {
   }
 
   const outline = view.visualOutline && editor.getMode() === "wysiwyg";
+  const styleChanged = current.mermaidStyle !== view.mermaidStyle;
   const outlineChanged = current.chrome.outline !== outline || current.chrome.outlineLayout !== view.outlineLayout;
   const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
   const hasFeatures = Object.keys(features).length > 0;
   const positionChanged =
     patch.lineNumberPosition !== undefined && current.layout.lineNumberPosition !== patch.lineNumberPosition;
-  if (!outlineChanged && !patch.sourceFontChanged && !hasViewLayout && !hasFeatures && !positionChanged) return;
+  if (
+    !styleChanged &&
+    !outlineChanged &&
+    !patch.sourceFontChanged &&
+    !hasViewLayout &&
+    !hasFeatures &&
+    !positionChanged
+  )
+    return;
 
   preserveScroll(
     editor,
@@ -309,15 +318,16 @@ function applyView(view: ViewSettings): void {
       if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
         editor!.updateOptions({ layout: patch.viewLayout });
       }
-      if (hasFeatures || positionChanged || outlineChanged) {
+      if (styleChanged || hasFeatures || positionChanged || outlineChanged) {
         editor!.updateOptions({
+          ...(styleChanged ? { mermaidStyle: view.mermaidStyle } : {}),
           ...(outlineChanged ? { chrome: { outline, outlineLayout: view.outlineLayout } } : {}),
           ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
           ...(hasFeatures ? { features } : {}),
         });
       }
     },
-    hasFeatures || positionChanged,
+    styleChanged || hasFeatures || positionChanged,
   );
 }
 
@@ -337,6 +347,7 @@ function start(init: InitMessage): void {
     locale: init.locale,
     readOnly: init.readOnly,
     theme: themeKind(),
+    mermaidStyle: init.view.mermaidStyle,
     styleNonce: nonce,
     katexFontsUrl: new URL("./fonts", import.meta.url).href,
     layout: { height: "100vh", minHeight: "0", ...prefs.layout },

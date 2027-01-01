@@ -1310,7 +1310,7 @@ function DocumentSurface({
 }) {
   const t = useT();
   const lang = useContext(LanguageContext);
-  const { dark, dir } = useContext(Preferences);
+  const { dark, dir, mermaidStyle } = useContext(Preferences);
   const draft = useDraft(note, controls.store.save);
   const titleInput = useTitleRename({
     title: draft.title,
@@ -1362,6 +1362,7 @@ function DocumentSurface({
           style={{ display: reading ? "none" : undefined }}
           className={styles.editor}
           theme={dark ? "dark" : "light"}
+          mermaidStyle={mermaidStyle}
           locale={lang}
           uiDir={dir}
           contentLanguage={lang === "fa" ? "fa-IR" : "en"}

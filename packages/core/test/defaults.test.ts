@@ -13,6 +13,7 @@ describe("defaults", () => {
       format: "mdx",
       mode: "wysiwyg",
       theme: "auto",
+      mermaidStyle: "default",
       readOnly: false,
       injectStyles: true,
       value: "",

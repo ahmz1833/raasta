@@ -1,7 +1,7 @@
 import { bindPreviewLinks, createPreview, scrollToAnchor, type PreviewHandle } from "@raasta/renderer";
 import type { PreviewInitMessage, PreviewMessage, WebviewMessage } from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
-import { applyView, preparePage, renderOptions } from "./document.js";
+import { applyView, changedRenderOptions, preparePage, renderOptions } from "./document.js";
 import { createPreviewOutline } from "@raasta/editor";
 import { restyle as restyleDom } from "./reading-place.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
@@ -12,7 +12,7 @@ const root = document.getElementById("root")!;
 
 let preview: PreviewHandle | null = null;
 let outline: ReturnType<typeof createPreviewOutline>;
-let justified = false;
+let lastView: PreviewInitMessage["view"];
 
 const restyle = (change: () => void): void => restyleDom(preview!.dom, change);
 
@@ -30,7 +30,7 @@ function watchEditorFontSize(): void {
 
 function start(init: PreviewInitMessage): void {
   preparePage(root, "raasta-preview", init);
-  justified = init.view.justifyParagraphs;
+  lastView = init.view;
   const created = createPreview(root, renderOptions(init));
   preview = created;
   bindPreviewLinks(created, (href) => post({ type: "openLink", href }));
@@ -81,10 +81,9 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
         ? restyle(() => {
             applyView(root, data.view);
             outline.setLayout(data.view.outlineLayout);
-            if (data.view.justifyParagraphs !== justified) {
-              justified = data.view.justifyParagraphs;
-              preview!.setOptions({ justifyParagraphs: justified });
-            }
+            const options = changedRenderOptions(lastView, data.view);
+            lastView = data.view;
+            if (options) preview!.setOptions(options);
           })
         : undefined;
   }

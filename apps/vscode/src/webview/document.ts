@@ -30,11 +30,18 @@ export const renderOptions = (init: DocumentPage): RenderOptions => ({
   // Valid in the user's own files. Raasta shows such code as text and never runs it.
   pipeline: { allowEsm: true, allowExpressions: true },
   locale: init.locale,
+  mermaidStyle: init.view.mermaidStyle,
   justifyParagraphs: init.view.justifyParagraphs,
   theme: themeKind(),
   styleNonce: nonce,
   resolveUrl: (url) => imageUrl(url, init.documentBase, init.workspaceBase),
 });
+
+export function changedRenderOptions(previous: ViewSettings, next: ViewSettings): RenderOptions | null {
+  const { justifyParagraphs, mermaidStyle } = next;
+  if (previous.justifyParagraphs === justifyParagraphs && previous.mermaidStyle === mermaidStyle) return null;
+  return { justifyParagraphs, mermaidStyle };
+}
 
 export function applyView(root: HTMLElement, { zoom, lineSpacing, fontFamily, codeFontFamily }: ViewSettings): void {
   root.style.setProperty("--rst-zoom", String(zoom));

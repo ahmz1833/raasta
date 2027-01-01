@@ -1,7 +1,15 @@
-import { isSafeUrl } from "@raasta/core";
+import {
+  countStrongDirections,
+  findAttachedSymbols,
+  hasRtl,
+  isSafeUrl,
+  leadingDirMark,
+  type MermaidStyle,
+} from "@raasta/core";
 
 export interface MermaidRenderOptions {
   theme?: "light" | "dark";
+  mermaidStyle?: MermaidStyle;
   fontFamily?: string;
   styleNonce?: string;
   doc?: Document;
@@ -11,6 +19,14 @@ export interface MermaidMountOptions extends MermaidRenderOptions {
   errorMessage?: string;
   loadingMessage?: string;
 }
+
+const THEMES = {
+  default: { light: "default", dark: "dark" },
+  classic: { light: "classic", dark: "classic-dark" },
+  neo: { light: "neo", dark: "neo-dark" },
+  redux: { light: "redux", dark: "redux-dark" },
+  "redux-color": { light: "redux-color", dark: "redux-dark-color" },
+} as const satisfies Record<MermaidStyle, Record<"light" | "dark", string>>;
 
 const DEFAULT_FONT = 'Vazirmatn, Vazir, "Segoe UI", Tahoma, system-ui, sans-serif';
 const MAX_CACHE = 64;
@@ -60,9 +76,40 @@ function setCache(key: string, value: string): void {
   }
 }
 
+function directionAwareSvg(markup: string): string {
+  if (!hasRtl(markup)) return markup;
+  const parsed = new DOMParser().parseFromString(markup, "image/svg+xml");
+  if (parsed.querySelector("parsererror")) return markup;
+  const root = parsed.documentElement;
+  // Keep physical start/end anchors, even when the host page is RTL.
+  root.setAttribute("direction", "ltr");
+  for (const label of root.querySelectorAll("text, tspan[x]")) {
+    label.setAttribute("unicode-bidi", "plaintext");
+    const text = label.textContent ?? "";
+    if (label.childElementCount || !hasRtl(text)) continue;
+    const base = leadingDirMark(text) ?? countStrongDirections(text).first;
+    if (!base) continue;
+    // A neutral prefix such as @ would otherwise appear after the package name.
+    const parts: (string | Element)[] = [];
+    let end = 0;
+    for (const range of findAttachedSymbols(text, base)) {
+      const span = parsed.createElementNS(SVG_NAMESPACE, "tspan");
+      span.setAttribute("direction", range.dir);
+      span.setAttribute("unicode-bidi", "embed");
+      span.textContent = text.slice(range.from, range.to);
+      parts.push(text.slice(end, range.from), span);
+      end = range.to;
+    }
+    if (parts.length) label.replaceChildren(...parts, text.slice(end));
+  }
+  return new XMLSerializer().serializeToString(root);
+}
+
 /** Render Mermaid source to raw SVG markup (cached & serialized; throws on invalid diagram). */
 export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}): Promise<string> {
-  const theme = opts.theme === "dark" ? "dark" : "light";
+  const style = opts.mermaidStyle ?? "default";
+  const palette = Object.hasOwn(THEMES, style) ? THEMES[style] : THEMES.default;
+  const theme = opts.theme === "dark" ? palette.dark : palette.light;
   const fontFamily = opts.fontFamily ?? DEFAULT_FONT;
   const cacheKey = `${theme}\0${fontFamily}\0${code}`;
   const cached = svgCache.get(cacheKey);
@@ -84,12 +131,13 @@ export function renderMermaidSvg(code: string, opts: MermaidRenderOptions = {}):
       startOnLoad: false,
       securityLevel: "strict",
       suppressErrorRendering: true,
-      theme: theme === "dark" ? "dark" : "default",
+      theme,
       fontFamily,
     });
     const result = await mermaid.render(id, code);
-    setCache(cacheKey, result.svg);
-    return result.svg;
+    const svg = directionAwareSvg(result.svg);
+    setCache(cacheKey, svg);
+    return svg;
   });
 }
 

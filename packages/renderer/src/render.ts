@@ -5,7 +5,7 @@ import { raw } from "hast-util-raw";
 import { fromHtml } from "hast-util-from-html";
 import { h } from "hastscript";
 import { readJsxProps, type Callout, type MdxComponentSpec, type PropValue, type MdxPipeline, type RaastaPipeline, type TextDirection } from "@raasta/core";
-import { highlightFence } from "@raasta/core/code";
+import { fenceName, highlightFence } from "@raasta/core/code";
 import { liftCallouts } from "./callouts.js";
 import { orderedMarkerDigits } from "./lists.js";
 import { applyDirections } from "./bidi.js";
@@ -178,7 +178,7 @@ function handlers(st: BuildState): Record<string, Handler> {
         state.patch(node, el);
         return el;
       }
-      const pre = defaultHandlers.code(state, node as never) as Element;
+      const pre = defaultHandlers.code(state, { ...node, lang: fenceName(node.lang ?? "") } as never) as Element;
       const header = h("div.rst-code-header", node.lang ? [h("span.rst-code-language", node.lang)] : []);
       const block = h("div.rst-code-block", { dir: "ltr" }, [header, pre]);
       state.patch(node, block);
@@ -303,7 +303,7 @@ function resolveImages(tree: Nodes, resolve: NonNullable<RenderContext["resolveU
   if ("children" in tree) for (const c of tree.children) resolveImages(c as Nodes, resolve, mode, st);
 }
 
-function highlightCodeBlock(pre: Element): void {
+function highlightCodeBlock(pre: Element, scheme: RenderContext["codeScheme"]): void {
   const code = pre.children[0];
   if (code?.type !== "element" || code.tagName !== "code" || code.children.length !== 1) return;
   const text = code.children[0];
@@ -332,6 +332,7 @@ function highlightCodeBlock(pre: Element): void {
   }
   if (!tokens.length) return;
   if (end < text.value.length) tokens.push({ type: "text", value: text.value.slice(end) });
+  if (scheme) code.properties.dataRstScheme = scheme;
   code.children = tokens;
 }
 
@@ -341,7 +342,7 @@ function fillPlaceholders(tree: HastRoot, st: BuildState, mode: "html" | "dom"):
     if (node.type === "element") {
       const p = node.properties;
       if (ctx.justifyParagraphs && node.tagName === "p") p.dataRstJustify = "";
-      if (node.tagName === "pre") highlightCodeBlock(node);
+      if (node.tagName === "pre") highlightCodeBlock(node, ctx.codeScheme);
       if (node.tagName === "img") p.loading = "lazy";
       if (node.tagName === "ol") {
         const count = node.children.filter((child) => child.type === "element" && child.tagName === "li").length;

@@ -11,6 +11,8 @@ export type ToolbarOverflow = "menu" | "wrap" | "scroll";
 export type TextDirection = "rtl" | "ltr";
 export type BlockDirection = TextDirection | "auto";
 export type Locale = "fa" | "en";
+export const MERMAID_STYLES = ["default", "classic", "neo", "redux", "redux-color"] as const;
+export type MermaidStyle = (typeof MERMAID_STYLES)[number];
 export type ThemeName = "light" | "dark" | "auto";
 /** Document syntax: MDX (JSX, expressions, ESM) or plain CommonMark + GFM Markdown. */
 export type DocumentFormat = "mdx" | "md";
@@ -416,6 +418,8 @@ export interface EditorOptions {
   placeholder?: string;
   readOnly?: boolean;
   theme?: ThemeName;
+  /** Mermaid palette and shapes. The light or dark variant follows the editor. */
+  mermaidStyle?: MermaidStyle;
   className?: string;
   features?: Partial<FeatureFlags>;
   chrome?: Partial<ChromeConfig>;
@@ -458,6 +462,7 @@ export interface ResolvedEditorOptions {
   placeholder: string;
   readOnly: boolean;
   theme: ThemeName;
+  mermaidStyle: MermaidStyle;
   className: string;
   features: FeatureFlags;
   chrome: Omit<ChromeConfig, "statusBar" | "modeSwitcher" | "toolbar"> & {

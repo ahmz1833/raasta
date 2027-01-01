@@ -63,9 +63,17 @@ or the same in CSS, which also works for [pages without an editor](/integrate/re
 
 Your font is tried first, and letters it doesn't have come from the theme's font. That way a Latin font still leaves Persian text in Vazirmatn. Don't end the list with a generic name such as `serif`, because the browser may then use its own Persian font.
 
+## Diagram style
+
+Set `mermaidStyle` on the editor or preview to `default`, `classic`, `neo`, `redux` or `redux-color`. Each style follows the light or dark theme. Switching styles preserves the document and the diagram's flow direction. Each label gets its own reading direction.
+
+```ts
+editor.updateOptions({ mermaidStyle: "neo" });
+```
+
 ## Code colors
 
-Code colors are `--rst-syntax-keyword`, `--rst-syntax-string`, `--rst-syntax-comment`, `--rst-syntax-number`, `--rst-syntax-function`, `--rst-syntax-type` and `--rst-syntax-property`.
+Code colors are `--rst-syntax-keyword`, `--rst-syntax-string`, `--rst-syntax-comment`, `--rst-syntax-number`, `--rst-syntax-function`, `--rst-syntax-operator`, `--rst-syntax-variable`, `--rst-syntax-punctuation`, `--rst-syntax-regexp`, `--rst-syntax-type` and `--rst-syntax-property`.
 
 Set sizes such as height and column width with the [`layout` options](/config/options#layout), not with CSS.
 

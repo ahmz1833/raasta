@@ -79,6 +79,7 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | Export                                                 | Description                                |
 | ------------------------------------------------------ | ------------------------------------------ |
 | `PRESETS`                                              | The built-in presets                       |
+| `MERMAID_STYLES`                                       | Available diagram styles                   |
 | `DEFAULT_FEATURES`, `DEFAULT_CHROME`, `DEFAULT_LAYOUT` | The defaults in [Options](/config/options) |
 | `TOOLBAR_FULL`, `TOOLBAR_COMPACT`                      | The built-in toolbar lists                 |
 | `resolveOptions(options)`                              | The full settings for some options         |
@@ -107,4 +108,4 @@ const clean = normalizePersianText(text, { digits: "persian" });
 
 ## Code colors
 
-`@raasta/core/code` exports what the editor and renderer use to color code: `highlightFence`, `fenceLanguage`, `FENCE_LANGUAGES`, `codeTokenCss` and `syntaxColor`.
+`@raasta/core/code` exports what the editor and renderer use to color code: `codeHighlighter`, `fenceName`, `highlightFence`, `fenceLanguage`, `FENCE_LANGUAGES`, `codeTokenCss` and `syntaxColor`.
