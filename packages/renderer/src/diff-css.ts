@@ -4,7 +4,7 @@ export const DIFF_CSS = /* css */ `
   --_add: var(--rst-diff-added, var(--rst-success, #2b8a3e));
   --_del: var(--rst-diff-removed, var(--rst-danger, #c92a2a));
   --_chg: var(--rst-diff-changed, var(--rst-accent, #0b7285));
-  --_mod: var(--rst-diff-format, var(--rst-warning, #b35c00));
+  --_mod: var(--rst-diff-format, var(--rst-warning, #8f4700));
   --_add-bg: color-mix(in srgb, var(--_add) 20%, transparent);
   --_del-bg: color-mix(in srgb, var(--_del) 18%, transparent);
   --_add-inline: color-mix(in srgb, var(--_add) 32%, transparent);
@@ -56,7 +56,7 @@ export const DIFF_CSS = /* css */ `
 }
 .rst-diff-marker[data-status="added"] { background: var(--_ov-add); }
 .rst-diff-marker[data-status="removed"] { background: var(--_ov-del); }
-.rst-diff-marker:hover, .rst-diff-marker[data-current] { opacity: 1; transform: scaleX(1.35); }
+.rst-diff-marker:hover, .rst-diff-marker[data-current] { opacity: 1; transform: scaleX(1.35); z-index: 1; }
 
 .rst-diff :is(ins, del)[data-rst-diff] { color: inherit; border-radius: 3px; padding-block: 0.1em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .rst-diff ins[data-rst-diff] { background: var(--_add-inline); text-decoration: none; }
@@ -84,7 +84,7 @@ export const DIFF_CSS = /* css */ `
 .rst-diff [data-rst-diff-line="removed"] { background: var(--_del-bg); }
 .rst-diff [data-rst-diff-label] {
   white-space: nowrap; font-weight: 400; margin-inline-start: 0.35em; padding-inline: 0.45em; border-radius: 999px; font-size: 0.75rem; line-height: 1.6;
-  color: var(--_mod); background: color-mix(in srgb, var(--_mod) 20%, transparent); vertical-align: 0.15em; user-select: none;
+  color: color-mix(in srgb, var(--_mod) 80%, var(--_fg)); background: color-mix(in srgb, var(--_mod) 14%, transparent); vertical-align: 0.15em; user-select: none;
 }
 /* A word joiner keeps the label on the line of the word it explains. */
 .rst-diff [data-rst-diff-label]::before { content: "\\2060"; }
@@ -115,6 +115,6 @@ export const DIFF_CSS = /* css */ `
   .rst-diff ins[data-rst-diff] { text-decoration: underline double; }
   .rst-diff [data-rst-diff-line="added"], .rst-diff [data-rst-diff="added"] { border-inline-start: 4px double; }
   .rst-diff [data-rst-diff-line="removed"], .rst-diff [data-rst-diff="removed"] { border-inline-start: 4px dotted; }
-  .rst-diff-marker { background: Highlight; forced-color-adjust: none; }
+  .rst-diff-marker, .rst-diff-marker[data-status] { background: Highlight; forced-color-adjust: none; }
 }
 `;

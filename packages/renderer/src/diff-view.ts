@@ -146,7 +146,7 @@ export function renderDiffToHtml(input: DiffInput, options: DiffOptions = {}): s
   const rows = result.rows.map((row) => rowTree(result, row, layout));
   const tree = wrap({ type: "root", children: layout === "split" ? [heads(ctx), ...rows] : rows }, ctx);
   wrapAttachedSymbols(tree);
-  return toHtml(box("rst-diff", tree.children as ElementContent[], { dataLayout: layout }));
+  return toHtml(box("rst-diff", tree.children as ElementContent[], { dataLayout: layout, dataTheme: ctx.theme }));
 }
 
 /** A read-only view of the changes between two documents. */
@@ -408,32 +408,41 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     target: HTMLElement;
   }
 
-  function isTableRow(rowEl: HTMLElement): boolean {
-    const isTable = (el: globalThis.Element | null) =>
-      el?.tagName === "TABLE" || Boolean(el?.classList.contains("rst-table-frame") && el.firstElementChild?.tagName === "TABLE");
-    if (layout() === "split") return [...rowEl.children].some((cell) => isTable(cell.firstElementChild));
-    return isTable(rowEl.firstElementChild);
+  function compareStopIds(a: string, b: string): number {
+    const partsA = a.split(/[:.]/).map(Number);
+    const partsB = b.split(/[:.]/).map(Number);
+    const len = Math.max(partsA.length, partsB.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (partsA[i] ?? -1) - (partsB[i] ?? -1);
+      if (diff !== 0) return diff;
+    }
+    return 0;
   }
 
   function tableStops(rowEl: HTMLElement): DiffStop[] {
     const groups = new Map<string, HTMLElement[]>();
     for (const tr of rowEl.querySelectorAll<HTMLElement>("tr[data-rst-diff-stop]")) {
+      // Skip outer table rows that merely wrap a nested table whose own rows carry stops.
+      if (tr.querySelector("tr[data-rst-diff-stop]")) continue;
       const id = tr.dataset.rstDiffStop!;
       let list = groups.get(id);
       if (!list) groups.set(id, (list = []));
       list.push(tr);
     }
-    const order = (id: string) => {
-      const [section, index] = id.split(":");
-      return (section === "tbody" ? 1_000_000 : 0) + Number(index);
-    };
     const side = dom.closest<HTMLElement>("[data-side]")?.dataset.side;
     return [...groups.entries()]
-      .sort(([a], [b]) => order(a) - order(b))
+      .sort(([a], [b]) => compareStopIds(a, b))
       .map(([, elements]) => ({
         elements,
-        target: side === "modified" ? elements.at(-1)! : elements[0]!,
+        target: layout() === "unified" || side === "original" ? elements[0]! : elements.at(-1)!,
       }));
+  }
+
+  function hasNonTableChanges(rowEl: HTMLElement): boolean {
+    for (const el of rowEl.querySelectorAll<HTMLElement>("[data-rst-diff], [data-rst-diff-line]")) {
+      if (!el.closest("table")) return true;
+    }
+    return false;
   }
 
   /** A removed block and the one that replaces it are one stop; modified tables stop on each changed row. */
@@ -444,9 +453,10 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     );
     const out: DiffStop[] = [];
     for (const rowEl of rows) {
-      if (rowEl.dataset.status === "changed" && isTableRow(rowEl)) {
+      if (rowEl.dataset.status === "changed") {
         const inner = tableStops(rowEl);
         if (inner.length) {
+          if (hasNonTableChanges(rowEl)) out.push({ elements: [rowEl], target: rowEl });
           out.push(...inner);
           continue;
         }
@@ -511,12 +521,16 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     overview.style.setProperty("--_overview-height", `${trackHeight}px`);
     const origin = dom.getBoundingClientRect().top - dom.scrollTop + barHeight;
     const markers = doc.createDocumentFragment();
+    const minStep = list.length * 2 <= trackHeight ? 2 : 0;
+    let prevY = -Infinity;
     for (let i = 0; i < list.length; i++) {
       const stop = list[i]!;
       const rect = stop.target.getBoundingClientRect();
       const top = Math.max(0, rect.top - origin);
       const height = Math.max(4, Math.round((rect.height / total) * trackHeight));
-      const y = Math.min(Math.round((top / total) * trackHeight), Math.max(0, trackHeight - height));
+      const rawY = Math.round((top / total) * trackHeight);
+      const y = Math.min(Math.max(rawY, prevY + minStep), Math.max(0, trackHeight - height));
+      prevY = y;
       const marker = doc.createElement("button");
       marker.type = "button";
       marker.tabIndex = -1;
@@ -549,7 +563,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     } else {
       el.scrollIntoView?.({ block: el.offsetHeight > doc.documentElement.clientHeight / 2 ? "start" : "center" });
     }
-    scrollChangedCellIntoView(el);
+    for (const item of stop.elements) scrollChangedCellIntoView(item);
     renderBar();
     updateOverviewCurrent();
     return current + 1;

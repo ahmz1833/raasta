@@ -354,9 +354,25 @@ describe("createDiff", () => {
     view.setOptions({ layout: "split" });
     expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 5");
     expect([...view.dom.querySelectorAll("tr[data-current]")].map((tr) => tr.textContent).join(" | ")).toContain("Row 6");
+
+    // Table inside a blockquote, multiple HTML tbody sections, and header-only table gaining body rows.
+    const quotedA = "> | A | B |\n> | - | - |\n> | r1 | old1 |\n> | r2 | same |\n> | r3 | old3 |";
+    const quotedB = "> | A | B |\n> | - | - |\n> | r1 | new1 |\n> | r2 | same |\n> | r3 | new3 |";
+    expect(mount(quotedA, quotedB).summary.changes).toBe(2);
+
+    const multiA = "<table><tbody><tr><td>section alpha old</td></tr></tbody><tbody><tr><td>section beta old</td></tr></tbody></table>";
+    const multiB = "<table><tbody><tr><td>section alpha new</td></tr></tbody><tbody><tr><td>section beta new</td></tr></tbody></table>";
+    expect(mount(multiA, multiB).summary.changes).toBe(2);
+
+    const headerOnly = "| A | B |\n| - | - |";
+    const withBody = "| A | B |\n| - | - |\n| r1 | 1 |\n| r2 | 2 |";
+    expect(mount(headerOnly, withBody).summary.changes).toBe(2);
+    expect(mount(withBody, headerOnly).summary.changes).toBe(2);
   });
 
   it("shows clickable overview markers when scrollable and reflects theme on the root", () => {
+    expect(diff("a", "b", { theme: "dark" }).querySelector(".rst-diff")!.getAttribute("data-theme")).toBe("dark");
+
     const view = createDiff(document.createElement("div"), { ...OPTIONS, theme: "light", context: false });
     Object.defineProperties(view.dom, {
       clientHeight: { value: 300, configurable: true },
@@ -371,6 +387,8 @@ describe("createDiff", () => {
     expect(overview.hidden).toBe(false);
     const markers = [...overview.querySelectorAll<HTMLElement>(".rst-diff-marker")];
     expect(markers.map((m) => m.dataset.status)).toEqual(["removed", "changed", "added"]);
+    // Consecutive markers get distinct vertical offsets even when their DOM rects coincide.
+    expect(new Set(markers.map((m) => m.style.top)).size).toBe(3);
 
     markers[2]!.click();
     expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 3");

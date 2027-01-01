@@ -154,8 +154,8 @@ test("table changes navigate row by row, keep added row tint, and show overview 
   const rowsB = [...rowsA];
   rowsB[1] = "| Row 2 | Updated 2 | Note 2 |";
   rowsB[27] = "| Row 28 | Updated 28 | Note 28 |";
-  rowsB.splice(11, 1); // remove Row 12
-  rowsB.splice(15, 0, "| Added row | New | Even row |");
+  rowsB.splice(11, 1); // Row 12 removed (12th unified tbody row = even)
+  rowsB.splice(14, 0, "| Added row | New | Even row |"); // 16th unified tbody row = even
   const table = (rows: string[]) => `| Item | Value | Note |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
 
   const bench = await openFolder({ files: { "a.md": table(rowsA), "b.md": table(rowsB) } });
@@ -180,14 +180,21 @@ test("table changes navigate row by row, keep added row tint, and show overview 
   });
   expect(row28Visible).toBe(true);
 
-  // Even added row keeps its green background instead of gray zebra striping.
-  const addedDiffersFromStriping = await view.frame.locator(".rst-diff").evaluate((dom) => {
+  // Even added and even removed rows keep their diff tints instead of gray zebra striping.
+  const evenRowCheck = await view.frame.locator(".rst-diff").evaluate((dom) => {
     const trs = [...dom.querySelectorAll("tbody tr")];
     const added = dom.querySelector('tbody tr[data-rst-diff="added"]')!;
+    const removed = dom.querySelector('tbody tr[data-rst-diff="removed"]')!;
     const sameEven = trs.find((tr, i) => i % 2 === 1 && !tr.hasAttribute("data-rst-diff"))!;
-    return getComputedStyle(added).backgroundColor !== getComputedStyle(sameEven).backgroundColor;
+    const sameBg = getComputedStyle(sameEven).backgroundColor;
+    return {
+      addedEven: (trs.indexOf(added) + 1) % 2 === 0,
+      removedEven: (trs.indexOf(removed) + 1) % 2 === 0,
+      addedDiffers: getComputedStyle(added).backgroundColor !== sameBg,
+      removedDiffers: getComputedStyle(removed).backgroundColor !== sameBg,
+    };
   });
-  expect(addedDiffersFromStriping).toBe(true);
+  expect(evenRowCheck).toEqual({ addedEven: true, removedEven: true, addedDiffers: true, removedDiffers: true });
 
   // Switching to side-by-side keeps all 4 table row stops and navigates to the first change.
   await view.frame.getByRole("button", { name: "Side by side" }).click();
@@ -195,6 +202,32 @@ test("table changes navigate row by row, keep added row tint, and show overview 
   await view.frame.getByRole("button", { name: "Next change" }).click();
   await expect(count).toHaveText("Change 1 of 4");
   await expect(view.frame.locator("tr[data-current]").first()).toContainText("Row 2");
+});
+
+test("split layout reveals a changed far column inside a wide RTL table", async ({ openFolder }) => {
+  const cols = Array.from({ length: 12 }, (_, i) => `ستون ${i + 1}`);
+  const header = `| ${cols.join(" | ")} |\n| ${cols.map(() => "---").join(" | ")} |`;
+  const row = (last: string) =>
+    `| ${Array.from({ length: 11 }, (_, i) => `مقدار طولانی برای ستون ${i + 1}`).join(" | ")} | ${last} |`;
+  const doc = (last: string) => `${header}\n${row("مقدار یکسان")}\n${row(last)}\n`;
+
+  const bench = await openFolder({
+    files: { "a.md": doc("مقدار قدیمی آخر"), "b.md": doc("مقدار جدید آخر") },
+    settings: { "raasta.diffLayout": "split" },
+  });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  await view.frame.getByRole("button", { name: "Next change" }).click();
+  const visible = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const newCell = dom.querySelector(".rst-diff-cell:last-child tr[data-current] td:last-child")!;
+    const table = newCell.closest("table")!;
+    const t = table.getBoundingClientRect();
+    const c = newCell.getBoundingClientRect();
+    return { overflows: table.scrollWidth > table.clientWidth, inView: c.left >= t.left - 1 && c.right <= t.right + 1 };
+  });
+  expect(visible).toEqual({ overflows: true, inView: true });
 });
 
 test("the tab comes back after a reload", async ({ openFolder }) => {

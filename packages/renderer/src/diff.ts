@@ -158,20 +158,32 @@ export class TreeDiff {
   }
 
   render(row: DiffRow, side: DiffSide): Element[] {
-    return this.pair(row.old, row.new, side) as Element[];
+    return this.pair(row.old, row.new, side, "0") as Element[];
   }
 
-  private pair(a: ElementContent | null, b: ElementContent | null, side: DiffSide): ElementContent[] {
-    if (!a) return b && side !== "old" ? [marked(b, "added")] : [];
-    if (!b) return side !== "new" ? [marked(a, "removed")] : [];
+  private pair(a: ElementContent | null, b: ElementContent | null, side: DiffSide, path = "0"): ElementContent[] {
+    if (!a) {
+      if (!b || side === "old") return [];
+      if (isElement(b) && (b.tagName === "thead" || b.tagName === "tbody")) {
+        return [{ ...b, properties: { ...b.properties }, children: this.tableRows([], b.children, side, path) }];
+      }
+      return [marked(b, "added")];
+    }
+    if (!b) {
+      if (side === "new") return [];
+      if (isElement(a) && (a.tagName === "thead" || a.tagName === "tbody")) {
+        return [{ ...a, properties: { ...a.properties }, children: this.tableRows(a.children, [], side, path) }];
+      }
+      return [marked(a, "removed")];
+    }
     if (this.key(a) === this.key(b) || !isElement(a) || !isElement(b)) return [side === "old" ? a : b];
     const base = side === "old" ? a : b;
     let children: ElementContent[];
     if (base.tagName === "pre") children = this.code(a, b, side);
     else if (base.tagName === "thead" || base.tagName === "tbody")
-      children = this.tableRows(a.children, b.children, side, base.tagName);
+      children = this.tableRows(a.children, b.children, side, path);
     else if (isInlineBox(a) && isInlineBox(b)) children = this.inline(a.children, b.children, side);
-    else children = this.flow(a.children, b.children, side);
+    else children = this.flow(a.children, b.children, side, path);
     const el: Element = { ...base, properties: { ...base.properties }, children };
     const [from, to] = [this.shell(a), this.shell(b)];
     if (from !== to) {
@@ -184,9 +196,9 @@ export class TreeDiff {
   }
 
   /** Children that mix text and blocks, as in a list item with a nested list. */
-  private flow(a: ElementContent[], b: ElementContent[], side: DiffSide): ElementContent[] {
-    return this.match(runs(a), runs(b)).flatMap(([x, y]) =>
-      this.pair(x, y, side).flatMap((node) => (isRun(node) ? unwrapRun(node as Element) : [node])),
+  private flow(a: ElementContent[], b: ElementContent[], side: DiffSide, path = "0"): ElementContent[] {
+    return this.match(runs(a), runs(b)).flatMap(([x, y], index) =>
+      this.pair(x, y, side, `${path}.${index}`).flatMap((node) => (isRun(node) ? unwrapRun(node as Element) : [node])),
     );
   }
 
@@ -195,19 +207,19 @@ export class TreeDiff {
     a: ElementContent[],
     b: ElementContent[],
     side: DiffSide,
-    section: "thead" | "tbody",
+    path: string,
   ): ElementContent[] {
     let stop = 0;
     let prev: DiffStatus = "same";
     const out: ElementContent[] = [];
-    for (const [x, y] of this.match(runs(a), runs(b))) {
+    for (const [index, [x, y]] of this.match(runs(a), runs(b)).entries()) {
       const status: DiffStatus = !x ? "added" : !y ? "removed" : this.key(x) === this.key(y) ? "same" : "changed";
       if (status !== "same" && !(status === "added" && prev === "removed")) stop++;
       prev = status;
-      for (const node of this.pair(x, y, side)) {
+      for (const node of this.pair(x, y, side, `${path}.${index}`)) {
         for (const item of isRun(node) ? unwrapRun(node as Element) : [node]) {
           if (status !== "same" && isElement(item) && item.tagName === "tr")
-            out.push({ ...item, properties: { ...item.properties, [STOP]: `${section}:${stop}` } });
+            out.push({ ...item, properties: { ...item.properties, [STOP]: `${path}:${stop}` } });
           else out.push(item);
         }
       }
