@@ -294,7 +294,7 @@ function applyView(view: ViewSettings): void {
   }
 
   const outline = view.visualOutline && editor.getMode() === "wysiwyg";
-  const outlineChanged = current.chrome.outline !== outline;
+  const outlineChanged = current.chrome.outline !== outline || current.chrome.outlineLayout !== view.outlineLayout;
   const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
   const hasFeatures = Object.keys(features).length > 0;
   const positionChanged =
@@ -311,7 +311,7 @@ function applyView(view: ViewSettings): void {
       }
       if (hasFeatures || positionChanged || outlineChanged) {
         editor!.updateOptions({
-          ...(outlineChanged ? { chrome: { outline } } : {}),
+          ...(outlineChanged ? { chrome: { outline, outlineLayout: view.outlineLayout } } : {}),
           ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
           ...(hasFeatures ? { features } : {}),
         });
@@ -342,6 +342,7 @@ function start(init: InitMessage): void {
     layout: { height: "100vh", minHeight: "0", ...prefs.layout },
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
     chrome: {
+      outlineLayout: init.view.outlineLayout,
       outline: mode === "wysiwyg" && init.view.visualOutline,
       toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen"),
     },

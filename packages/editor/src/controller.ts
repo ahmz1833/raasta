@@ -363,7 +363,7 @@ export function createEditor(target: HTMLElement, options: EditorOptions & Inter
     // Keep notices, body (hosting the live editing surface), and overlay attached so focus and selection survive chrome rebuilds.
     if (toolbar) root.insertBefore(toolbar.el, notices.el);
     if (statusbar) root.insertBefore(statusbar.el, overlay);
-    if (outline) body.append(outline.el);
+    outline?.mount(body, o.chrome.outlineLayout);
     updateChrome();
     toolbar?.layout();
   }

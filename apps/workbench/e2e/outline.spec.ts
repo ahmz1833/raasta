@@ -28,3 +28,29 @@ test("the outline jumps within the visible split preview", async ({ page }) => {
   await page.locator(".rst-outline").getByText("Section 35", { exact: true }).click();
   await expect(page.locator(SEL.preview + " h2").nth(35)).toBeInViewport();
 });
+
+test("pinning and dismissing a floating outline keep the document usable", async ({ page }) => {
+  await openWorkbench(page, { preset: "typora", mode: "wysiwyg", width: 960, fixture: "bidi-basics" });
+  const outline = page.locator(".rst-outline");
+  const pin = outline.locator(".rst-outline-pin");
+  await expect(outline).toHaveAttribute("data-layout", "docked");
+  await pin.click();
+  await expect(outline).toHaveCSS("position", "absolute");
+  await page.keyboard.press("Escape");
+  await expect(outline.locator("nav")).toBeHidden();
+  await outline.locator(".rst-outline-toggle").click();
+  await page.locator(SEL.wysiwyg).click({ position: { x: 30, y: 100 } });
+  await expect(outline.locator("nav")).toBeHidden();
+  await outline.locator(".rst-outline-toggle").click();
+  await pin.click();
+  await expect(outline).toHaveAttribute("data-layout", "docked");
+});
+
+test("auto floats in a wide unused margin", async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 850 });
+  await openWorkbench(page, { preset: "typora", mode: "wysiwyg", width: 1560, fixture: "bidi-basics" });
+  const outline = page.locator(".rst-outline");
+  await expect(outline).toHaveAttribute("data-layout", "floating");
+  const text = (await page.locator(SEL.wysiwyg).boundingBox())!;
+  expect((await outline.boundingBox())!.x).toBeGreaterThanOrEqual(text.x + text.width);
+});

@@ -1,10 +1,11 @@
 import { renderedHeadings } from "@raasta/renderer";
-import { createTranslator, getMessages, LOCALE_DIR, type Locale } from "@raasta/core";
+import { createTranslator, getMessages, LOCALE_DIR, type ChromeConfig, type Locale } from "@raasta/core";
 import { Outline, type Heading } from "./outline.js";
 
 export interface PreviewOutlineOptions {
   locale?: Locale;
   visible?: boolean;
+  layout?: ChromeConfig["outlineLayout"];
   preservePosition?: (change: () => void) => void;
 }
 
@@ -13,6 +14,7 @@ export function createPreviewOutline(dom: HTMLElement, options: PreviewOutlineOp
   const root = dom.parentElement!;
   const doc = dom.ownerDocument;
   const win = doc.defaultView!;
+  let layout = options.layout;
   let headings: HTMLElement[] = [];
   let jump: { index: number; top: number } | undefined;
   let outline: Outline<Omit<Heading, "line">>;
@@ -26,10 +28,7 @@ export function createPreviewOutline(dom: HTMLElement, options: PreviewOutlineOp
   }
 
   function go(index: number) {
-    if (win.getComputedStyle(outline.panel).position === "absolute") {
-      show(false);
-      dom.focus();
-    }
+    if (outline.panel.hidden) dom.focus();
     headings[index]!.scrollIntoView({ block: "start" });
     // Several headings near the end can share the same final scroll position.
     jump = { index, top: dom.scrollTop };
@@ -42,7 +41,7 @@ export function createPreviewOutline(dom: HTMLElement, options: PreviewOutlineOp
     outline = new Outline(doc, createTranslator(getMessages(locale)), (_, index) => go(index), visible, show);
     outline.el.dir = LOCALE_DIR[locale];
     outline.panel.dir = LOCALE_DIR[locale];
-    root.prepend(outline.el);
+    outline.mount(root, layout);
     refresh();
   }
 
@@ -74,28 +73,26 @@ export function createPreviewOutline(dom: HTMLElement, options: PreviewOutlineOp
     outline.highlight(index);
   }
 
-  function escape(event: KeyboardEvent) {
-    if (event.key === "Escape" && !outline.panel.hidden) {
-      show(false);
-      outline.toggle.focus();
-    }
-  }
-
   localize(options.locale ?? "en");
   const resize = new win.ResizeObserver(highlight);
   resize.observe(dom);
   const edits = new win.MutationObserver(refresh);
   edits.observe(dom, { childList: true, subtree: true, characterData: true, attributeFilter: ["dir"] });
   dom.addEventListener("scroll", highlight);
-  root.addEventListener("keydown", escape);
+
   return {
     show,
     localize,
+    setLayout(next: ChromeConfig["outlineLayout"]) {
+      if (layout === next) return;
+      layout = next;
+      outline.setLayout(next);
+    },
     destroy() {
       resize.disconnect();
       edits.disconnect();
       dom.removeEventListener("scroll", highlight);
-      root.removeEventListener("keydown", escape);
+
       root.removeAttribute("data-rst-outline-host");
       outline.destroy();
     },

@@ -117,6 +117,8 @@ const editor = createEditor(element, options);
 
 برای نمایش فهرست سرفصل‌ها در ویرایشگر، `chrome.outline` را روی `true` بگذارید. فهرست در کنار متن و در ویرایشگر باریک بالای آن قرار می‌گیرد. برای پیش‌نمایش مستقل از `createPreviewOutline` استفاده کنید، `outlineCss` را همراه سبک‌های رندرکننده بارگذاری کنید و پیش‌نمایش را در ظرفی جدا قرار دهید.
 
+برای انتخاب چیدمان، `chrome.outlineLayout` در ویرایشگر یا `layout` در پیش‌نمایش را روی `auto`، `floating` یا `docked` بگذارید. حالت پیش‌فرض `auto` در صورت وجود فضای کافی از حاشیهٔ سند استفاده می‌کند. با `outline.setLayout("docked")` چیدمان پیش‌نمایش را تغییر دهید.
+
 ```ts
 import { createPreviewOutline } from "@raasta/editor";
 

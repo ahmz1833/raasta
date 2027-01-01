@@ -583,20 +583,6 @@ ${LIGHT}
 .rst-split[data-collapsed="true"][data-tab="source"] .rst-split-preview,
 .rst-split[data-collapsed="true"][data-tab="preview"] .rst-split-source { display: none; }
 
-/* outline ------------------------------------------------------------ */
-.rst-outline {
-  display: flex;
-  flex-direction: column;
-  flex: none;
-  min-height: 0;
-  width: min(14rem, 28%);
-  padding: 4px;
-  border-inline-start: 1px solid var(--rst-border);
-  font-size: 0.8125rem;
-  background: var(--rst-surface);
-}
-.rst-outline[data-open="false"] { width: auto; }
-.rst-outline-toggle { align-self: flex-end; }
 /* status bar ---------------------------------------------------------- */
 .rst-statusbar {
   display: flex;
@@ -662,9 +648,6 @@ ${LIGHT}
 @container rst-editor (max-width: 640px) {
   .rst-mode-btn { width: 30px; }
   .rst-status-item[data-status="chars"], .rst-status-item[data-status="mode"] { display: none; }
-  .rst-body:has(> .rst-outline) { flex-direction: column; }
-  .rst-outline { order: -1; width: auto; max-height: min(12rem, 32vh); border-inline-start: 0; border-bottom: 1px solid var(--rst-border); }
-  .rst-editor[data-sized="true"] .rst-outline { max-height: 32%; }
 }
 @container rst-editor (max-width: 479px) {
   .rst-editor { --rst-pad-inline: 0.75rem; --rst-pad-block: 0.75rem; --rst-ui-font-size: 0.8125rem; }

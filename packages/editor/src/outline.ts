@@ -1,4 +1,4 @@
-import { detectDirection } from "@raasta/core";
+import { detectDirection, type ChromeConfig } from "@raasta/core";
 import { h, icon } from "./dom.js";
 import { ICONS } from "./icons.js";
 
@@ -67,6 +67,11 @@ export class Outline<T extends Pick<Heading, "level" | "text"> & { line?: number
   private links: HTMLButtonElement[] = [];
   private sig?: string;
   private current = -1;
+  private pin: HTMLButtonElement;
+  private observer?: ResizeObserver;
+  private layout: ChromeConfig["outlineLayout"];
+  private host!: HTMLElement;
+  private dismiss!: () => void;
 
   constructor(
     private doc: Document,
@@ -84,7 +89,17 @@ export class Outline<T extends Pick<Heading, "level" | "text"> & { line?: number
     );
     this.list = h(doc, "ol", { class: "rst-outline-list" });
     this.panel = h(doc, "nav", { class: "rst-outline-panel", "aria-label": label }, this.list);
-    this.el = h(doc, "div", { class: "rst-outline" }, this.toggle, this.panel);
+    const pinLabel = t("shell.pinOutline");
+    this.pin = h(
+      doc,
+      "button",
+      { type: "button", class: "rst-outline-pin", title: pinLabel, "aria-label": pinLabel },
+      icon(doc, ICONS.pin),
+    );
+    this.pin.addEventListener("click", () => this.setLayout(this.floating ? "docked" : "floating"));
+    const header = h(doc, "div", { class: "rst-outline-header" }, this.toggle, h(doc, "span", {}, label), this.pin);
+    this.el = h(doc, "div", { class: "rst-outline" }, header, this.panel);
+    this.dismiss = () => (onToggle ? onToggle(false) : this.show(false));
     this.show(open);
     this.toggle.addEventListener("click", () => {
       const next = !!this.panel.hidden;
@@ -92,6 +107,53 @@ export class Outline<T extends Pick<Heading, "level" | "text"> & { line?: number
       else this.show(next);
     });
   }
+
+  get floating() {
+    return this.el.dataset.layout === "floating";
+  }
+
+  mount(host: HTMLElement, layout: ChromeConfig["outlineLayout"]) {
+    this.host = host;
+    host.prepend(this.el);
+    this.setLayout(layout);
+    const Observer = this.doc.defaultView?.ResizeObserver;
+    if (Observer) {
+      this.observer = new Observer(() => this.arrange());
+      this.observer.observe(host);
+    }
+    this.doc.addEventListener("pointerdown", this.outside, true);
+    host.addEventListener("keydown", this.escape);
+  }
+
+  setLayout(layout: ChromeConfig["outlineLayout"]) {
+    this.layout = layout ?? "auto";
+    this.arrange();
+  }
+
+  private arrange() {
+    const width = this.host.clientWidth;
+    const preview = this.host.hasAttribute("data-rst-outline-host");
+    const content = this.host.querySelector(preview ? ".rst-content" : ".ProseMirror");
+    const column = content ? parseFloat(this.doc.defaultView!.getComputedStyle(content).maxWidth) : NaN;
+    const margin = width >= column + 536;
+    const narrow = width <= 760;
+    const floating = this.layout === "floating" || (this.layout === "auto" && (margin || (preview && narrow)));
+    this.el.dataset.layout = floating ? "floating" : narrow ? "top" : "docked";
+    this.el.dataset.overlay = String(floating && !margin);
+    this.pin.setAttribute("aria-pressed", String(!floating));
+  }
+
+  private outside = (event: PointerEvent) => {
+    if (!this.panel.hidden && this.el.dataset.overlay === "true" && !event.composedPath().includes(this.el))
+      this.dismiss();
+  };
+
+  private escape = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && !this.panel.hidden && (this.floating || this.el.contains(this.doc.activeElement))) {
+      this.dismiss();
+      this.toggle.focus();
+    }
+  };
 
   show(open: boolean) {
     this.el.dataset.open = String(open);
@@ -149,7 +211,10 @@ export class Outline<T extends Pick<Heading, "level" | "text"> & { line?: number
         },
         text || "…",
       );
-      link.addEventListener("click", () => this.go(heading, index));
+      link.addEventListener("click", () => {
+        if (this.el.dataset.overlay === "true") this.dismiss();
+        this.go(heading, index);
+      });
       const item = h(doc, "li", { "data-level": level, "data-key": count + ":" + key }, link);
       (parent?.children ?? this.list).append(item);
       stack.push({ level, item });
@@ -168,6 +233,9 @@ export class Outline<T extends Pick<Heading, "level" | "text"> & { line?: number
   }
 
   destroy() {
+    this.observer?.disconnect();
+    this.host.removeEventListener("keydown", this.escape);
+    this.doc.removeEventListener("pointerdown", this.outside, true);
     this.el.remove();
   }
 }

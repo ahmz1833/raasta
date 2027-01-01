@@ -45,6 +45,7 @@ function start(init: PreviewInitMessage): void {
   outline = createPreviewOutline(created.dom, {
     locale: init.locale,
     visible: init.showOutline,
+    layout: init.view.outlineLayout,
     preservePosition: restyle,
   });
   const saved = vscode.getState();
@@ -79,6 +80,7 @@ window.addEventListener("message", ({ data }: MessageEvent<PreviewMessage>) => {
       return preview
         ? restyle(() => {
             applyView(root, data.view);
+            outline.setLayout(data.view.outlineLayout);
             if (data.view.justifyParagraphs !== justified) {
               justified = data.view.justifyParagraphs;
               preview!.setOptions({ justifyParagraphs: justified });

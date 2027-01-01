@@ -303,6 +303,7 @@ export interface ChromeConfig {
   blockHandles: boolean;
   /** Collapsible list of headings beside or above the editing surface. */
   outline: boolean;
+  outlineLayout?: "auto" | "floating" | "docked";
 }
 
 export interface LayoutConfig {

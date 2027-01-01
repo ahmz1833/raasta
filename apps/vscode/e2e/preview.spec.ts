@@ -413,7 +413,7 @@ test("a narrow preview dismisses the outline on navigation and Escape", async ({
   try {
     await resize(740);
     const panel = view.frame.getByRole("navigation");
-    await expect(panel).toHaveCSS("position", "absolute");
+    await expect(view.frame.locator(".rst-outline")).toHaveCSS("position", "absolute");
     await expect(panel).toHaveAttribute("dir", "rtl");
     await expect(panel.locator("button[dir]").first()).toHaveCSS("direction", "rtl");
     const mixed = view.frame.getByRole("heading", { name: /^Installation/ });

@@ -1,4 +1,4 @@
-import type { EditorMode, FeatureFlags, LayoutConfig, Locale } from "@raasta/editor";
+import type { ChromeConfig, EditorMode, FeatureFlags, LayoutConfig, Locale } from "@raasta/editor";
 
 export type NormalizePersianSetting = "auto" | "on" | "off";
 
@@ -20,6 +20,7 @@ export interface ViewSettings
       | "spellcheck"
       | "pasteDigits"
     > {
+  outlineLayout: NonNullable<ChromeConfig["outlineLayout"]>;
   visualOutline: boolean;
   sourceFontFamily: string;
   normalizePersianOnPaste: NormalizePersianSetting;

@@ -17,6 +17,7 @@
   "config.fontFamily": "Fonts for previews and visual mode, separated by commas. Letters that a font lacks use the default fonts. Leave empty for the default.",
   "config.sourceFontFamily": "Fonts for the Markdown source, separated by commas. Leave empty to use the code font or the editor font of VS Code.",
   "config.codeFontFamily": "Fonts for inline code and code blocks, separated by commas. Also used for Markdown source when sourceFontFamily is empty. Leave empty for the editor font of VS Code.",
+  "config.outlineLayout": "Choose the outline layout for visual mode and previews. Auto uses the document margin when space allows.",
   "config.preview.showOutline": "Show the outline when opening a Raasta preview.",
   "config.justifyParagraphs": "Justify paragraphs in visual mode and previews. Markdown source stays start-aligned.",
   "config.wordWrap": "Wrap long lines in the Markdown source.",

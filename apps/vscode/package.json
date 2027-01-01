@@ -240,6 +240,16 @@
           "default": "",
           "description": "%config.codeFontFamily%"
         },
+        "raasta.outlineLayout": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "floating",
+            "docked"
+          ],
+          "default": "auto",
+          "description": "%config.outlineLayout%"
+        },
         "raasta.preview.showOutline": {
           "type": "boolean",
           "default": false,

@@ -1,7 +1,14 @@
 import type { FeatureFlags, LayoutConfig, Locale } from "@raasta/editor";
 import type { NormalizePersianSetting, ViewChange, ViewSettings } from "./protocol.js";
 
-export const PREVIEW_SETTINGS = ["zoom", "lineSpacing", "fontFamily", "codeFontFamily", "justifyParagraphs"] as const;
+export const PREVIEW_SETTINGS = [
+  "outlineLayout",
+  "zoom",
+  "lineSpacing",
+  "fontFamily",
+  "codeFontFamily",
+  "justifyParagraphs",
+] as const;
 
 export const VIEW_SETTINGS = [
   ...PREVIEW_SETTINGS,
@@ -56,8 +63,10 @@ export function parseViewSettings(get: (name: string) => unknown): ViewSettings 
   };
   const position = text("lineNumberPosition");
   const normalize = text("normalizePersianOnPaste");
+  const layout = text("outlineLayout");
   const digits = text("pasteDigits");
   return {
+    outlineLayout: layout === "floating" || layout === "docked" ? layout : "auto",
     visualOutline: bool("wysiwyg.showOutline", false),
     zoom: number("zoom", 100) / 100,
     lineSpacing: number("lineSpacing", 0.8),

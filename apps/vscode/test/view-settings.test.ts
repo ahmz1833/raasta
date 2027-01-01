@@ -19,6 +19,7 @@ const defaults = () => parseViewSettings(() => undefined);
 describe("view settings", () => {
   it("parses defaults and ignores invalid values from settings.json", () => {
     expect(defaults()).toEqual({
+      outlineLayout: "auto",
       visualOutline: false,
       zoom: 1,
       lineSpacing: 0.8,
@@ -86,6 +87,7 @@ describe("view settings", () => {
       pasteDigits: "persian",
     };
     expect(parseViewSettings((name) => values[name])).toEqual({
+      outlineLayout: "auto",
       visualOutline: true,
       zoom: 1.3,
       lineSpacing: 1.2,

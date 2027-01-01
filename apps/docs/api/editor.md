@@ -117,6 +117,8 @@ const editor = createEditor(element, options);
 
 Set `chrome.outline` to `true` to show headings beside the editor or above it in narrow layouts. For a standalone preview, use `createPreviewOutline`. Load `outlineCss` alongside the renderer styles and give the preview its own container.
 
+Set `chrome.outlineLayout` in the editor or `layout` in the preview to `auto`, `floating` or `docked`. The default `auto` uses the document margin when space allows. Call `outline.setLayout("docked")` to change an open preview.
+
 ```ts
 import { createPreviewOutline } from "@raasta/editor";
 
