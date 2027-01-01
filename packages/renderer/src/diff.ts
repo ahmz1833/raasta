@@ -29,6 +29,7 @@ interface Token {
  */
 const MARK = "dataRstDiff";
 const NOTE = "dataRstDiffNote";
+const STOP = "dataRstDiffStop";
 
 const INLINE = new Set(["a", "abbr", "b", "bdi", "bdo", "br", "cite", "code", "del", "dfn", "em", "i", "img", "input", "ins", "kbd", "mark", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "u", "var", "wbr"]);
 const TEXT_BLOCK = /^(?:p|h[1-6]|dt|figcaption|caption|summary)$/;
@@ -167,6 +168,8 @@ export class TreeDiff {
     const base = side === "old" ? a : b;
     let children: ElementContent[];
     if (base.tagName === "pre") children = this.code(a, b, side);
+    else if (base.tagName === "thead" || base.tagName === "tbody")
+      children = this.tableRows(a.children, b.children, side, base.tagName);
     else if (isInlineBox(a) && isInlineBox(b)) children = this.inline(a.children, b.children, side);
     else children = this.flow(a.children, b.children, side);
     const el: Element = { ...base, properties: { ...base.properties }, children };
@@ -185,6 +188,31 @@ export class TreeDiff {
     return this.match(runs(a), runs(b)).flatMap(([x, y]) =>
       this.pair(x, y, side).flatMap((node) => (isRun(node) ? unwrapRun(node as Element) : [node])),
     );
+  }
+
+  /** Table rows keep matching stop ids across unified and split views so navigation visits each changed row. */
+  private tableRows(
+    a: ElementContent[],
+    b: ElementContent[],
+    side: DiffSide,
+    section: "thead" | "tbody",
+  ): ElementContent[] {
+    let stop = 0;
+    let prev: DiffStatus = "same";
+    const out: ElementContent[] = [];
+    for (const [x, y] of this.match(runs(a), runs(b))) {
+      const status: DiffStatus = !x ? "added" : !y ? "removed" : this.key(x) === this.key(y) ? "same" : "changed";
+      if (status !== "same" && !(status === "added" && prev === "removed")) stop++;
+      prev = status;
+      for (const node of this.pair(x, y, side)) {
+        for (const item of isRun(node) ? unwrapRun(node as Element) : [node]) {
+          if (status !== "same" && isElement(item) && item.tagName === "tr")
+            out.push({ ...item, properties: { ...item.properties, [STOP]: `${section}:${stop}` } });
+          else out.push(item);
+        }
+      }
+    }
+    return out;
   }
 
   private code(a: Element, b: Element, side: DiffSide): ElementContent[] {

@@ -128,7 +128,7 @@ test("unchanged context settings, live updates, and expand/collapse all actions 
   await expect(fold).toHaveCount(0);
   await expect(toggle).toHaveText("Collapse all");
   const currentInView = await view.frame.locator(".rst-diff").evaluate((dom) => {
-    const active = dom.querySelector("[data-current]")!.getBoundingClientRect();
+    const active = dom.querySelector(".rst-content [data-current]")!.getBoundingClientRect();
     const bar = dom.querySelector(".rst-diff-bar")!.getBoundingClientRect();
     const box = dom.getBoundingClientRect();
     return active.top >= bar.bottom - 1 && active.bottom <= box.bottom + 1;
@@ -147,6 +147,54 @@ test("unchanged context settings, live updates, and expand/collapse all actions 
   await bench.configure("raasta.diffCollapseUnchanged", false);
   await expect(fold).toHaveCount(0);
   await expect(toggle).toHaveText("Collapse all");
+});
+
+test("table changes navigate row by row, keep added row tint, and show overview markers", async ({ openFolder }) => {
+  const rowsA = Array.from({ length: 30 }, (_, i) => `| Row ${i + 1} | Value ${i + 1} | Note ${i + 1} |`);
+  const rowsB = [...rowsA];
+  rowsB[1] = "| Row 2 | Updated 2 | Note 2 |";
+  rowsB[27] = "| Row 28 | Updated 28 | Note 28 |";
+  rowsB.splice(11, 1); // remove Row 12
+  rowsB.splice(15, 0, "| Added row | New | Even row |");
+  const table = (rows: string[]) => `| Item | Value | Note |\n| --- | --- | --- |\n${rows.join("\n")}\n`;
+
+  const bench = await openFolder({ files: { "a.md": table(rowsA), "b.md": table(rowsB) } });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  const count = view.frame.locator(".rst-diff-count");
+  await expect(count).toHaveText("4 changes");
+
+  // Overview markers reflect all 4 stops and jumping via the last marker scrolls directly to Row 28.
+  const markers = view.frame.locator(".rst-diff-marker");
+  await expect(markers).toHaveCount(4);
+  await markers.last().click();
+  await expect(count).toHaveText("Change 4 of 4");
+  const row28Visible = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const tr = dom.querySelector("tr[data-current]");
+    const bar = dom.querySelector(".rst-diff-bar")!.getBoundingClientRect();
+    const rect = tr!.getBoundingClientRect();
+    const box = dom.getBoundingClientRect();
+    return Boolean(tr?.textContent?.includes("Row 28") && rect.top >= bar.bottom - 1 && rect.bottom <= box.bottom + 1);
+  });
+  expect(row28Visible).toBe(true);
+
+  // Even added row keeps its green background instead of gray zebra striping.
+  const addedDiffersFromStriping = await view.frame.locator(".rst-diff").evaluate((dom) => {
+    const trs = [...dom.querySelectorAll("tbody tr")];
+    const added = dom.querySelector('tbody tr[data-rst-diff="added"]')!;
+    const sameEven = trs.find((tr, i) => i % 2 === 1 && !tr.hasAttribute("data-rst-diff"))!;
+    return getComputedStyle(added).backgroundColor !== getComputedStyle(sameEven).backgroundColor;
+  });
+  expect(addedDiffersFromStriping).toBe(true);
+
+  // Switching to side-by-side keeps all 4 table row stops and navigates to the first change.
+  await view.frame.getByRole("button", { name: "Side by side" }).click();
+  await expect(count).toHaveText("Change 4 of 4");
+  await view.frame.getByRole("button", { name: "Next change" }).click();
+  await expect(count).toHaveText("Change 1 of 4");
+  await expect(view.frame.locator("tr[data-current]").first()).toContainText("Row 2");
 });
 
 test("the tab comes back after a reload", async ({ openFolder }) => {

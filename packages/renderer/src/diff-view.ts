@@ -23,6 +23,8 @@ export interface DiffOptions extends RenderOptions {
   collapsed?: boolean;
   /** A bar with the number of changes, buttons to visit them and a layout switch. Default true. */
   toolbar?: boolean;
+  /** Markers along the scrollbar showing where changes are. Default true. */
+  overview?: boolean;
   /** The reader chose a layout in the toolbar. */
   onLayoutChange?(layout: "unified" | "split"): void;
   /** Show the source. With it, the notice about changes that the page does not show becomes a button. */
@@ -171,8 +173,30 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   content.className = "rst-content";
   const bar = doc.createElement("div");
   bar.className = "rst-diff-bar";
-  dom.append(bar, content);
+  const overview = doc.createElement("div");
+  overview.className = "rst-diff-overview";
+  overview.hidden = true;
+  overview.setAttribute("aria-hidden", "true");
+  const track = doc.createElement("div");
+  track.className = "rst-diff-overview-track";
+  overview.append(track);
+  dom.append(bar, overview, content);
   container.append(dom);
+
+  const Observer = doc.defaultView?.ResizeObserver;
+  let overviewFrame = 0;
+  const scheduleOverview = () => {
+    if (overviewFrame) return;
+    const raf = doc.defaultView?.requestAnimationFrame;
+    if (!raf) return updateOverview();
+    overviewFrame = raf(() => {
+      overviewFrame = 0;
+      updateOverview();
+    });
+  };
+  const observer = Observer ? new Observer(scheduleOverview) : null;
+  observer?.observe(dom);
+  observer?.observe(content);
 
   const layout = () => opts.layout ?? "unified";
   const t = (key: string, count?: number) =>
@@ -267,6 +291,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
       foldedCount = Math.max(0, foldedCount - 1);
       el.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
       renderBar();
+      updateOverview();
     });
     el.className = "rst-diff-fold";
     return el;
@@ -290,11 +315,12 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   function render(stay = false): void {
     if (!input) return;
     const top = dom.scrollTop;
-    const prevCurrent = stay && current >= 0 ? stops()[current] : undefined;
+    const prevCurrent = stay && current >= 0 ? stops()[current]?.target : undefined;
     const anchorOffset = prevCurrent ? prevCurrent.getBoundingClientRect().top - dom.getBoundingClientRect().top : null;
     destroyMounted(mounted);
     mounted = [];
     dom.dataset.layout = layout();
+    dom.dataset.theme = ctx.theme;
     dom.setAttribute("aria-label", ctx.messages["diff.label"]!);
     content.dir = ctx.dir;
     if (ctx.lang) content.lang = ctx.lang;
@@ -366,38 +392,173 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     const list = stops();
     if (!stay || current >= list.length) current = -1;
     const active = current >= 0 ? list[current] : undefined;
-    active?.setAttribute("data-current", "");
+    for (const el of active?.elements ?? []) el.setAttribute("data-current", "");
     if (active && anchorOffset !== null && dom.scrollHeight > dom.clientHeight + 1) {
-      const afterOffset = active.getBoundingClientRect().top - dom.getBoundingClientRect().top;
+      const afterOffset = active.target.getBoundingClientRect().top - dom.getBoundingClientRect().top;
       const targetOffset = anchorOffset >= 0 && anchorOffset <= dom.clientHeight ? anchorOffset : dom.clientHeight / 4;
       dom.scrollTop += afterOffset - targetOffset;
     }
     summary = { changes: list.length, hidden };
     renderBar();
+    updateOverview();
   }
 
-  /** A removed block and the one that replaces it are one stop. */
-  function stops(): HTMLElement[] {
+  interface DiffStop {
+    elements: HTMLElement[];
+    target: HTMLElement;
+  }
+
+  function isTableRow(rowEl: HTMLElement): boolean {
+    const isTable = (el: globalThis.Element | null) =>
+      el?.tagName === "TABLE" || Boolean(el?.classList.contains("rst-table-frame") && el.firstElementChild?.tagName === "TABLE");
+    if (layout() === "split") return [...rowEl.children].some((cell) => isTable(cell.firstElementChild));
+    return isTable(rowEl.firstElementChild);
+  }
+
+  function tableStops(rowEl: HTMLElement): DiffStop[] {
+    const groups = new Map<string, HTMLElement[]>();
+    for (const tr of rowEl.querySelectorAll<HTMLElement>("tr[data-rst-diff-stop]")) {
+      const id = tr.dataset.rstDiffStop!;
+      let list = groups.get(id);
+      if (!list) groups.set(id, (list = []));
+      list.push(tr);
+    }
+    const order = (id: string) => {
+      const [section, index] = id.split(":");
+      return (section === "tbody" ? 1_000_000 : 0) + Number(index);
+    };
+    const side = dom.closest<HTMLElement>("[data-side]")?.dataset.side;
+    return [...groups.entries()]
+      .sort(([a], [b]) => order(a) - order(b))
+      .map(([, elements]) => ({
+        elements,
+        target: side === "modified" ? elements.at(-1)! : elements[0]!,
+      }));
+  }
+
+  /** A removed block and the one that replaces it are one stop; modified tables stop on each changed row. */
+  function stops(): DiffStop[] {
     const status = (el: globalThis.Element | null) => (el as HTMLElement | null)?.dataset.status;
-    return [...content.querySelectorAll<HTMLElement>(":scope > .rst-diff-row:not([data-status='same'])")].filter(
+    const rows = [...content.querySelectorAll<HTMLElement>(":scope > .rst-diff-row:not([data-status='same'])")].filter(
       (el) => !(status(el) === "added" && status(el.previousElementSibling) === "removed"),
     );
+    const out: DiffStop[] = [];
+    for (const rowEl of rows) {
+      if (rowEl.dataset.status === "changed" && isTableRow(rowEl)) {
+        const inner = tableStops(rowEl);
+        if (inner.length) {
+          out.push(...inner);
+          continue;
+        }
+      }
+      out.push({ elements: [rowEl], target: rowEl });
+    }
+    return out;
+  }
+
+  function scrollChangedCellIntoView(el: HTMLElement): void {
+    if (el.tagName !== "TR") return;
+    const table = el.closest("table");
+    if (!table || table.scrollWidth <= table.clientWidth + 1) return;
+    const cell = [...el.children].find(
+      (c): c is HTMLElement => c instanceof HTMLElement && (c.hasAttribute("data-rst-diff") || c.querySelector("[data-rst-diff]") !== null),
+    );
+    if (!cell) return;
+    const tableRect = table.getBoundingClientRect();
+    const cellRect = cell.getBoundingClientRect();
+    if (cellRect.left < tableRect.left || cellRect.right > tableRect.right)
+      table.scrollLeft += cellRect.left - tableRect.left - (table.clientWidth - cellRect.width) / 2;
+  }
+
+  function stopStatus(stop: DiffStop): "added" | "removed" | "changed" {
+    if (stop.target.tagName === "TR") {
+      const marks = stop.elements.map((el) => el.dataset.rstDiff);
+      if (marks.every((m) => m === "added")) return "added";
+      if (marks.every((m) => m === "removed")) return "removed";
+      return "changed";
+    }
+    const status = stop.target.dataset.status;
+    if (status === "removed" && stop.target.nextElementSibling?.getAttribute("data-status") === "added")
+      return "changed";
+    return status === "added" || status === "removed" ? status : "changed";
+  }
+
+  function updateOverviewCurrent(): void {
+    const markers = track.children;
+    for (let i = 0; i < markers.length; i++) {
+      if (i === current) markers[i]!.setAttribute("data-current", "");
+      else markers[i]!.removeAttribute("data-current");
+    }
+  }
+
+  function updateOverview(): void {
+    const list = stops();
+    const scrolls = dom.scrollHeight > dom.clientHeight + 1;
+    if (opts.overview === false || !list.length || !scrolls) {
+      overview.hidden = true;
+      track.replaceChildren();
+      return;
+    }
+    const barHeight = bar.hidden ? 0 : bar.getBoundingClientRect().height;
+    const trackHeight = Math.max(0, dom.clientHeight - barHeight);
+    const total = Math.max(1, dom.scrollHeight - barHeight);
+    if (trackHeight <= 0) {
+      overview.hidden = true;
+      return;
+    }
+    overview.hidden = false;
+    overview.style.setProperty("--_overview-top", `${barHeight}px`);
+    overview.style.setProperty("--_overview-height", `${trackHeight}px`);
+    const origin = dom.getBoundingClientRect().top - dom.scrollTop + barHeight;
+    const markers = doc.createDocumentFragment();
+    for (let i = 0; i < list.length; i++) {
+      const stop = list[i]!;
+      const rect = stop.target.getBoundingClientRect();
+      const top = Math.max(0, rect.top - origin);
+      const height = Math.max(4, Math.round((rect.height / total) * trackHeight));
+      const y = Math.min(Math.round((top / total) * trackHeight), Math.max(0, trackHeight - height));
+      const marker = doc.createElement("button");
+      marker.type = "button";
+      marker.tabIndex = -1;
+      marker.className = "rst-diff-marker";
+      marker.dataset.status = stopStatus(stop);
+      if (i === current) marker.setAttribute("data-current", "");
+      marker.style.top = `${y}px`;
+      marker.style.height = `${height}px`;
+      marker.addEventListener("click", () => jumpTo(i));
+      markers.append(marker);
+    }
+    track.replaceChildren(markers);
+  }
+
+  function jumpTo(index: number): number {
+    const list = stops();
+    if (!list.length) return 0;
+    for (const el of list[current]?.elements ?? []) el.removeAttribute("data-current");
+    current = ((index % list.length) + list.length) % list.length;
+    const stop = list[current]!;
+    for (const el of stop.elements) el.setAttribute("data-current", "");
+    const el = stop.target;
+    const barHeight = bar.hidden ? 0 : bar.getBoundingClientRect().height;
+    // Without a height of its own the view does not scroll, but the page around it may.
+    const scrolls = dom.scrollHeight > dom.clientHeight + 1;
+    if (scrolls) {
+      const offset = el.getBoundingClientRect().top - dom.getBoundingClientRect().top;
+      const margin = Math.max((dom.clientHeight - barHeight) / 4, 16);
+      dom.scrollTop += offset - barHeight - margin;
+    } else {
+      el.scrollIntoView?.({ block: el.offsetHeight > doc.documentElement.clientHeight / 2 ? "start" : "center" });
+    }
+    scrollChangedCellIntoView(el);
+    renderBar();
+    updateOverviewCurrent();
+    return current + 1;
   }
 
   function visit(step: 1 | -1): number {
     const list = stops();
     if (!list.length) return 0;
-    list[current]?.removeAttribute("data-current");
-    current = current < 0 ? (step > 0 ? 0 : list.length - 1) : (current + step + list.length) % list.length;
-    const el = list[current]!;
-    el.setAttribute("data-current", "");
-    const offset = el.getBoundingClientRect().top - dom.getBoundingClientRect().top;
-    dom.scrollTop += offset - dom.clientHeight / 4;
-    // Without a height of its own the view does not scroll, but the page around it may.
-    const scrolls = dom.scrollHeight > dom.clientHeight + 1;
-    el.scrollIntoView?.({ block: scrolls ? "nearest" : el.offsetHeight > doc.documentElement.clientHeight / 2 ? "start" : "center" });
-    renderBar();
-    return current + 1;
+    return jumpTo(current < 0 ? (step > 0 ? 0 : list.length - 1) : current + step);
   }
 
   return {
@@ -424,6 +585,8 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     expandAll,
     collapseAll,
     destroy() {
+      observer?.disconnect();
+      if (overviewFrame) doc.defaultView?.cancelAnimationFrame?.(overviewFrame);
       destroyMounted(mounted);
       dom.remove();
     },

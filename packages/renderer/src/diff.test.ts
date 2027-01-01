@@ -300,6 +300,87 @@ describe("createDiff", () => {
     host.remove();
   });
 
+  it("targets changed, added, removed, and replaced rows inside a table in both layouts", () => {
+    const original = [
+      "| Item | Status | Notes |",
+      "| --- | --- | --- |",
+      "| Row 1 | Same | Keep 1 |",
+      "| Row 2 | Old | Keep 2 |",
+      "| Row 3 | Same | Keep 3 |",
+      "| Row 4 | Drop | Gone 4 |",
+      "| Row 5 | Same | Keep 5 |",
+      "| Row 6 | OldX | Alpha |",
+      "| Row 7 | Same | Keep 7 |",
+      "| Row 8 | Same | |",
+    ].join("\n");
+    const modified = [
+      "| Item | Status | Notes |",
+      "| --- | --- | --- |",
+      "| Row 1 | Same | Keep 1 |",
+      "| Row 2 | New | Keep 2 |",
+      "| Row 3 | Same | Keep 3 |",
+      "| Row 5 | Same | Keep 5 |",
+      "| Completely | Different | Replacement |",
+      "| Row 7 | Same | Keep 7 |",
+      "| Row 7b | Added | Extra |",
+      "| Row 8 | Same | Filled |",
+    ].join("\n");
+
+    for (const layout of ["unified", "split"] as const) {
+      const view = mount(original, modified, { layout });
+      expect(view.summary, layout).toEqual({ changes: 5, hidden: 0 });
+      const activeText = () => [...view.dom.querySelectorAll("tr[data-current]")].map((tr) => tr.textContent).join(" | ");
+
+      expect(view.previous(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+      expect(view.next(), layout).toBe(1);
+      expect(activeText(), layout).toContain("Row 2");
+      expect(view.next(), layout).toBe(2);
+      expect(activeText(), layout).toContain("Row 4");
+      expect(view.next(), layout).toBe(3);
+      expect(activeText(), layout).toContain("Row 6");
+      expect(activeText(), layout).toContain("Completely");
+      expect(view.next(), layout).toBe(4);
+      expect(activeText(), layout).toContain("Row 7b");
+      expect(view.next(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+      expect(view.next(), layout).toBe(1);
+      expect(view.previous(), layout).toBe(5);
+      expect(activeText(), layout).toContain("Row 8");
+    }
+
+    const view = mount(original, modified, { layout: "unified" });
+    expect([view.next(), view.next(), view.next()]).toEqual([1, 2, 3]);
+    view.setOptions({ layout: "split" });
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 5");
+    expect([...view.dom.querySelectorAll("tr[data-current]")].map((tr) => tr.textContent).join(" | ")).toContain("Row 6");
+  });
+
+  it("shows clickable overview markers when scrollable and reflects theme on the root", () => {
+    const view = createDiff(document.createElement("div"), { ...OPTIONS, theme: "light", context: false });
+    Object.defineProperties(view.dom, {
+      clientHeight: { value: 300, configurable: true },
+      scrollHeight: { value: 1200, configurable: true },
+    });
+    view.update({
+      original: "Removed block\n\nsame 1\n\nold word here",
+      modified: "same 1\n\nnew word here\n\nAdded block",
+    });
+    expect(view.dom.dataset.theme).toBe("light");
+    const overview = view.dom.querySelector<HTMLElement>(".rst-diff-overview")!;
+    expect(overview.hidden).toBe(false);
+    const markers = [...overview.querySelectorAll<HTMLElement>(".rst-diff-marker")];
+    expect(markers.map((m) => m.dataset.status)).toEqual(["removed", "changed", "added"]);
+
+    markers[2]!.click();
+    expect(view.dom.querySelector(".rst-diff-count")!.textContent).toBe("Change 3 of 3");
+    expect(markers[2]!.hasAttribute("data-current")).toBe(true);
+
+    view.setOptions({ theme: "dark", overview: false });
+    expect(view.dom.dataset.theme).toBe("dark");
+    expect(overview.hidden).toBe(true);
+  });
+
   it("counts and visits changes, in a circle", () => {
     const view = mount("one two three\n\nsame\n\nremoved text", "one 2 three\n\nsame\n\ncompletely other");
     expect(view.summary).toEqual({ changes: 2, hidden: 0 });
