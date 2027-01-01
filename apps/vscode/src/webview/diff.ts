@@ -20,6 +20,7 @@ let diff: DiffHandle | null = null;
 let justified = false;
 /** Set when another page shows the other half. */
 let sync: ScrollSync | null = null;
+let lastCollapseUnchanged = true;
 const notice = document.createElement("p");
 notice.className = "raasta-notice";
 notice.setAttribute("role", "status");
@@ -65,11 +66,12 @@ function start(init: DiffInitMessage): void {
     href.startsWith("#") ? scrollToAnchor(diff!.dom, href) : post({ type: "openLink", href }),
   );
   justified = init.view.justifyParagraphs;
+  lastCollapseUnchanged = init.context.collapseUnchanged;
   const created = createDiff(root, {
     ...renderOptions(init),
     layout: init.layout,
     // A fold opened in one half would leave the other half behind.
-    ...(init.side && { context: false }),
+    ...(init.side ? { context: false } : { context: init.context.context, collapsed: init.context.collapseUnchanged }),
     onLayoutChange: (layout) => post({ type: "layout", layout }),
     onShowSource: () => post({ type: "showSource" }),
   });
@@ -106,6 +108,16 @@ window.addEventListener("message", ({ data }: MessageEvent<DiffMessage>) => {
       return sync?.scrollTo(data.position);
     case "layout":
       return diff.dom.dataset.layout === data.layout ? undefined : diff.setOptions({ layout: data.layout });
+    case "diffContext": {
+      const changed = data.collapseUnchanged !== lastCollapseUnchanged;
+      lastCollapseUnchanged = data.collapseUnchanged;
+      return diff.setOptions({
+        context: data.context,
+        ...(changed && { collapsed: data.collapseUnchanged }),
+      });
+    }
+    case "foldAll":
+      return data.action === "expand" ? diff.expandAll() : diff.collapseAll();
   }
 });
 

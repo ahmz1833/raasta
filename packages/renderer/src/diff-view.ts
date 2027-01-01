@@ -19,6 +19,8 @@ export interface DiffOptions extends RenderOptions {
   layout?: "unified" | "split";
   /** Unchanged blocks to keep around each change. The rest is folded. `false` shows everything. Default 2. */
   context?: number | false;
+  /** Whether unchanged sections start collapsed when `context` is not `false`. Default true. */
+  collapsed?: boolean;
   /** A bar with the number of changes, buttons to visit them and a layout switch. Default true. */
   toolbar?: boolean;
   /** The reader chose a layout in the toolbar. */
@@ -42,6 +44,10 @@ export interface DiffHandle {
   /** Scroll to the next change and return its number, starting at 1, or 0 when there is none. */
   next(): number;
   previous(): number;
+  /** Expand all collapsed unchanged sections. */
+  expandAll(): void;
+  /** Collapse all unchanged sections outside the configured context. */
+  collapseAll(): void;
   destroy(): void;
 }
 
@@ -153,6 +159,9 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
   let current = -1;
   /** Folds that the reader opened, which stay open while the document changes. */
   const opened = new Set<string>();
+  let expandAllActive = opts.collapsed === false;
+  let foldableCount = 0;
+  let foldedCount = 0;
 
   const dom = doc.createElement("div");
   dom.className = "rst-diff";
@@ -201,6 +210,17 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     steps.className = "rst-diff-steps";
     steps.append(button("↑", t("diff.previous"), () => visit(-1)), button("↓", t("diff.next"), () => visit(1)));
     for (const el of steps.children) (el as HTMLButtonElement).disabled = !changes;
+    parts.push(steps);
+    if (foldableCount > 0) {
+      const expand = foldedCount > 0;
+      const toggle = button(
+        t(expand ? "diff.expandAll" : "diff.collapseAll"),
+        t(expand ? "diff.expandAllLabel" : "diff.collapseAllLabel"),
+        () => (expand ? expandAll() : collapseAll()),
+      );
+      toggle.className = "rst-diff-fold-toggle";
+      parts.push(toggle);
+    }
     const layouts = doc.createElement("span");
     layouts.className = "rst-diff-layouts";
     for (const name of ["unified", "split"] as const) {
@@ -214,7 +234,7 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
       el.ariaPressed = String(layout() === name);
       layouts.append(el);
     }
-    parts.push(steps, layouts);
+    parts.push(layouts);
     // Keep the focus of a reader who steps through the changes with the keyboard.
     const focused = [...bar.querySelectorAll("button")].indexOf(doc.activeElement as HTMLButtonElement);
     bar.replaceChildren(...parts);
@@ -228,13 +248,34 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     return fragment;
   }
 
-  function fold(rows: DiffRow[]): HTMLElement {
+  function resolvedContext(): number | false {
+    if (opts.context === false) return false;
+    return Math.max(0, Math.floor(typeof opts.context === "number" && Number.isFinite(opts.context) ? opts.context : 2));
+  }
+
+  function fold(rows: DiffRow[], foldKey: string): HTMLElement {
     const el = button(t("diff.unchanged", rows.length), "", () => {
-      opened.add(result!.diff.key(rows[0]!.new!));
+      opened.add(foldKey);
+      foldedCount = Math.max(0, foldedCount - 1);
       el.replaceWith(build(rows.map((row) => rowTree(result!, row, layout()))));
+      renderBar();
     });
     el.className = "rst-diff-fold";
     return el;
+  }
+
+  function expandAll(): void {
+    if (resolvedContext() === false || !foldableCount) return;
+    expandAllActive = true;
+    opened.clear();
+    render(true);
+  }
+
+  function collapseAll(): void {
+    if (resolvedContext() === false || !foldableCount) return;
+    expandAllActive = false;
+    opened.clear();
+    render(true);
   }
 
   /** `stay` keeps the reader at the current change, for when the documents are the same as before. */
@@ -249,20 +290,34 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     if (ctx.lang) content.lang = ctx.lang;
     result = compare(input, ctx, "dom");
     const { rows, diff, hidden } = result;
+    const seen = new Map<string, number>();
+    const rowKeys = rows.map((row) => {
+      if (!row.new) return "";
+      const key = diff.key(row.new);
+      const count = seen.get(key) ?? 0;
+      seen.set(key, count + 1);
+      return `${key}\u0000${count}`;
+    });
     const out = doc.createDocumentFragment();
     if (layout() === "split") out.append(build([heads(ctx)]));
-    const context = opts.context ?? 2;
+    const context = resolvedContext();
+    foldableCount = 0;
+    foldedCount = 0;
     for (let i = 0; i < rows.length; ) {
       let end = i;
       while (end < rows.length && rows[end]!.status === "same") end++;
       const from = i ? i + Number(context) : 0;
       const to = end < rows.length ? end - Number(context) : end;
+      const foldKey = from < rows.length ? rowKeys[from]! : "";
       // A fold that hides a single block saves no space.
-      const folds = context !== false && to - from > 1 && !opened.has(diff.key(rows[from]!.new!));
+      const foldable = context !== false && to - from > 1;
+      if (foldable) foldableCount++;
+      const folds = foldable && !expandAllActive && !opened.has(foldKey);
       const show = (a: number, b: number) => b > a && out.append(build(rows.slice(a, b).map((row) => rowTree(result!, row, layout()))));
       if (folds) {
+        foldedCount++;
         show(i, from);
-        out.append(fold(rows.slice(from, to)));
+        out.append(fold(rows.slice(from, to), foldKey));
         show(to, end);
       } else show(i, end);
       for (i = end; i < rows.length && rows[i]!.status !== "same"; i++) show(i, i + 1);
@@ -318,11 +373,17 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
     },
     setOptions(next) {
       opts = { ...opts, ...next };
+      if ("collapsed" in next) {
+        expandAllActive = opts.collapsed === false;
+        opened.clear();
+      }
       ctx = resolveRenderContext(contextOf(opts));
       render(true);
     },
     next: () => visit(1),
     previous: () => visit(-1),
+    expandAll,
+    collapseAll,
     destroy() {
       destroyMounted(mounted);
       dom.remove();

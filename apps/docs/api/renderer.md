@@ -66,20 +66,22 @@ They take the [options above](#options) and these:
 | ---------------- | ----------- | ------------------------------------------------------------------ |
 | `layout`         | `"unified"` | One page, or `"split"` for side by side                            |
 | `context`        | `2`         | Unchanged blocks kept around a change. `false` folds nothing       |
-| `toolbar`        | `true`      | Counter, next and previous buttons, and a layout switch            |
+| `collapsed`      | `true`      | Whether unchanged sections start collapsed                         |
+| `toolbar`        | `true`      | Counter, next and previous buttons, fold toggle, and layout switch |
 | `onLayoutChange` | none        | Called when the reader switches the layout                         |
 | `onShowSource`   | none        | Called when the reader asks for changes that the page doesn't show |
 
 `renderDiffToHtml` uses only `layout`, because its HTML has no scripts.
 
-| Member                 | Description                                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| `dom`                  | The element of the view                                                                               |
-| `summary`              | `changes` counts the changed places. `hidden` counts changes only in the source, such as front matter |
-| `update(input)`        | Compare other text                                                                                    |
-| `setOptions(options)`  | Change the options                                                                                    |
-| `next()`, `previous()` | Go to another change and return its number, or 0                                                      |
-| `destroy()`            | Remove the view                                                                                       |
+| Member                         | Description                                                                                           |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `dom`                          | The element of the view                                                                               |
+| `summary`                      | `changes` counts the changed places. `hidden` counts changes only in the source, such as front matter |
+| `update(input)`                | Compare other text                                                                                    |
+| `setOptions(options)`          | Change the options                                                                                    |
+| `next()`, `previous()`         | Go to another change and return its number, or 0                                                      |
+| `expandAll()`, `collapseAll()` | Expand or collapse all unchanged sections                                                             |
+| `destroy()`                    | Remove the view                                                                                       |
 
 Give the element a height, such as `height: 80vh` on `diff.dom`, to keep the toolbar in view. Without one, the view is as tall as its text and the page scrolls.
 

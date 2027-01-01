@@ -53,6 +53,11 @@ export interface PreviewInitMessage extends PageBases {
 }
 
 export type DiffLayout = "unified" | "split";
+/** How unchanged blocks around changes are shown in the Changes view. */
+export interface DiffContextSettings {
+  context: number;
+  collapseUnchanged: boolean;
+}
 /** The half of a diff that a page shows when VS Code gives each version a page of its own. */
 export type DiffSide = "original" | "modified";
 
@@ -74,6 +79,7 @@ export interface DiffInitMessage extends PageBases {
   locale: Locale;
   view: ViewSettings;
   layout: DiffLayout;
+  context: DiffContextSettings;
   /** Unset when the page shows both versions. */
   side?: DiffSide | undefined;
 }
@@ -117,7 +123,13 @@ type LookMessage = { type: "locale"; locale: Locale } | { type: "view"; view: Vi
 export type PreviewMessage = PreviewInitMessage | LookMessage | AnchorMessage | { type: "text"; text: string };
 
 export type DiffMessage =
-  DiffInitMessage | LookMessage | DiffContent | ScrollMessage | { type: "layout"; layout: DiffLayout };
+  | DiffInitMessage
+  | LookMessage
+  | DiffContent
+  | ScrollMessage
+  | { type: "layout"; layout: DiffLayout }
+  | ({ type: "diffContext" } & DiffContextSettings)
+  | { type: "foldAll"; action: "expand" | "collapse" };
 
 export type HostMessage =
   | InitMessage

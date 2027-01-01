@@ -100,6 +100,46 @@ test("the layout is saved, keys visit the changes, and hidden ones lead to the t
   await expect.poll(() => bench.tab()).toBe("text diff");
 });
 
+test("unchanged context settings, live updates, and expand/collapse all actions work", async ({ openFolder }) => {
+  const middle = Array.from({ length: 8 }, (_, i) => `Unchanged block ${i + 1}`).join("\n\n");
+  const doc = (n: number) => `First ${n}\n\n${middle}\n\nLast ${n}\n`;
+  const bench = await openFolder({
+    files: { "a.md": doc(1), "b.md": doc(2) },
+    settings: { "raasta.diffContext": 2, "raasta.diffCollapseUnchanged": true },
+  });
+  await compare(bench, "a.md", "b.md");
+  await bench.command("raasta.showChanges");
+  const view = await changes(bench);
+
+  const fold = view.frame.locator(".rst-diff-fold");
+  const toggle = view.frame.locator(".rst-diff-fold-toggle");
+  await expect(fold).toHaveCount(1);
+  await expect(fold).toHaveText("4 unchanged blocks");
+  await expect(toggle).toHaveText("Expand all");
+
+  // Changing diffContext updates the open diff live without reopening.
+  await bench.configure("raasta.diffContext", 1);
+  await expect(fold).toHaveText("6 unchanged blocks");
+
+  // Toolbar toggle expands and collapses all unchanged sections.
+  await toggle.click();
+  await expect(fold).toHaveCount(0);
+  await expect(toggle).toHaveText("Collapse all");
+  await toggle.click();
+  await expect(fold).toHaveCount(1);
+
+  // Command Palette commands also expand and collapse all unchanged sections.
+  await bench.command("raasta.expandAllUnchanged");
+  await expect(fold).toHaveCount(0);
+  await bench.command("raasta.collapseAllUnchanged");
+  await expect(fold).toHaveCount(1);
+
+  // Disabling automatic collapse expands the open diff live.
+  await bench.configure("raasta.diffCollapseUnchanged", false);
+  await expect(fold).toHaveCount(0);
+  await expect(toggle).toHaveText("Collapse all");
+});
+
 test("the tab comes back after a reload", async ({ openFolder }) => {
   const bench = await openFolder({ files: { "a.md": "one\n", "b.md": "two\n" } });
   await compare(bench, "a.md", "b.md");

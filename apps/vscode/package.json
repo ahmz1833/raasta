@@ -110,6 +110,18 @@
         "title": "%command.showTextDiff%",
         "category": "Raasta",
         "icon": "$(diff)"
+      },
+      {
+        "command": "raasta.expandAllUnchanged",
+        "title": "%command.expandAllUnchanged%",
+        "category": "Raasta",
+        "icon": "$(unfold)"
+      },
+      {
+        "command": "raasta.collapseAllUnchanged",
+        "title": "%command.collapseAllUnchanged%",
+        "category": "Raasta",
+        "icon": "$(fold)"
       }
     ],
     "menus": {
@@ -154,6 +166,14 @@
         },
         {
           "command": "raasta.showTextDiff",
+          "when": "activeWebviewPanelId == raasta.diff"
+        },
+        {
+          "command": "raasta.expandAllUnchanged",
+          "when": "activeWebviewPanelId == raasta.diff"
+        },
+        {
+          "command": "raasta.collapseAllUnchanged",
           "when": "activeWebviewPanelId == raasta.diff"
         }
       ]
@@ -327,6 +347,18 @@
           ],
           "default": "unified",
           "description": "%config.diffLayout%"
+        },
+        "raasta.diffCollapseUnchanged": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.diffCollapseUnchanged%"
+        },
+        "raasta.diffContext": {
+          "type": "integer",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 50,
+          "description": "%config.diffContext%"
         }
       }
     }

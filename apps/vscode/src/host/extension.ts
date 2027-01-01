@@ -40,6 +40,8 @@ export function activate(context: vscode.ExtensionContext): void {
       diffs.show(activeTab()?.input, uri ?? fileOf(activeTab())),
     ),
     vscode.commands.registerCommand("raasta.showTextDiff", () => diffs.showText()),
+    vscode.commands.registerCommand("raasta.expandAllUnchanged", () => diffs.foldAll("expand")),
+    vscode.commands.registerCommand("raasta.collapseAllUnchanged", () => diffs.foldAll("collapse")),
     // The editor has its own find box, which can also replace.
     vscode.window.registerCustomEditorProvider(
       VIEW_TYPE,

@@ -50,16 +50,18 @@ The view is read-only. Images always come from your current files, so a replaced
 
 ## Settings
 
-| Setting                     | Values                                | Meaning                                      |
-| --------------------------- | ------------------------------------- | -------------------------------------------- |
-| `raasta.startMode`          | `split` (default), `visual`, `source` | Mode in which a file opens                   |
-| `raasta.zoom`               | `50` to `200`, default `100`          | Text size in percent of the editor font size |
-| `raasta.lineSpacing`        | `0.7` to `1.5`, default `0.8`         | Line height and space between blocks         |
-| `raasta.fontFamily`         | Font names                            | Fonts for the document                       |
-| `raasta.codeFontFamily`     | Font names                            | Fonts for code and Markdown source           |
-| `raasta.lineNumberPosition` | `auto` (default), `left`, `right`     | Side of the line numbers                     |
-| `raasta.diffLayout`         | `unified` (default), `split`          | Changes on one page or side by side          |
-| `raasta.interfaceLanguage`  | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages  |
+| Setting                        | Values                                | Meaning                                            |
+| ------------------------------ | ------------------------------------- | -------------------------------------------------- |
+| `raasta.startMode`             | `split` (default), `visual`, `source` | Mode in which a file opens                         |
+| `raasta.zoom`                  | `50` to `200`, default `100`          | Text size in percent of the editor font size       |
+| `raasta.lineSpacing`           | `0.7` to `1.5`, default `0.8`         | Line height and space between blocks               |
+| `raasta.fontFamily`            | Font names                            | Fonts for the document                             |
+| `raasta.codeFontFamily`        | Font names                            | Fonts for code and Markdown source                 |
+| `raasta.lineNumberPosition`    | `auto` (default), `left`, `right`     | Side of the line numbers                           |
+| `raasta.diffLayout`            | `unified` (default), `split`          | Changes on one page or side by side                |
+| `raasta.diffCollapseUnchanged` | `true` (default), `false`             | Automatically collapse unchanged sections          |
+| `raasta.diffContext`           | `0` to `50`, default `2`              | Unchanged blocks kept before and after each change |
+| `raasta.interfaceLanguage`     | `auto` (default), `en`, `fa`          | Language of the toolbar, menus and messages        |
 
 You can also change zoom, line spacing and the line number side under **View options** in the toolbar. Raasta saves your choice in these settings. Persian letters that your font lacks use Vazirmatn. Don't end the list with a generic name such as `serif`, because the system may then pick another Persian font.
 
