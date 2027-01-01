@@ -1,3 +1,4 @@
+import { MERMAID_STYLES, type MermaidStyle } from "@raasta/renderer";
 import { translations } from "./i18n";
 import {
   createContext,
@@ -27,6 +28,7 @@ import s from "./Settings.module.css";
 type LayoutDirection = "ltr" | "rtl";
 export const Preferences = createContext({
   dark: false,
+  mermaidStyle: "default" as MermaidStyle,
   icon: import.meta.env.BASE_URL + "mark.svg",
   dir: "ltr" as LayoutDirection,
   openSettings: () => {},
@@ -79,12 +81,17 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
   const copy = translations[lang].settings;
   const theme = useTheme(lang);
   const fonts = useFonts(lang);
+  const [mermaidStyle, setMermaidStyle] = useState<MermaidStyle>(() => {
+    const stored = preference("mermaidStyle");
+    return MERMAID_STYLES.find((style) => style === stored) ?? "default";
+  });
   const [direction, setDirection] = useState(() => preference("direction") || "auto");
   const dir: LayoutDirection = direction === "ltr" || direction === "rtl" ? direction : lang === "fa" ? "rtl" : "ltr";
   const [open, setOpen] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
   const langId = useId();
   const dirId = useId();
+  const diagramId = useId();
 
   useLayoutEffect(() => {
     const root = document.documentElement;
@@ -110,10 +117,11 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
     try {
       localStorage.setItem("language", lang);
       localStorage.setItem("direction", direction);
+      localStorage.setItem("mermaidStyle", mermaidStyle);
     } catch {
       /* Keep preferences in memory. */
     }
-  }, [lang, direction, t]);
+  }, [lang, direction, mermaidStyle, t]);
 
   const openSettings = useCallback(() => {
     const active = document.activeElement;
@@ -129,8 +137,8 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
   }, [theme.icon, theme.accent]);
 
   const preferences = useMemo(
-    () => ({ dark: theme.dark, icon: theme.icon, dir, openSettings }),
-    [theme.dark, theme.icon, dir, openSettings],
+    () => ({ dark: theme.dark, icon: theme.icon, dir, mermaidStyle, openSettings }),
+    [theme.dark, theme.icon, dir, mermaidStyle, openSettings],
   );
 
   return (
@@ -224,6 +232,23 @@ function Appearance({ children, setLang }: { children: ReactNode; setLang: (v: L
 
                   <TabsContent value="appearance" className={`${s.settingsTabPanel} pt-1`}>
                     {theme.panel}
+                    <div className="mt-4 grid gap-1.5">
+                      <Label htmlFor={diagramId} className="text-xs font-medium text-muted-foreground">
+                        {t("Mermaid style")}
+                      </Label>
+                      <Select value={mermaidStyle} onValueChange={(v) => setMermaidStyle(v as MermaidStyle)}>
+                        <SelectTrigger id={diagramId} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {MERMAID_STYLES.map((style) => (
+                            <SelectItem key={style} value={style}>
+                              {copy.mermaidStyles[style]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </TabsContent>
 
                   <TabsContent value="fonts" className={`${s.settingsTabPanel} pt-1`}>

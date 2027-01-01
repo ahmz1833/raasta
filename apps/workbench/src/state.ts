@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE } from "@raasta/core";
+import { DEFAULT_LOCALE, MERMAID_STYLES } from "@raasta/core";
 import type {
   ChromeConfig,
   DocumentFormat,
@@ -27,6 +27,7 @@ export interface WorkbenchState {
   height: HeightSetting;
   locale: Locale;
   theme: ThemeName;
+  mermaidStyle: (typeof MERMAID_STYLES)[number];
   dir: TextDirection | undefined;
   font: FontSetting;
   palette: PaletteSetting;
@@ -90,6 +91,7 @@ const DEFAULTS: WorkbenchState = {
   height: "auto",
   locale: DEFAULT_LOCALE,
   theme: "light",
+  mermaidStyle: "default",
   dir: undefined,
   font: "vazirmatn",
   palette: "default",
@@ -127,6 +129,7 @@ export function readState(search = location.search): WorkbenchState {
   if (locale === "fa" || locale === "en") s.locale = locale;
   const theme = p.get("theme");
   if (theme === "light" || theme === "dark" || theme === "auto") s.theme = theme;
+  s.mermaidStyle = MERMAID_STYLES.find((style) => style === p.get("mermaidStyle")) ?? s.mermaidStyle;
   const dir = p.get("dir");
   if (dir === "rtl" || dir === "ltr") s.dir = dir;
   if (p.get("font") === "system") s.font = "system";
@@ -168,6 +171,7 @@ export function writeState(s: WorkbenchState): void {
   put("height", s.height, DEFAULTS.height);
   put("locale", s.locale, DEFAULTS.locale);
   put("theme", s.theme, DEFAULTS.theme);
+  put("mermaidStyle", s.mermaidStyle, DEFAULTS.mermaidStyle);
   put("dir", s.dir);
   put("font", s.font, DEFAULTS.font);
   put("palette", s.palette, DEFAULTS.palette);

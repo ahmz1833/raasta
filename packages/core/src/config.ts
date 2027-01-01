@@ -169,6 +169,7 @@ export function resolveOptions(options: EditorOptions = {}): ResolvedEditorOptio
     placeholder: options.placeholder ?? "",
     readOnly: options.readOnly ?? false,
     theme: options.theme ?? "auto",
+    mermaidStyle: options.mermaidStyle ?? "default",
     className: [top.className, ...layers.slice(0, -1).map((l) => l.className), options.className]
       .filter(Boolean)
       .join(" "),

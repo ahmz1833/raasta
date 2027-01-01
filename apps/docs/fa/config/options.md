@@ -18,6 +18,7 @@
 | `placeholder`     | راهنمای آماده        | متنی که در سند خالی نمایش داده می‌شود                                                        |
 | `readOnly`        | `false`              | نمایش سند بدون امکان ویرایش                                                                  |
 | `theme`           | `"auto"`             | `"light"`، `"dark"` یا `"auto"` برای پیروی از سیستم                                          |
+| `mermaidStyle`    | `"default"`          | سبک نمودارهای Mermaid                                                                        |
 | `className`       |                      | کلاس CSS اضافه برای المان ویرایشگر                                                           |
 | `components`      | `[]`                 | [کامپوننت‌های MDX](/fa/integrate/components) مجاز در سند                                     |
 | `assets`          |                      | [آپلود و انتخاب فایل](/fa/integrate/assets) در برنامهٔ شما                                    |

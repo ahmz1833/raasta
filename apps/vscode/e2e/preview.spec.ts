@@ -318,6 +318,20 @@ test("links scroll to a heading of another file, just opened or open already", a
   await expect.poll(() => topOf(a, "Part 40")).toBeLessThan(40);
 });
 
+test("the diagram style follows VS Code settings without editing the document", async ({ openFolder }) => {
+  const files = { "a.md": "```mermaid\nflowchart LR\n A[Start] --> B[Finish]\n```\n" };
+  const bench = await openFolder({ files, settings: { "raasta.mermaidStyle": "classic" } });
+  const view = await openPreview(bench, "a.md");
+  const svg = view.frame.locator(".rst-mermaid svg");
+  await expect(svg).toContainText("Finish");
+  const background = () => svg.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"));
+  const classic = await background();
+  await bench.configure("raasta.mermaidStyle", "neo");
+  await expect.poll(background).not.toBe(classic);
+  await bench.configure("raasta.mermaidStyle", "classic");
+  await expect.poll(background).toBe(classic);
+});
+
 test("images from the workspace and diagrams show", async ({ openFolder }) => {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="7" height="7"/>';
   const files = { "docs/a.md": "![x](../img/a%20b.svg)\n\n```mermaid\ngraph TD; A-->B\n```\n", "img/a b.svg": svg };

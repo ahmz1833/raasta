@@ -10,11 +10,10 @@ import {
 } from "@codemirror/view";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { syntaxHighlighting, bracketMatching } from "@codemirror/language";
-import { classHighlighter } from "@lezer/highlight";
 import { javascript } from "@codemirror/lang-javascript";
 import { html } from "@codemirror/lang-html";
 import { markdown } from "@codemirror/lang-markdown";
-import { FENCE_LANGUAGES, fenceLanguage } from "@raasta/core/code";
+import { codeHighlighter, FENCE_LANGUAGES, fenceLanguage } from "@raasta/core/code";
 import { createCodeCopyButton, mountMermaidDiagram, renderToDom } from "@raasta/renderer";
 import { exitCode } from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
@@ -175,7 +174,7 @@ export class CodeIslandView implements NodeView {
           cmKeymap.of([...this.islandKeys(), ...(this.kind === "code" ? [indentWithTab] : []), ...defaultKeymap]),
           islandTheme,
           findHighlights,
-          syntaxHighlighting(classHighlighter),
+          syntaxHighlighting(codeHighlighter),
           bracketMatching(),
           this.language.of(languageFor(node)),
           this.kind === "code" ? [] : CMView.lineWrapping,
@@ -410,6 +409,7 @@ export class CodeIslandView implements NodeView {
     this.previewTimer = setTimeout(() => {
       this.cancelRender = mountMermaidDiagram(preview, code, {
         theme: this.resolvedTheme(),
+        mermaidStyle: this.pctx.getOptions().mermaidStyle,
         styleNonce: this.pctx.getOptions().styleNonce,
         errorMessage: t("mermaid.error"),
         loadingMessage: t("mermaid.loading"),

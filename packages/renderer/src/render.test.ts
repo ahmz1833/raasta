@@ -273,6 +273,26 @@ describe("content handling", () => {
     expect(html).toContain('src="https://cdn.example/a.png"');
   });
 
+  it("uses an explicit syntax palette and otherwise inherits the host color scheme", () => {
+    const src = "```js\nconst id = 12\n```";
+    const scheme = (options?: RenderOptions) =>
+      page(src, options).querySelector("pre code")?.getAttribute("data-rst-scheme");
+    expect(scheme()).toBeNull();
+    expect(scheme({ theme: "dark" })).toBe("dark");
+    expect(scheme({ theme: "light" })).toBe("light");
+  });
+
+  it("highlights attached fence metadata without passing it through as CSS", () => {
+    const src = ["```ts{1}", "const value = client.fetch(user.id) ?? null;", "```"].join("\n");
+    for (const root of [page(src), renderToDom(src)]) {
+      const code = root.querySelector("code.language-ts");
+      expect(code?.querySelector(".tok-function")?.textContent).toBe("fetch");
+      expect(code?.querySelector(".tok-propertyName")?.textContent).toBe("id");
+      expect(code?.querySelector(".tok-null")?.textContent).toBe("null");
+      expect(code?.textContent).toBe("const value = client.fetch(user.id) ?? null;\n");
+    }
+  });
+
   it("highlights known fenced code after sanitization without interpreting its contents", () => {
     const text = '# می‌روم\nprint("</code><img src=x onerror=alert(1)>")';
     const src = ["```PY title=test", text, "```"].join("\n");

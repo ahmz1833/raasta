@@ -8,7 +8,7 @@ import type {
   WebviewMessage,
 } from "../shared/protocol.js";
 import { toLf } from "../shared/text.js";
-import { applyView, preparePage, renderOptions } from "./document.js";
+import { applyView, changedRenderOptions, preparePage, renderOptions } from "./document.js";
 import { ScrollSync } from "./scroll-sync.js";
 import { applySyntax, requestSyntax, watchTheme } from "./theme.js";
 
@@ -17,7 +17,7 @@ const post = (message: WebviewMessage) => vscode.postMessage(message);
 const root = document.getElementById("root")!;
 
 let diff: DiffHandle | null = null;
-let justified = false;
+let lastView: DiffInitMessage["view"];
 /** Set when another page shows the other half. */
 let sync: ScrollSync | null = null;
 let lastCollapseUnchanged = true;
@@ -63,7 +63,7 @@ function start(init: DiffInitMessage): void {
   if (init.side) root.dataset.side = init.side;
   else vscode.setState(init.source);
   preparePage(root, "raasta-diff", init);
-  justified = init.view.justifyParagraphs;
+  lastView = init.view;
   lastCollapseUnchanged = init.context.collapseUnchanged;
   const created = createDiff(root, {
     ...renderOptions(init),
@@ -96,13 +96,13 @@ window.addEventListener("message", ({ data }: MessageEvent<DiffMessage>) => {
     case "locale":
       root.lang = data.locale;
       return diff.setOptions({ locale: data.locale });
-    case "view":
+    case "view": {
       applyView(root, data.view);
-      if (data.view.justifyParagraphs !== justified) {
-        justified = data.view.justifyParagraphs;
-        diff.setOptions({ justifyParagraphs: justified });
-      }
+      const options = changedRenderOptions(lastView, data.view);
+      lastView = data.view;
+      if (options) diff.setOptions(options);
       return;
+    }
     case "scroll":
       return sync?.scrollTo(data.position);
     case "layout":

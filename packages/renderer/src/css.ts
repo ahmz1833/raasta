@@ -227,6 +227,8 @@ ${codeCopyCss(".rst-content")}
   overflow: auto;
   tab-size: 2;
 }
+.rst-content pre code[data-rst-scheme="dark"] { color-scheme: dark; }
+.rst-content pre code[data-rst-scheme="light"] { color-scheme: light; }
 ${codeTokenCss(".rst-content pre code")}
 .rst-content pre code {
   display: block; direction: ltr; unicode-bidi: isolate; text-align: left;

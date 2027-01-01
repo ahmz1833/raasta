@@ -75,6 +75,7 @@ Files larger than 500 KB open in the text editor.
 | `raasta.lineSpacing`             | `0.7` to `1.5`, default `0.8`          | Line height and space between blocks                                                                                              |
 | `raasta.fontFamily`              | Font names                             | Fonts for previews and visual mode                                                                                                |
 | `raasta.sourceFontFamily`        | Font names                             | Fonts for Markdown source (falls back to code/editor font)                                                                        |
+| `raasta.mermaidStyle`            | `default` or another diagram style     | Choose `classic`, `neo`, `redux` or `redux-color` for visual mode, previews and diffs                                             |
 | `raasta.codeFontFamily`          | Font names                             | Fonts for inline code and code blocks                                                                                             |
 | `raasta.justifyParagraphs`       | `false` (default), `true`              | Justify paragraphs in visual mode and previews                                                                                    |
 | `raasta.wordWrap`                | `true` (default), `false`              | Wrap long lines in the Markdown source                                                                                            |

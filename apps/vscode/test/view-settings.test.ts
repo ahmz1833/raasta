@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { MERMAID_STYLES } from "@raasta/editor";
 import { describe, expect, it } from "vitest";
 import {
   diffViewSettings,
@@ -21,6 +22,7 @@ describe("view settings", () => {
     expect(defaults()).toEqual({
       outlineLayout: "auto",
       visualOutline: false,
+      mermaidStyle: "default",
       zoom: 1,
       lineSpacing: 0.8,
       fontFamily: "",
@@ -43,6 +45,7 @@ describe("view settings", () => {
 
     const malformed: Record<string, unknown> = {
       zoom: "120",
+      mermaidStyle: "unknown",
       lineSpacing: null,
       fontFamily: 42,
       sourceFontFamily: false,
@@ -68,6 +71,7 @@ describe("view settings", () => {
     const values: Record<string, unknown> = {
       "wysiwyg.showOutline": true,
       zoom: 130,
+      mermaidStyle: "neo",
       lineSpacing: 1.2,
       fontFamily: "  Georgia  ",
       sourceFontFamily: " Verdana ",
@@ -89,6 +93,7 @@ describe("view settings", () => {
     expect(parseViewSettings((name) => values[name])).toEqual({
       outlineLayout: "auto",
       visualOutline: true,
+      mermaidStyle: "neo",
       zoom: 1.3,
       lineSpacing: 1.2,
       fontFamily: "Georgia",
@@ -232,6 +237,10 @@ describe("view settings", () => {
     expect([...VIEW_SETTINGS].sort()).toEqual(declared);
     for (const name of PREVIEW_SETTINGS) expect(VIEW_SETTINGS).toContain(name);
 
+    expect(pkg.contributes.configuration.properties["raasta.mermaidStyle"]).toMatchObject({ enum: MERMAID_STYLES });
+    for (const style of MERMAID_STYLES) {
+      expect(parseViewSettings((name) => (name === "mermaidStyle" ? style : undefined)).mermaidStyle).toBe(style);
+    }
     const fromManifest = parseViewSettings(
       (name) => pkg.contributes.configuration.properties[`raasta.${name}`]?.default,
     );

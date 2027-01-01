@@ -8,6 +8,7 @@ export const PREVIEW_SETTINGS = [
   "fontFamily",
   "codeFontFamily",
   "justifyParagraphs",
+  "mermaidStyle",
 ] as const;
 
 export const VIEW_SETTINGS = [
@@ -61,12 +62,15 @@ export function parseViewSettings(get: (name: string) => unknown): ViewSettings 
     const value = get(name);
     return typeof value === "string" ? value.trim() : "";
   };
+  const style = text("mermaidStyle");
   const position = text("lineNumberPosition");
   const normalize = text("normalizePersianOnPaste");
   const layout = text("outlineLayout");
   const digits = text("pasteDigits");
   return {
     outlineLayout: layout === "floating" || layout === "docked" ? layout : "auto",
+    mermaidStyle:
+      style === "classic" || style === "neo" || style === "redux" || style === "redux-color" ? style : "default",
     visualOutline: bool("wysiwyg.showOutline", false),
     zoom: number("zoom", 100) / 100,
     lineSpacing: number("lineSpacing", 0.8),

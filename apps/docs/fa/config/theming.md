@@ -63,9 +63,17 @@ createEditor(host, { layout: { fontFamily: "Georgia", codeFontFamily: "'Fira Cod
 
 اول قلم شما امتحان می‌شود و حرف‌هایی که در آن نباشند از قلم تم می‌آیند. به این ترتیب، با انتخاب یک قلم لاتین هم متن فارسی همچنان با وزیرمتن نمایش داده می‌شود. در انتهای فهرست، نام عمومی مثل `serif` ننویسید، چون ممکن است مرورگر سراغ قلم فارسی خودش برود.
 
+## سبک نمودارها {#diagram-style}
+
+با گزینهٔ `mermaidStyle` در ویرایشگر یا پیش‌نمایش، یکی از سبک‌های `default`، `classic`، `neo`، `redux` یا `redux-color` را انتخاب کنید. هر سبک متناسب با پوستهٔ برنامه روشن یا تیره می‌شود. تغییر سبک، متن سند و جهت نمودار را تغییر نمی‌دهد. جهت خواندن هر برچسب فارسی یا انگلیسی جداگانه تعیین می‌شود.
+
+```ts
+editor.updateOptions({ mermaidStyle: "neo" });
+```
+
 ## رنگ‌های کد {#code-colors}
 
-رنگ‌های کد `--rst-syntax-keyword`، `--rst-syntax-string`، `--rst-syntax-comment`، `--rst-syntax-number`، `--rst-syntax-function`، `--rst-syntax-type` و `--rst-syntax-property` هستند.
+رنگ‌های کد `--rst-syntax-keyword`، `--rst-syntax-string`، `--rst-syntax-comment`، `--rst-syntax-number`، `--rst-syntax-function`، `--rst-syntax-operator`، `--rst-syntax-variable`، `--rst-syntax-punctuation`، `--rst-syntax-regexp`، `--rst-syntax-type` و `--rst-syntax-property` هستند.
 
 اندازه‌هایی مثل ارتفاع و عرض ستون را با [گزینه‌های `layout`](/fa/config/options#layout) تعیین کنید و نه با CSS.
 

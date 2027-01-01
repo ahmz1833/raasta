@@ -1,4 +1,4 @@
-import type { ChromeConfig, EditorMode, FeatureFlags, LayoutConfig, Locale } from "@raasta/editor";
+import type { ChromeConfig, EditorMode, FeatureFlags, LayoutConfig, Locale, MermaidStyle } from "@raasta/editor";
 
 export type NormalizePersianSetting = "auto" | "on" | "off";
 
@@ -22,6 +22,7 @@ export interface ViewSettings
     > {
   outlineLayout: NonNullable<ChromeConfig["outlineLayout"]>;
   visualOutline: boolean;
+  mermaidStyle: MermaidStyle;
   sourceFontFamily: string;
   normalizePersianOnPaste: NormalizePersianSetting;
 }

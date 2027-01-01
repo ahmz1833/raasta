@@ -79,6 +79,7 @@ const clean = normalizePersianText(text, { digits: "persian" });
 | خروجی                                                  | توضیح                                                  |
 | ------------------------------------------------------ | ------------------------------------------------------ |
 | `PRESETS`                                              | پیش‌تنظیم‌های آماده                                    |
+| `MERMAID_STYLES`                                       | سبک‌های قابل انتخاب برای نمودارها                      |
 | `DEFAULT_FEATURES`، `DEFAULT_CHROME`، `DEFAULT_LAYOUT` | پیش‌فرض‌های صفحهٔ [گزینه‌ها](/fa/config/options)        |
 | `TOOLBAR_FULL`، `TOOLBAR_COMPACT`                      | فهرست‌های آمادهٔ نوار ابزار                             |
 | `resolveOptions(options)`                              | تنظیمات کامل برای گزینه‌های داده‌شده                   |
@@ -107,4 +108,4 @@ const clean = normalizePersianText(text, { digits: "persian" });
 
 ## رنگ‌های کد {#code-colors}
 
-`@raasta/core/code` ابزارهایی را دارد که ویرایشگر و renderer کد را با آن‌ها رنگی می‌کنند: `highlightFence`، `fenceLanguage`، `FENCE_LANGUAGES`، `codeTokenCss` و `syntaxColor`.
+`@raasta/core/code` ابزارهایی را دارد که ویرایشگر و renderer کد را با آن‌ها رنگی می‌کنند: `codeHighlighter`، `fenceName`، `highlightFence`، `fenceLanguage`، `FENCE_LANGUAGES`، `codeTokenCss` و `syntaxColor`.

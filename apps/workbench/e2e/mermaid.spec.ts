@@ -1,3 +1,4 @@
+import { labels } from "../../../fixtures/mermaid-labels";
 import { expect, test } from "@playwright/test";
 import { getValue, loadText, openWorkbench, SEL, setMode } from "./utils";
 
@@ -59,4 +60,72 @@ test("Mermaid renders in both webview modes under strict CSP", async ({ page }) 
     expect(await svg.evaluate((el) => (el as SVGSVGElement).style.getPropertyValue("--_mb"))).toBeTruthy();
   }
   expect(await page.evaluate(() => window.__raastaWebview.violations)).toEqual([]);
+});
+
+for (const mode of ["split", "wysiwyg"] as const) {
+  test(`mixed labels keep their reading order and diagram style follows live changes in ${mode}`, async ({ page }) => {
+    await openWorkbench(page, { mode, width: 1400, theme: "light", minimal: false });
+    const value = fence(`flowchart LR\n A["${labels.node}"] -->|${labels.edge}| B["${labels.target}"]`);
+    await loadText(page, value);
+    const svg = page.locator(mode === "split" ? SEL.preview : SEL.wysiwyg).locator("svg[role=img]");
+    const checkOrder = async () => {
+      for (const [label, rtl] of [
+        [labels.node, true],
+        [labels.edge, true],
+        [labels.target, false],
+      ] as const) {
+        const text = svg.locator("text").filter({ hasText: label });
+        await expect(text).toBeVisible();
+        const firstOnRight = await text.evaluate((el) => {
+          const t = el as SVGTextElement;
+          return t.getExtentOfChar(0).x > t.getExtentOfChar(t.getNumberOfChars() - 1).x;
+        });
+        expect(firstOnRight, label).toBe(rtl);
+      }
+      const left = await svg.getByText(labels.node).boundingBox();
+      const right = await svg.getByText(labels.target).boundingBox();
+      expect(left!.x).toBeLessThan(right!.x);
+    };
+    await checkOrder();
+    const background = () => svg.evaluate((el) => getComputedStyle(el).getPropertyValue("--_mb"));
+    const original = await background();
+    await page.locator('[data-wb-control="mermaidStyle"]').selectOption("classic");
+    await expect.poll(background).not.toBe(original);
+    const classic = await background();
+    await page.locator('[data-wb-control="theme"]').selectOption("dark");
+    await expect.poll(background).not.toBe(classic);
+    await checkOrder();
+    expect((await getValue(page)).trim()).toBe(value.trim());
+  });
+}
+
+test("each line of a wrapped label has its own reading direction", async ({ page }) => {
+  await openWorkbench(page, { mode: "split", params: { mermaidStyle: "redux-color" } });
+  await loadText(page, fence(`flowchart LR\n A["${labels.wrapped}<br/>${labels.target}"]`));
+  const lines = page.locator(SEL.preview).locator("svg text tspan[x]");
+  await expect(lines).toHaveText([labels.wrapped, labels.target]);
+  const orders = await lines.evaluateAll((elements) =>
+    elements.map((el) => {
+      const line = el as SVGTSpanElement;
+      return line.getExtentOfChar(0).x > line.getExtentOfChar(line.getNumberOfChars() - 1).x;
+    }),
+  );
+  expect(orders).toEqual([true, false]);
+});
+
+test("sequence messages keep package prefixes next to the Latin name in an RTL document", async ({ page }) => {
+  await openWorkbench(page, { mode: "split", locale: "fa", params: { mermaidStyle: "neo" } });
+  const value = fence(`sequenceDiagram\n participant A as ${labels.actor}\n A->>B: ${labels.message}`);
+  await loadText(page, value);
+  const svg = page.locator(SEL.preview).locator("svg[role=img]");
+  const message = svg.locator("text").filter({ hasText: labels.message });
+  await expect(message).toBeVisible();
+  const positions = await message.evaluate((el) => {
+    const text = el as SVGTextElement;
+    const at = text.textContent!.indexOf("@");
+    return [0, at, at + 1].map((i) => text.getExtentOfChar(i).x);
+  });
+  expect(positions[1]!).toBeLessThan(positions[2]!);
+  expect(positions[2]!).toBeLessThan(positions[0]!);
+  expect((await getValue(page)).trim()).toBe(value.trim());
 });

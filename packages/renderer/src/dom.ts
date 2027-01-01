@@ -131,6 +131,7 @@ export function hydrate(root: DocumentFragment | HTMLElement, st: BuildState, do
     if (!entry || entry.kind !== "mermaid") continue;
     const cancel = mountMermaidDiagram(el, entry.code, {
       theme: ctx.theme,
+      mermaidStyle: ctx.mermaidStyle,
       styleNonce: ctx.styleNonce,
       errorMessage: ctx.messages["mermaid.error"],
       loadingMessage: ctx.messages["mermaid.loading"],

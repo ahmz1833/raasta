@@ -26,9 +26,10 @@
 | `dir`               | از زبان      | جهت بلوک‌های بدون حرف                                                                                             |
 | `math`              | `true`       | نمایش فرمول‌ها                                                                                                    |
 | `mermaid`           | `true`       | رسم نمودارها، در مرورگر                                                                                           |
+| `mermaidStyle`      | `"default"`  | یکی از سبک‌های `MERMAID_STYLES` که با روشن یا تیره شدن پوسته تغییر می‌کند                                         |
 | `rawHtml`           | `true`       | نگه داشتن HTML پاکسازی‌شده                                                                                        |
 | `justifyParagraphs` | `false`      | تراز دوطرفهٔ بندها                                                                                                 |
-| `theme`             | `"light"`    | رنگ نمودارها، `"light"` یا `"dark"`                                                                               |
+| `theme`             | `"light"`    | رنگ نمودارها. با انتخاب `"light"` یا `"dark"`، رنگ کدها نیز از همان پوسته پیروی می‌کند                            |
 | `resolveUrl`        | ندارد        | تغییر نشانی تصویرها. برای `renderToHtml` نباید async باشد                                                         |
 | `sanitize`          | ندارد        | مجاز کردن HTML بیشتر، به شکل یک schema از [hast-util-sanitize](https://github.com/syntax-tree/hast-util-sanitize) |
 | `wrapper`           | `true`       | قرار دادن نتیجه در `<div class="rst-content">`، که CSS به آن نیاز دارد                                            |

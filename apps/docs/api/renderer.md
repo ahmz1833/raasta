@@ -26,9 +26,10 @@ From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) 
 | `dir`               | from the language | Direction of blocks without letters                                                                  |
 | `math`              | `true`            | Draw formulas                                                                                        |
 | `mermaid`           | `true`            | Draw diagrams, in the browser                                                                        |
+| `mermaidStyle`      | `"default"`       | A style from `MERMAID_STYLES`. Its light or dark variant follows `theme`                             |
 | `rawHtml`           | `true`            | Keep sanitized HTML                                                                                  |
 | `justifyParagraphs` | `false`           | Justify paragraphs                                                                                   |
-| `theme`             | `"light"`         | Colors of diagrams, `"light"` or `"dark"`                                                            |
+| `theme`             | `"light"`         | Diagram colors. An explicit `"light"` or `"dark"` also selects the code palette                      |
 | `resolveUrl`        | none              | Rewrite image addresses. It must not be async for `renderToHtml`                                     |
 | `sanitize`          | none              | Allow more HTML, as a [hast-util-sanitize](https://github.com/syntax-tree/hast-util-sanitize) schema |
 | `wrapper`           | `true`            | Wrap the result in `<div class="rst-content">`, which the stylesheet needs                           |
