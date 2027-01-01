@@ -6,7 +6,7 @@ import { LARGE_FILE_BYTES } from "./editor-provider.js";
 import { headOf, onRepositoryChange, workingFile } from "./git.js";
 import { formatOf, interfaceLocale, nameOf, openLink, pageHtml, preparePage } from "./page.js";
 import { loadSyntaxColors } from "./theme.js";
-import { readDiffLayout, readView, saveView, VIEW_SETTINGS } from "./view-settings.js";
+import { PREVIEW_SETTINGS, readDiffLayout, readView, saveView } from "./view-settings.js";
 
 export const DIFF_TYPE = "raasta.diff";
 
@@ -154,7 +154,7 @@ export class RaastaDiffs implements vscode.WebviewPanelSerializer<unknown> {
       vscode.workspace.onDidChangeConfiguration((e) => {
         if (e.affectsConfiguration("raasta.interfaceLanguage")) post({ type: "locale", locale: interfaceLocale() });
         if (!half && e.affectsConfiguration("raasta.diffLayout")) post({ type: "layout", layout: readDiffLayout() });
-        if (VIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
+        if (PREVIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
           post({ type: "view", view: readView() });
       }),
       // VS Code reports no changes for a file that no editor has open.

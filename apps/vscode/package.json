@@ -210,10 +210,30 @@
           "default": "",
           "description": "%config.fontFamily%"
         },
+        "raasta.sourceFontFamily": {
+          "type": "string",
+          "default": "",
+          "description": "%config.sourceFontFamily%"
+        },
         "raasta.codeFontFamily": {
           "type": "string",
           "default": "",
           "description": "%config.codeFontFamily%"
+        },
+        "raasta.justifyParagraphs": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.justifyParagraphs%"
+        },
+        "raasta.wordWrap": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.wordWrap%"
+        },
+        "raasta.lineNumbers": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.lineNumbers%"
         },
         "raasta.lineNumberPosition": {
           "type": "string",
@@ -229,6 +249,71 @@
           ],
           "default": "auto",
           "description": "%config.lineNumberPosition%"
+        },
+        "raasta.highlightActiveLine": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.highlightActiveLine%"
+        },
+        "raasta.sourceMonospace": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.sourceMonospace%"
+        },
+        "raasta.showInvisibles": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.showInvisibles%"
+        },
+        "raasta.smartPairs": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.smartPairs%"
+        },
+        "raasta.inputRules": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.inputRules%"
+        },
+        "raasta.scrollSync": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.scrollSync%"
+        },
+        "raasta.spellcheck": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.spellcheck%"
+        },
+        "raasta.normalizePersianOnPaste": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "enumDescriptions": [
+            "%config.normalizePersianOnPaste.auto%",
+            "%config.normalizePersianOnPaste.on%",
+            "%config.normalizePersianOnPaste.off%"
+          ],
+          "default": "auto",
+          "description": "%config.normalizePersianOnPaste%"
+        },
+        "raasta.pasteDigits": {
+          "type": "string",
+          "enum": [
+            "keep",
+            "persian",
+            "latin"
+          ],
+          "enumDescriptions": [
+            "%config.pasteDigits.keep%",
+            "%config.pasteDigits.persian%",
+            "%config.pasteDigits.latin%"
+          ],
+          "default": "keep",
+          "description": "%config.pasteDigits%"
         },
         "raasta.diffLayout": {
           "type": "string",

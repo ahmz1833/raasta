@@ -13,6 +13,9 @@ body {
   border-radius: 0;
   box-shadow: none;
 }
+.rst-editor[data-source-font] .rst-source {
+  --rst-content-font-mono: var(--raasta-source-font);
+}
 
 /* The editor brings its own frame. The preview has only the document, as wide as in the editor. */
 .raasta-preview,

@@ -1,27 +1,12 @@
 import * as vscode from "vscode";
 import type { DiffLayout, ViewChange, ViewSettings } from "../shared/protocol.js";
+import { parseViewSettings, PREVIEW_SETTINGS, VIEW_SETTINGS } from "../shared/view-settings.js";
 
-export const VIEW_SETTINGS = ["zoom", "lineSpacing", "fontFamily", "codeFontFamily", "lineNumberPosition"] as const;
+export { PREVIEW_SETTINGS, VIEW_SETTINGS };
 
 export function readView(): ViewSettings {
   const settings = vscode.workspace.getConfiguration("raasta");
-  // settings.json can hold anything. Raasta itself keeps numbers within their range.
-  const number = (name: string, fallback: number) => {
-    const value = settings.get<unknown>(name);
-    return typeof value === "number" ? value : fallback;
-  };
-  const text = (name: string) => {
-    const value = settings.get<unknown>(name);
-    return typeof value === "string" ? value.trim() : "";
-  };
-  const position = text("lineNumberPosition");
-  return {
-    zoom: number("zoom", 100) / 100,
-    lineSpacing: number("lineSpacing", 0.8),
-    fontFamily: text("fontFamily"),
-    codeFontFamily: text("codeFontFamily"),
-    lineNumberPosition: position === "left" || position === "right" ? position : "auto",
-  };
+  return parseViewSettings((name) => settings.get<unknown>(name));
 }
 
 export const readDiffLayout = (): DiffLayout =>

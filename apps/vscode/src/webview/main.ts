@@ -4,13 +4,23 @@ import {
   TOOLBAR_FULL,
   type AssetRef,
   type EditorController,
+  type EditorEngine,
   type EditorMode,
+  type FeatureFlags,
+  type Locale,
 } from "@raasta/editor";
 import type { HostMessage, InitMessage, ViewChange, ViewSettings, WebviewMessage } from "../shared/protocol.js";
 import { MAX_IMAGE_BYTES } from "../shared/protocol.js";
 import { SyncClient } from "../shared/sync-client.js";
 import { toLf } from "../shared/text.js";
+import {
+  diffViewSettings,
+  initialEditorPreferences,
+  resolveNormalizePersian,
+  sourceFontValue,
+} from "../shared/view-settings.js";
 import { headingSlug, imageUrl, linkAnchor } from "./paths.js";
+import { readingPlace, restoreReadingPlace, type ReadingPlace } from "./reading-place.js";
 import { applySyntax, requestSyntax, themeKind, watchTheme } from "./theme.js";
 
 interface ViewState {
@@ -25,6 +35,8 @@ const nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce 
 
 let editor: EditorController | null = null;
 let sync: SyncClient | null = null;
+let currentLocale: Locale = "en";
+let lastView: ViewSettings | null = null;
 
 /* ------------------------------------------------------------------ images */
 
@@ -59,13 +71,251 @@ function viewChanged(change: ViewChange): void {
   savingView = setTimeout(saveView, 400);
 }
 
+function applySourceFont(root: HTMLElement, view: Pick<ViewSettings, "sourceFontFamily" | "codeFontFamily">): void {
+  const font = sourceFontValue(view.sourceFontFamily, view.codeFontFamily);
+  if (font) {
+    root.style.setProperty("--raasta-source-font", font);
+    root.dataset.sourceFont = "true";
+  } else {
+    root.style.removeProperty("--raasta-source-font");
+    delete root.dataset.sourceFont;
+  }
+}
+
+interface SourceVerticalPlace {
+  line: number;
+  fraction: number;
+}
+
+interface SourcePlace {
+  vertical: SourceVerticalPlace | null;
+  scrollLeft: number;
+}
+
+interface SettlingScroll {
+  preview: HTMLElement | null;
+  place: ReadingPlace | null;
+  controller: EditorController;
+  engine: EditorEngine | null;
+  source: HTMLElement | null;
+  sourcePlace: SourcePlace | null;
+  sourceAdjustsLeft: number;
+  onSourceScroll: (() => void) | null;
+  adjustFrame: number;
+  repinFrame: number;
+  endFrame1: number;
+  endFrame2: number;
+}
+
+let settling: SettlingScroll | null = null;
+
+function stopSettling(): void {
+  if (!settling) return;
+  const active = settling;
+  settling = null;
+  if (active.source && active.onSourceScroll) active.source.removeEventListener("scroll", active.onSourceScroll);
+  if (active.adjustFrame) cancelAnimationFrame(active.adjustFrame);
+  if (active.repinFrame) cancelAnimationFrame(active.repinFrame);
+  if (active.endFrame1) cancelAnimationFrame(active.endFrame1);
+  if (active.endFrame2) cancelAnimationFrame(active.endFrame2);
+}
+
+function sourceTopLineElement(
+  source: HTMLElement,
+  curLine: number,
+  docText: string,
+): { lines: HTMLElement[]; index: number; top: number } | null {
+  const top = source.getBoundingClientRect().top;
+  const lines = [...source.querySelectorAll<HTMLElement>(".cm-line")];
+  if (!lines.length) return null;
+  let index = lines.findIndex((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top <= top && r.bottom > top;
+  });
+  if (index < 0) {
+    index = lines.findIndex((el) => el.getBoundingClientRect().bottom > top);
+    if (index < 0) index = lines.length - 1;
+  }
+  // Subpixel rounding at a line seam can make getTopLine() and bounding rects disagree by 1 line.
+  const expected = docText.split(/\r?\n/)[curLine - 1];
+  if (expected !== undefined && lines[index]!.textContent !== expected) {
+    if (index > 0 && lines[index - 1]!.textContent === expected) index--;
+    else if (index + 1 < lines.length && lines[index + 1]!.textContent === expected) index++;
+  }
+  return { lines, index, top };
+}
+
+function captureSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string): SourcePlace | null {
+  const { scrollLeft } = source;
+  if (source.scrollTop <= 0) return scrollLeft !== 0 ? { vertical: null, scrollLeft } : null;
+  const line = engine.getTopLine();
+  const hit = sourceTopLineElement(source, line, docText);
+  if (!hit) return { vertical: { line, fraction: 0 }, scrollLeft };
+  const r = hit.lines[hit.index]!.getBoundingClientRect();
+  const fraction = r.height > 0 ? Math.min(Math.max((hit.top - r.top) / r.height, 0), 1) : 0;
+  return { vertical: { line, fraction }, scrollLeft };
+}
+
+function adjustSourceVertical(
+  source: HTMLElement,
+  engine: EditorEngine,
+  docText: string,
+  vertical: SourceVerticalPlace,
+): boolean {
+  const curLine = engine.getTopLine();
+  const hit = sourceTopLineElement(source, curLine, docText);
+  if (!hit) return false;
+  const target = hit.lines[hit.index + (vertical.line - curLine)];
+  if (!target) return false;
+  const r = target.getBoundingClientRect();
+  const delta = r.top - hit.top + vertical.fraction * r.height;
+  if (Math.abs(delta) < 0.5) return false;
+  source.scrollTop += delta;
+  return true;
+}
+
+function adjustSourceHorizontal(source: HTMLElement, scrollLeft: number): boolean {
+  if (Math.abs(source.scrollLeft - scrollLeft) < 0.5) return false;
+  const before = source.scrollLeft;
+  source.scrollLeft = scrollLeft;
+  return Math.abs(source.scrollLeft - before) >= 0.5;
+}
+
+function adjustSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string, place: SourcePlace): boolean {
+  const movedY = place.vertical ? adjustSourceVertical(source, engine, docText, place.vertical) : false;
+  const movedX = adjustSourceHorizontal(source, place.scrollLeft);
+  return movedY || movedX;
+}
+
+function restorePreview(dom: HTMLElement, place: ReadingPlace | null): void {
+  if (place) restoreReadingPlace(dom, place);
+  else if (dom.scrollTop !== 0) dom.scrollTop = 0;
+}
+
+/**
+ * Updating options in Raasta resets the split preview DOM and CodeMirror's height map. Keep each
+ * pane at its own reading position and block the resulting scroll-sync feedback until layout settles.
+ */
+function preserveScroll(controller: EditorController, apply: () => void, restoreSource: boolean): void {
+  const engine = controller.getEngine();
+  const preview = controller.root.querySelector<HTMLElement>(".rst-preview");
+  const source = engine?.kind === "source" ? (engine.scrollDOM ?? null) : null;
+  const sourcePlace =
+    settling && settling.source === source && settling.sourcePlace !== null
+      ? settling.sourcePlace
+      : source && engine
+        ? captureSourcePlace(source, engine, controller.getValue())
+        : null;
+  const previewPlace =
+    settling && settling.preview === preview ? settling.place : preview ? readingPlace(preview) : null;
+  stopSettling();
+
+  apply();
+
+  const nextEngine = controller.getEngine();
+  const nextPreview = controller.root.querySelector<HTMLElement>(".rst-preview");
+  const nextSource = nextEngine?.kind === "source" ? (nextEngine.scrollDOM ?? null) : null;
+
+  if (nextPreview) restorePreview(nextPreview, previewPlace);
+  if (restoreSource && nextEngine?.kind === "source" && sourcePlace?.vertical && sourcePlace.vertical.line > 1) {
+    nextEngine.scrollToLine(sourcePlace.vertical.line);
+  }
+  if (!nextPreview && !sourcePlace) return;
+
+  const active: SettlingScroll = {
+    preview: nextPreview,
+    place: previewPlace,
+    controller,
+    engine: nextEngine,
+    source: nextSource,
+    sourcePlace,
+    sourceAdjustsLeft: sourcePlace && nextSource && nextEngine ? 4 : 0,
+    onSourceScroll: null,
+    adjustFrame: 0,
+    repinFrame: 0,
+    endFrame1: 0,
+    endFrame2: 0,
+  };
+  const armEnd = () => {
+    if (active.endFrame1) cancelAnimationFrame(active.endFrame1);
+    if (active.endFrame2) cancelAnimationFrame(active.endFrame2);
+    active.endFrame1 = requestAnimationFrame(() => {
+      active.endFrame1 = 0;
+      active.endFrame2 = requestAnimationFrame(() => {
+        active.endFrame2 = 0;
+        if (settling === active) stopSettling();
+      });
+    });
+  };
+  const tryAdjustSource = () => {
+    if (settling !== active || active.sourceAdjustsLeft <= 0 || !active.source || !active.engine || !active.sourcePlace)
+      return;
+    if (adjustSourcePlace(active.source, active.engine, active.controller.getValue(), active.sourcePlace)) {
+      active.sourceAdjustsLeft--;
+      armEnd();
+    }
+  };
+  if (nextSource) {
+    // Registered after SourceEngine's scroll listener, so our rAF runs right after SplitView's
+    // fromEngine in the same frame before paint.
+    active.onSourceScroll = () => {
+      if (settling !== active) return;
+      if (active.repinFrame) cancelAnimationFrame(active.repinFrame);
+      active.repinFrame = requestAnimationFrame(() => {
+        active.repinFrame = 0;
+        if (settling !== active) return;
+        tryAdjustSource();
+        if (active.preview) restorePreview(active.preview, active.place);
+      });
+      armEnd();
+    };
+    nextSource.addEventListener("scroll", active.onSourceScroll, { passive: true });
+    if (active.sourceAdjustsLeft > 0) {
+      // CodeMirror's scrollIntoView applies a 5px yMargin and resets scrollLeft on its measure rAF.
+      active.adjustFrame = requestAnimationFrame(() => {
+        active.adjustFrame = 0;
+        tryAdjustSource();
+      });
+    }
+  }
+  settling = active;
+  armEnd();
+}
+
 function applyView(view: ViewSettings): void {
-  // An unsaved choice is newer than these settings.
-  const { lineNumberPosition, ...text } = { ...view, ...viewChange };
-  // Raasta changes these in place, but only when they come alone.
-  editor!.updateOptions({ layout: text });
-  if (editor!.getOptions().layout.lineNumberPosition !== lineNumberPosition)
-    editor!.updateOptions({ layout: { lineNumberPosition } });
+  if (!editor || !lastView) return;
+  const patch = diffViewSettings(lastView, view, viewChange, currentLocale);
+  lastView = view;
+
+  const current = editor.getOptions();
+  const features: Partial<FeatureFlags> = {};
+  for (const [key, value] of Object.entries(patch.features) as Array<[keyof FeatureFlags, unknown]>) {
+    if (current.features[key] !== value) (features as Record<string, unknown>)[key] = value;
+  }
+
+  const hasViewLayout = Object.keys(patch.viewLayout).length > 0;
+  const hasFeatures = Object.keys(features).length > 0;
+  const positionChanged =
+    patch.lineNumberPosition !== undefined && current.layout.lineNumberPosition !== patch.lineNumberPosition;
+  if (!patch.sourceFontChanged && !hasViewLayout && !hasFeatures && !positionChanged) return;
+
+  preserveScroll(
+    editor,
+    () => {
+      if (patch.sourceFontChanged) applySourceFont(editor!.root, view);
+      // Raasta changes these in place (keeping open menus), but only when they come alone.
+      if (hasViewLayout || (patch.sourceFontChanged && !hasFeatures && !positionChanged)) {
+        editor!.updateOptions({ layout: patch.viewLayout });
+      }
+      if (hasFeatures || positionChanged) {
+        editor!.updateOptions({
+          ...(positionChanged ? { layout: { lineNumberPosition: patch.lineNumberPosition } } : {}),
+          ...(hasFeatures ? { features } : {}),
+        });
+      }
+    },
+    hasFeatures || positionChanged,
+  );
 }
 
 /* ----------------------------------------------------------------- startup */
@@ -81,6 +331,9 @@ function openLink(href: string): void {
 
 function start(init: InitMessage): void {
   const saved = vscode.getState();
+  currentLocale = init.locale;
+  lastView = init.view;
+  const prefs = initialEditorPreferences(init.view, init.locale);
   const history = (command: "undo" | "redo") => sync!.flush(() => post({ type: "history", command }));
   const created = createEditor(document.getElementById("root")!, {
     value: init.text,
@@ -91,11 +344,11 @@ function start(init: InitMessage): void {
     theme: themeKind(),
     styleNonce: nonce,
     katexFontsUrl: new URL("./fonts", import.meta.url).href,
-    layout: { height: "100vh", minHeight: "0", ...init.view },
+    layout: { height: "100vh", minHeight: "0", ...prefs.layout },
     // VS Code has its own Zen Mode, and a webview cannot leave its tab.
     chrome: { toolbar: TOOLBAR_FULL.filter((item) => item !== "fullscreen") },
     // Valid in the user's own files. Raasta keeps such code as text and never runs it.
-    features: { allowEsm: true, allowExpressions: true, tabIndents: true },
+    features: { allowEsm: true, allowExpressions: true, tabIndents: true, ...prefs.features },
     history: { undo: () => history("undo"), redo: () => history("redo") },
     onOpenLink: openLink,
     onChange: () => sync?.capture(),
@@ -106,7 +359,18 @@ function start(init: InitMessage): void {
     },
   });
   editor = created;
-  watchTheme(created.root, post, (theme) => created.updateOptions({ theme }));
+  applySourceFont(created.root, init.view);
+  created.root.addEventListener(
+    "scroll",
+    (e) => {
+      if (settling && e.target === settling.preview) e.stopPropagation();
+    },
+    { capture: true },
+  );
+  for (const type of ["wheel", "pointerdown", "touchstart", "keydown"] as const) {
+    created.root.addEventListener(type, stopSettling, { capture: true, passive: true });
+  }
+  watchTheme(created.root, post, (theme) => preserveScroll(created, () => created.updateOptions({ theme }), true));
   sync = new SyncClient(init.text, init.version, {
     read: () => toLf(created.getValue()),
     write: (text, reveal) => created.setValue(text, { markClean: true, revealChange: reveal }),
@@ -153,7 +417,19 @@ window.addEventListener("message", ({ data }: MessageEvent<HostMessage>) => {
     case "anchor":
       return editor ? openLink(data.href) : undefined;
     case "locale":
-      return editor?.updateOptions({ locale: data.locale });
+      currentLocale = data.locale;
+      if (!editor) return;
+      return preserveScroll(
+        editor,
+        () =>
+          editor!.updateOptions({
+            locale: data.locale,
+            ...(lastView?.normalizePersianOnPaste === "auto"
+              ? { features: { normalizePersianOnPaste: resolveNormalizePersian("auto", data.locale) } }
+              : {}),
+          }),
+        true,
+      );
     case "syntax":
       return applySyntax(data);
     case "view":
