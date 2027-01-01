@@ -240,6 +240,21 @@
           "default": "",
           "description": "%config.codeFontFamily%"
         },
+        "raasta.outlineLayout": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "floating",
+            "docked"
+          ],
+          "default": "auto",
+          "description": "%config.outlineLayout%"
+        },
+        "raasta.preview.showOutline": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.preview.showOutline%"
+        },
         "raasta.justifyParagraphs": {
           "type": "boolean",
           "default": false,
@@ -274,6 +289,11 @@
           "type": "boolean",
           "default": true,
           "description": "%config.highlightActiveLine%"
+        },
+        "raasta.wysiwyg.showOutline": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.wysiwyg.showOutline%"
         },
         "raasta.sourceMonospace": {
           "type": "boolean",

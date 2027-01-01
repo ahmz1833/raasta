@@ -1,3 +1,4 @@
+import { outlineCss } from "./outline-css.js";
 import { buildRendererCss } from "@raasta/renderer";
 import * as source from "@raasta/source";
 import * as wysiwyg from "@raasta/wysiwyg";
@@ -582,55 +583,6 @@ ${LIGHT}
 .rst-split[data-collapsed="true"][data-tab="source"] .rst-split-preview,
 .rst-split[data-collapsed="true"][data-tab="preview"] .rst-split-source { display: none; }
 
-/* outline ------------------------------------------------------------ */
-.rst-outline {
-  position: absolute;
-  inset-inline-end: 8px;
-  top: 8px;
-  z-index: 4;
-  width: 14rem;
-  max-height: calc(100% - 16px);
-  display: flex;
-  flex-direction: column;
-  font-size: 0.8125rem;
-  pointer-events: none;
-}
-.rst-outline > * { pointer-events: auto; }
-.rst-outline-toggle { align-self: flex-end; opacity: 0.6; }
-.rst-outline-toggle:hover { opacity: 1; }
-.rst-outline-list {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 6px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--rst-bg) 88%, transparent);
-  backdrop-filter: blur(6px);
-  border: 1px solid var(--rst-border);
-  border-radius: var(--rst-radius);
-  opacity: 0.55;
-  transition: opacity 0.15s;
-}
-.rst-outline:hover .rst-outline-list, .rst-outline:focus-within .rst-outline-list { opacity: 1; }
-.rst-outline[data-open="false"] .rst-outline-list { display: none; }
-.rst-outline-item {
-  display: block;
-  width: 100%;
-  padding: 3px 6px;
-  padding-inline-start: calc(6px + var(--rst-outline-depth, 0) * 12px);
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--rst-fg-muted);
-  text-align: start;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rst-outline-list li { --rst-outline-depth: inherit; }
-.rst-outline-item:hover { background: var(--rst-surface-2); color: var(--rst-fg); }
-.rst-outline-empty { color: var(--rst-fg-muted); padding: 3px 6px; }
-
 /* status bar ---------------------------------------------------------- */
 .rst-statusbar {
   display: flex;
@@ -692,12 +644,10 @@ ${LIGHT}
 /* container responsiveness ------------------------------------------- */
 @container rst-editor (max-width: 899px) {
   .rst-editor { --rst-pad-inline: 1.25rem; --rst-pad-block: 1.25rem; }
-  .rst-outline { width: 11rem; }
 }
 @container rst-editor (max-width: 640px) {
   .rst-mode-btn { width: 30px; }
   .rst-status-item[data-status="chars"], .rst-status-item[data-status="mode"] { display: none; }
-  .rst-outline[data-open="true"] .rst-outline-list { box-shadow: var(--rst-shadow); }
 }
 @container rst-editor (max-width: 479px) {
   .rst-editor { --rst-pad-inline: 0.75rem; --rst-pad-block: 0.75rem; --rst-ui-font-size: 0.8125rem; }
@@ -714,7 +664,6 @@ ${LIGHT}
   .rst-find { inset-inline: 0; width: auto; border-inline: 0; border-radius: 0; }
   .rst-find-count { min-width: 3.5rem; }
   .rst-find-replace .rst-find-actions { width: calc(78px + 3.5rem + 4px); }
-  .rst-outline { width: auto; max-width: calc(100% - 16px); }
 }
 `;
 
@@ -732,6 +681,7 @@ export function buildEditorCss(o: EditorCssOptions = {}): string {
   return [
     `@layer raasta {\n${SHELL_CSS}}\n`,
     buildRendererCss(o.katexFontsUrl),
+    outlineCss,
     str((source as { sourceCss?: unknown }).sourceCss),
     str((wysiwyg as { wysiwygCss?: unknown }).wysiwygCss),
   ].join("\n");

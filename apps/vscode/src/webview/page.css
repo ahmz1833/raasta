@@ -97,3 +97,10 @@ body {
 .vscode-high-contrast :is(.rst-editor, .raasta-preview, .raasta-diff) {
   --rst-selection: color-mix(in srgb, var(--vscode-focusBorder) 45%, transparent) !important;
 }
+
+.raasta-preview .rst-outline {
+  --rst-bg: var(--vscode-editor-background);
+  --rst-fg: var(--vscode-foreground);
+  --rst-surface-2: var(--vscode-list-hoverBackground);
+  --rst-outline-focus: var(--vscode-focusBorder);
+}

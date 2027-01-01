@@ -19,6 +19,8 @@ const defaults = () => parseViewSettings(() => undefined);
 describe("view settings", () => {
   it("parses defaults and ignores invalid values from settings.json", () => {
     expect(defaults()).toEqual({
+      outlineLayout: "auto",
+      visualOutline: false,
       zoom: 1,
       lineSpacing: 0.8,
       fontFamily: "",
@@ -64,6 +66,7 @@ describe("view settings", () => {
 
   it("reads trimmed fonts, booleans and enums", () => {
     const values: Record<string, unknown> = {
+      "wysiwyg.showOutline": true,
       zoom: 130,
       lineSpacing: 1.2,
       fontFamily: "  Georgia  ",
@@ -84,6 +87,8 @@ describe("view settings", () => {
       pasteDigits: "persian",
     };
     expect(parseViewSettings((name) => values[name])).toEqual({
+      outlineLayout: "auto",
+      visualOutline: true,
       zoom: 1.3,
       lineSpacing: 1.2,
       fontFamily: "Georgia",
@@ -212,7 +217,14 @@ describe("view settings", () => {
       expect(key in fa, `missing ${key} in package.nls.fa.json`).toBe(true);
     }
 
-    const nonView = new Set(["startMode", "interfaceLanguage", "diffLayout", "diffCollapseUnchanged", "diffContext"]);
+    const nonView = new Set([
+      "startMode",
+      "interfaceLanguage",
+      "preview.showOutline",
+      "diffLayout",
+      "diffCollapseUnchanged",
+      "diffContext",
+    ]);
     const declared = Object.keys(pkg.contributes.configuration.properties)
       .map((key) => key.replace(/^raasta\./, ""))
       .filter((name) => !nonView.has(name))

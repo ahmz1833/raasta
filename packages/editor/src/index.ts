@@ -12,7 +12,10 @@ export {
   type EditorCssOptions,
   type InjectStylesOptions,
 } from "./styles.js";
+export { revealHeading } from "./controller.js";
 export { computeOverflow } from "./toolbar.js";
+export { createPreviewOutline, type PreviewOutlineOptions } from "./preview-outline.js";
+export { outlineCss } from "./outline-css.js";
 export { extractHeadings, type Heading } from "./outline.js";
 
 export function createEditor(target: HTMLElement, options?: EditorOptions): EditorController {

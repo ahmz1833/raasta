@@ -273,5 +273,7 @@ export const fa: Record<MessageKey, string> = {
   "shell.noComponents": "هیچ مؤلفه‌ای ثبت نشده است",
   "shell.line": "سطر {line}",
   "shell.outline": "سرفصل‌ها",
+  "shell.toggleSection": "باز و بسته کردن زیرعنوان‌های {heading}",
+  "shell.pinOutline": "ثابت کردن سرفصل‌ها",
   "shell.outlineEmpty": "هنوز سرفصلی نیست",
 };

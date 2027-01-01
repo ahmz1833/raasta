@@ -1378,7 +1378,7 @@ function DocumentSurface({
           onChange={draft.setContent}
           placeholder={t("Start writing…")}
         />
-        {reading && <Reading onLink={onLink} content={draft.getContent()} />}
+        {reading && <Reading onLink={openLink} content={draft.getContent()} />}
       </div>
     </ScrollArea>
   );

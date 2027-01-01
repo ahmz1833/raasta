@@ -381,3 +381,30 @@ test("Ctrl+F and Ctrl+H open Raasta's box only, which can replace", async ({ ope
   await showFind();
   await expect(builtIn).toHaveCount(1);
 });
+
+test("visual outline follows its setting, leaves the text clear and keeps edits intact", async ({ openFolder }) => {
+  const bench = await openFolder({ files: { "guide.md": "# Guide\n\n## my_func\n\nBody\n" } });
+  const view = await bench.open("guide.md");
+  const outline = view.frame.locator(".rst-outline");
+  await view.setMode("wysiwyg");
+  await expect(outline).toBeHidden();
+  await bench.configure("raasta.wysiwyg.showOutline", true);
+  await expect(outline).toBeVisible();
+  const panel = (await outline.boundingBox())!;
+  const surface = (await view.frame.locator(".rst-wysiwyg").boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(surface.x + surface.width);
+  await outline.getByText("my_func").click();
+  await expect.poll(() => view.caretText()).toBe("|my_func");
+  await bench.page.keyboard.type("A ");
+  await expect(outline.getByText("A my_func")).toBeVisible();
+  await outline.locator(".rst-outline-toggle").click();
+  await bench.configure("raasta.spellcheck", true);
+  await expect(outline.locator("nav")).toBeHidden();
+  await view.setMode("split");
+  await expect(outline).toBeHidden();
+  await view.setMode("wysiwyg");
+  await expect(outline).toBeVisible();
+  await bench.configure("raasta.wysiwyg.showOutline", false);
+  await expect(outline).toBeHidden();
+  expect((await bench.document("guide.md"))!.text).toContain("## A my_func");
+});

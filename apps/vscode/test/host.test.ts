@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { imageFileName, markdownPath, numbered } from "../src/host/images.js";
 import { resolveLink } from "../src/host/links.js";
 import { MAX_IMAGE_BYTES, parseWebviewMessage } from "../src/shared/protocol.js";
-import { headingSlug, imageUrl, linkAnchor } from "../src/webview/paths.js";
+import { imageUrl } from "../src/webview/paths.js";
 
 const context = { documentPath: "/work/docs/guide.md", workspacePath: "/work", roots: ["/work", "/work/docs"] };
 
@@ -105,12 +105,4 @@ describe("webview messages", () => {
     { type: "saveImage", id: 1, name: "a.png", mime: "image/png", data: "AAAA" },
     { type: "saveImage", id: 1, name: "a.png", mime: "image/png", data: new Uint8Array(MAX_IMAGE_BYTES + 1) },
   ])("ignores %#", (raw) => expect(parseWebviewMessage(raw)).toBeNull());
-});
-
-it("builds GitHub-style heading anchors", () => {
-  expect(headingSlug("Hello, World!")).toBe("hello-world");
-  expect(linkAnchor("#Hello-World")).toBe("hello-world");
-  expect(linkAnchor("#%D9%86%D8%B5%D8%A8")).toBe("نصب");
-  expect(linkAnchor("#100%")).toBe("100%");
-  expect(headingSlug("نصب و راه‌اندازی (سریع)")).toBe("نصب-و-راه‌اندازی-سریع");
 });

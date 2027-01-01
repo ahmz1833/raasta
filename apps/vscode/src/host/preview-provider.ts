@@ -19,6 +19,8 @@ export class RaastaPreviewProvider {
     const post = (m: PreviewMessage) => void webview.postMessage(m);
     let update: ReturnType<typeof setTimeout> | undefined;
 
+    const showOutline = () =>
+      vscode.workspace.getConfiguration("raasta", document.uri).get("preview.showOutline") === true;
     const page = linkablePage(document.uri, panel);
     const subscriptions = [
       page,
@@ -32,6 +34,7 @@ export class RaastaPreviewProvider {
               format: formatOf(document.uri),
               locale: interfaceLocale(),
               view: readView(),
+              showOutline: showOutline(),
               ...bases,
             });
             return page.ready();
@@ -49,6 +52,8 @@ export class RaastaPreviewProvider {
         }, UPDATE_DELAY_MS);
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("raasta.preview.showOutline", document.uri))
+          post({ type: "outline", visible: showOutline() });
         if (e.affectsConfiguration("raasta.interfaceLanguage")) post({ type: "locale", locale: interfaceLocale() });
         if (PREVIEW_SETTINGS.some((name) => e.affectsConfiguration(`raasta.${name}`)))
           post({ type: "view", view: readView() });

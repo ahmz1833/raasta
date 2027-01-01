@@ -2,14 +2,18 @@
 
 From `@raasta/renderer`. See [Rendering without an editor](/integrate/renderer) for examples. The input is a source string or an mdast tree.
 
-| Function                                  | Description                                                    |
-| ----------------------------------------- | -------------------------------------------------------------- |
-| `renderToHtml(input, options?)`           | An HTML string. Needs no browser                               |
-| `renderToDom(input, options?, document?)` | A `DocumentFragment` with diagrams and components              |
-| `toHast(input, options?)`                 | The sanitized [hast](https://github.com/syntax-tree/hast) tree |
-| `createPreview(element, options?)`        | A preview you can update                                       |
-| `renderDiffToHtml(input, options?)`       | [Changes between two documents](#changes) as an HTML string    |
-| `createDiff(element, options?)`           | A view of the changes, with a toolbar                          |
+| Function                                  | Description                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `renderToHtml(input, options?)`           | An HTML string. Needs no browser                                                      |
+| `renderToDom(input, options?, document?)` | A `DocumentFragment` with diagrams and components                                     |
+| `toHast(input, options?)`                 | The sanitized [hast](https://github.com/syntax-tree/hast) tree                        |
+| `createPreview(element, options?)`        | A preview you can update                                                              |
+| `renderDiffToHtml(input, options?)`       | [Changes between two documents](#changes) as an HTML string                           |
+| `createDiff(element, options?)`           | A view of the changes, with a toolbar                                                 |
+| `renderedHeadings(dom)`                   | H1 through H6 in document order                                                       |
+| `scrollToAnchor(view, href)`              | Scroll to a matching ID or heading                                                    |
+| `findHeading(headings, href, text)`       | Match a fragment using the text of each heading                                       |
+| `bindPreviewLinks(view, open)`            | Follow fragments locally and send other links to the host. Returns a cleanup function |
 
 ## Options
 

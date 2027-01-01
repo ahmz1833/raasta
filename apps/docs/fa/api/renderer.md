@@ -2,14 +2,18 @@
 
 خروجی‌های `@raasta/renderer`. نمونه‌ها در [رندر بدون ویرایشگر](/fa/integrate/renderer) آمده‌اند. ورودی یک رشتهٔ متن یا یک درخت mdast است.
 
-| تابع                                      | توضیح                                                        |
-| ----------------------------------------- | ------------------------------------------------------------ |
-| `renderToHtml(input, options?)`           | یک رشتهٔ HTML. به مرورگر نیاز ندارد                           |
-| `renderToDom(input, options?, document?)` | یک `DocumentFragment` با نمودارها و کامپوننت‌ها              |
-| `toHast(input, options?)`                 | درخت [hast](https://github.com/syntax-tree/hast) پاکسازی‌شده |
-| `createPreview(element, options?)`        | پیش‌نمایشی که می‌توانید به‌روزش کنید                         |
-| `renderDiffToHtml(input, options?)`       | [تغییرات بین دو سند](#changes) به شکل رشتهٔ HTML              |
-| `createDiff(element, options?)`           | نمایی از تغییرات، همراه با نوار ابزار                        |
+| تابع                                      | توضیح                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `renderToHtml(input, options?)`           | یک رشتهٔ HTML. به مرورگر نیاز ندارد                                                    |
+| `renderToDom(input, options?, document?)` | یک `DocumentFragment` با نمودارها و کامپوننت‌ها                                       |
+| `toHast(input, options?)`                 | درخت [hast](https://github.com/syntax-tree/hast) پاکسازی‌شده                          |
+| `createPreview(element, options?)`        | پیش‌نمایشی که می‌توانید به‌روزش کنید                                                  |
+| `renderDiffToHtml(input, options?)`       | [تغییرات بین دو سند](#changes) به شکل رشتهٔ HTML                                       |
+| `createDiff(element, options?)`           | نمایی از تغییرات، همراه با نوار ابزار                                                 |
+| `renderedHeadings(dom)`                   | عنوان‌های H1 تا H6 به ترتیب سند                                                       |
+| `scrollToAnchor(view, href)`              | رفتن به شناسه یا عنوان مقصد پیوند                                                     |
+| `findHeading(headings, href, text)`       | یافتن سرفصل با متن هر مورد و پیوند                                                    |
+| `bindPreviewLinks(view, open)`            | پیوندهای داخلی را دنبال می‌کند و بقیه را به برنامه می‌سپارد. خروجی تابع لغو اتصال است |
 
 ## گزینه‌ها {#options}
 

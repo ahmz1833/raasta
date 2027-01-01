@@ -105,3 +105,18 @@ test("the drawer overlays the editor at the mobile breakpoint", async ({ page })
   await page.keyboard.press("Escape");
   await expect(page.locator("aside")).toBeHidden();
 });
+
+test("reading view follows a link to a Markdown heading", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("aside input[type=file]").setInputFiles({
+    name: "Sections.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("[Jump](#last-section)\n\n" + "Paragraph\n\n".repeat(60) + "## Last section"),
+  });
+  await expect(page.getByLabel("Note title")).toHaveValue("Sections");
+  await page.getByRole("button", { name: "Reading view" }).click();
+  const heading = page.getByRole("heading", { name: "Last section" });
+  await expect(heading).not.toBeInViewport();
+  await page.getByRole("link", { name: "Jump" }).click();
+  await expect(heading).toBeInViewport();
+});

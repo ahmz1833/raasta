@@ -275,6 +275,8 @@ export const en = {
   "shell.noComponents": "No components are registered",
   "shell.line": "Line {line}",
   "shell.outline": "Outline",
+  "shell.toggleSection": "Toggle subsections of {heading}",
+  "shell.pinOutline": "Pin outline",
   "shell.outlineEmpty": "No headings yet",
 } as const;
 

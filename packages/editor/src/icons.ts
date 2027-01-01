@@ -48,6 +48,7 @@ export const ICONS: Record<string, string> = {
   replaceOne: svg('<rect x="9" y="3" width="8" height="5" rx="1.2"/><rect x="9" y="12" width="8" height="5" rx="1.2" fill="currentColor"/><path d="M6 5.5H3.5v9H6M4.5 12.5l2 2-2 2"/>'),
   replaceAll: svg('<rect x="10" y="2.5" width="7" height="4" rx="1"/><rect x="10" y="8" width="7" height="4" rx="1" fill="currentColor"/><rect x="10" y="13.5" width="7" height="4" rx="1" fill="currentColor"/><path d="M7 4.5H3.5v9H6.5M5 11.5l2 2-2 2"/>'),
   close: svg('<path d="m5 5 10 10M15 5 5 15"/>'),
+  pin: svg('<path d="M6 3h8M7 3v5l-3 4v1h12v-1l-3-4V3M10 13v5"/>'),
   outline: svg('<path d="M4 5h12M6 10h10M8 15h8"/>'),
   upload: svg('<path d="M10 13V4M6.5 7.5 10 4l3.5 3.5"/><path d="M4 13v3h12v-3"/>'),
   library: svg('<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>'),
