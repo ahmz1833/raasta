@@ -250,3 +250,101 @@ test("split mode keeps both panes in place without sync feedback when preference
   await expect.poll(() => previewTopHeading(view).then((h) => Number(h.text.replace("Part ", "")))).toBeGreaterThan(40);
   expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
 });
+
+const UNWRAPPED = `${Array.from({ length: 150 }, () => "word ".repeat(130)).join("\n\n")}\n`;
+
+const scrollerOffset = (view: EditorView) =>
+  view.frame.locator(".cm-scroller").evaluate((el) => ({
+    left: Math.round(el.scrollLeft),
+    top: Math.round(el.scrollTop),
+  }));
+
+const waitFrames = (view: EditorView, count = 6) =>
+  view.frame.evaluate(
+    (n) =>
+      new Promise<void>((resolve) => {
+        let left = n;
+        const step = () => (--left <= 0 ? resolve() : requestAnimationFrame(step));
+        requestAnimationFrame(step);
+      }),
+    count,
+  );
+
+const watchViewMessage = (view: EditorView, expected: Record<string, unknown>) =>
+  view.frame.evaluate((match) => {
+    const win = window as unknown as Record<string, unknown>;
+    win.__raastaViewMatched = false;
+    const onMessage = ({ data }: MessageEvent<{ type?: string; view?: Record<string, unknown> }>) => {
+      if (data?.type !== "view" || !data.view) return;
+      if (Object.entries(match).every(([key, value]) => data.view![key] === value)) {
+        win.__raastaViewMatched = true;
+        window.removeEventListener("message", onMessage);
+      }
+    };
+    window.addEventListener("message", onMessage);
+  }, expected);
+
+const waitForViewMessage = async (view: EditorView) => {
+  await expect
+    .poll(() => view.frame.evaluate(() => Boolean((window as unknown as Record<string, unknown>).__raastaViewMatched)))
+    .toBe(true);
+  await waitFrames(view);
+};
+
+test("unwrapped source keeps horizontal and vertical scroll when preferences change in source and split", async ({
+  openFolder,
+}) => {
+  const bench = await openFolder({
+    files: { "a.md": UNWRAPPED },
+    settings: { "raasta.startMode": "source", "raasta.wordWrap": false, "raasta.smartPairs": true },
+  });
+  const view = await bench.open("a.md");
+
+  for (const mode of ["source", "split"] as const) {
+    if (mode === "split") {
+      await view.setMode("split");
+      await watchViewMessage(view, { smartPairs: true, spellcheck: false, justifyParagraphs: false });
+      await Promise.all([
+        bench.configure("raasta.smartPairs", true),
+        bench.configure("raasta.spellcheck", false),
+        bench.configure("raasta.justifyParagraphs", false),
+      ]);
+      await waitForViewMessage(view);
+    }
+
+    await expect
+      .poll(async () => {
+        await view.frame.locator(".cm-scroller").evaluate((el) => el.scrollTo(1900, 2200));
+        return scrollerOffset(view);
+      })
+      .toEqual({ left: 1900, top: 2200 });
+    await waitFrames(view);
+    const before = await scrollerOffset(view);
+    expect(before.left).toBe(1900);
+    expect(before.top).toBe(2200);
+
+    await watchViewMessage(view, { smartPairs: false });
+    await bench.configure("raasta.smartPairs", false);
+    await waitForViewMessage(view);
+    const afterSmartPairs = await scrollerOffset(view);
+    expect(Math.abs(afterSmartPairs.left - before.left)).toBeLessThan(20);
+    expect(Math.abs(afterSmartPairs.top - before.top)).toBeLessThan(20);
+
+    await watchViewMessage(view, { spellcheck: true, justifyParagraphs: true });
+    await Promise.all([bench.configure("raasta.spellcheck", true), bench.configure("raasta.justifyParagraphs", true)]);
+    await expect(view.frame.locator(".cm-content")).toHaveAttribute("spellcheck", "true");
+    if (mode === "split") {
+      await expect(view.frame.locator(".rst-content p").first()).toHaveCSS("text-align", "justify");
+    }
+    await waitForViewMessage(view);
+    const afterRapid = await scrollerOffset(view);
+    expect(Math.abs(afterRapid.left - before.left)).toBeLessThan(20);
+    expect(Math.abs(afterRapid.top - before.top)).toBeLessThan(20);
+
+    await view.frame.locator(".cm-scroller").evaluate((el) => el.scrollTo(900, 1100));
+    await waitFrames(view);
+    expect(await scrollerOffset(view)).toEqual({ left: 900, top: 1100 });
+  }
+
+  expect(await bench.document("a.md")).toMatchObject({ dirty: false, version: 1 });
+});

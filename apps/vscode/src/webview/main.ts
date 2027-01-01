@@ -82,9 +82,14 @@ function applySourceFont(root: HTMLElement, view: Pick<ViewSettings, "sourceFont
   }
 }
 
-interface SourcePlace {
+interface SourceVerticalPlace {
   line: number;
   fraction: number;
+}
+
+interface SourcePlace {
+  vertical: SourceVerticalPlace | null;
+  scrollLeft: number;
 }
 
 interface SettlingScroll {
@@ -141,26 +146,45 @@ function sourceTopLineElement(
 }
 
 function captureSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string): SourcePlace | null {
-  if (source.scrollTop <= 0) return null;
+  const { scrollLeft } = source;
+  if (source.scrollTop <= 0) return scrollLeft !== 0 ? { vertical: null, scrollLeft } : null;
   const line = engine.getTopLine();
   const hit = sourceTopLineElement(source, line, docText);
-  if (!hit) return { line, fraction: 0 };
+  if (!hit) return { vertical: { line, fraction: 0 }, scrollLeft };
   const r = hit.lines[hit.index]!.getBoundingClientRect();
   const fraction = r.height > 0 ? Math.min(Math.max((hit.top - r.top) / r.height, 0), 1) : 0;
-  return { line, fraction };
+  return { vertical: { line, fraction }, scrollLeft };
 }
 
-function adjustSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string, place: SourcePlace): boolean {
+function adjustSourceVertical(
+  source: HTMLElement,
+  engine: EditorEngine,
+  docText: string,
+  vertical: SourceVerticalPlace,
+): boolean {
   const curLine = engine.getTopLine();
   const hit = sourceTopLineElement(source, curLine, docText);
   if (!hit) return false;
-  const target = hit.lines[hit.index + (place.line - curLine)];
+  const target = hit.lines[hit.index + (vertical.line - curLine)];
   if (!target) return false;
   const r = target.getBoundingClientRect();
-  const delta = r.top - hit.top + place.fraction * r.height;
+  const delta = r.top - hit.top + vertical.fraction * r.height;
   if (Math.abs(delta) < 0.5) return false;
   source.scrollTop += delta;
   return true;
+}
+
+function adjustSourceHorizontal(source: HTMLElement, scrollLeft: number): boolean {
+  if (Math.abs(source.scrollLeft - scrollLeft) < 0.5) return false;
+  const before = source.scrollLeft;
+  source.scrollLeft = scrollLeft;
+  return Math.abs(source.scrollLeft - before) >= 0.5;
+}
+
+function adjustSourcePlace(source: HTMLElement, engine: EditorEngine, docText: string, place: SourcePlace): boolean {
+  const movedY = place.vertical ? adjustSourceVertical(source, engine, docText, place.vertical) : false;
+  const movedX = adjustSourceHorizontal(source, place.scrollLeft);
+  return movedY || movedX;
 }
 
 function restorePreview(dom: HTMLElement, place: ReadingPlace | null): void {
@@ -193,8 +217,8 @@ function preserveScroll(controller: EditorController, apply: () => void, restore
   const nextSource = nextEngine?.kind === "source" ? (nextEngine.scrollDOM ?? null) : null;
 
   if (nextPreview) restorePreview(nextPreview, previewPlace);
-  if (restoreSource && nextEngine?.kind === "source" && sourcePlace && sourcePlace.line > 1) {
-    nextEngine.scrollToLine(sourcePlace.line);
+  if (restoreSource && nextEngine?.kind === "source" && sourcePlace?.vertical && sourcePlace.vertical.line > 1) {
+    nextEngine.scrollToLine(sourcePlace.vertical.line);
   }
   if (!nextPreview && !sourcePlace) return;
 
@@ -247,7 +271,7 @@ function preserveScroll(controller: EditorController, apply: () => void, restore
     };
     nextSource.addEventListener("scroll", active.onSourceScroll, { passive: true });
     if (active.sourceAdjustsLeft > 0) {
-      // CodeMirror's scrollIntoView applies a 5px yMargin on its measure rAF; remove that drift.
+      // CodeMirror's scrollIntoView applies a 5px yMargin and resets scrollLeft on its measure rAF.
       active.adjustFrame = requestAnimationFrame(() => {
         active.adjustFrame = 0;
         tryAdjustSource();
