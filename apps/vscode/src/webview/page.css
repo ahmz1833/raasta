@@ -100,10 +100,7 @@ body {
 
 .raasta-preview .rst-outline {
   --rst-bg: var(--vscode-editor-background);
-  --rst-surface: var(--vscode-sideBar-background, var(--rst-bg));
+  --rst-fg: var(--vscode-foreground);
   --rst-surface-2: var(--vscode-list-hoverBackground);
-  --rst-border: var(--vscode-panel-border);
-  --rst-accent: var(--vscode-list-activeSelectionBackground);
-  --rst-accent-fg: var(--vscode-list-activeSelectionForeground);
-  --rst-focus-ring: var(--vscode-focusBorder);
+  --rst-outline-focus: var(--vscode-focusBorder);
 }
