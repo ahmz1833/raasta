@@ -218,6 +218,28 @@ describe("createDiff", () => {
     view.update({ original, modified: modified.replace("Same lead", "Edited lead") });
     expect(view.dom.textContent).not.toContain("Block B2");
     expect(view.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+
+    // Identical full runs invalidate opened keys in both 1 -> 2 and 2 -> 1 transitions.
+    const dupRun = Array.from({ length: 7 }, (_, i) => `Identical ${i}`).join("\n\n");
+    const dupBase = ["Top old", dupRun, "Mid old", dupRun, "Bot old"].join("\n\n");
+    const dupBothChanged = dupBase.replace("Top old", "Top new").replace("Mid old", "Mid new").replace("Bot old", "Bot new");
+    const dupFirstSplit = dupBothChanged.replace("Identical 3", "Identical 3 edited");
+
+    // 1 -> 2: open B while A is split, then revert A so both runs match; A must not inherit B's opened key.
+    const dup12 = mount(dupBase, dupFirstSplit, { context: 2 });
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    dup12.dom.querySelector<HTMLElement>(".rst-diff-fold")!.click();
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(0);
+    dup12.update({ original: dupBase, modified: dupBothChanged });
+    expect(dup12.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+
+    // 2 -> 1: open A while both runs match, then edit A; B must stay folded.
+    const dup21 = mount(dupBase, dupBothChanged, { context: 2 });
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(2);
+    dup21.dom.querySelector<HTMLElement>(".rst-diff-fold")!.click();
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
+    dup21.update({ original: dupBase, modified: dupFirstSplit });
+    expect(dup21.dom.querySelectorAll(".rst-diff-fold")).toHaveLength(1);
   });
 
   it("supports configurable context, initial collapsed state, expand/collapse all, and preserves toolbar focus", () => {

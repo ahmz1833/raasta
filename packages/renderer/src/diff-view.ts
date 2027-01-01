@@ -320,7 +320,9 @@ export function createDiff(container: HTMLElement, options: DiffOptions = {}): D
       for (const key of [...opened]) {
         const sep = key.lastIndexOf("\u0000");
         const fp = sep >= 0 ? key.slice(0, sep) : key;
-        if ((lastRunCounts.get(fp) ?? 0) > 1 && runCounts.get(fp) !== lastRunCounts.get(fp)) opened.delete(key);
+        const prevCount = lastRunCounts.get(fp) ?? 0;
+        const nextCount = runCounts.get(fp) ?? 0;
+        if (prevCount !== nextCount && (prevCount > 1 || nextCount > 1)) opened.delete(key);
       }
     }
     lastRunCounts = runCounts;
