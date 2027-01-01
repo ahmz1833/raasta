@@ -8,3 +8,4 @@ test-results
 *.tsbuildinfo
 fixtures
 apps/vscode/dist-packed
+packages/export/assets/

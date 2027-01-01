@@ -13,6 +13,7 @@
     "@fontsource/vazirmatn": "^6.0.1",
     "@raasta/core": "workspace:*",
     "@raasta/editor": "workspace:*",
+    "@raasta/export": "workspace:*",
     "@raasta/react": "workspace:*",
     "@raasta/renderer": "workspace:*",
     "diff": "^10.0.1",

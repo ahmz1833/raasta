@@ -17,6 +17,7 @@ export default defineConfig({
     projects: [
       pkg("core", "node"),
       pkg("renderer", "jsdom"),
+      pkg("export", "node"),
       pkg("source", "jsdom"),
       pkg("wysiwyg", "jsdom"),
       pkg("editor", "jsdom"),
