@@ -9,6 +9,22 @@
 - Symbols attached to a word of the other direction stay on their side of it, in every mode and in the preview: `<div`, `div>`, `C++` and `*.example.com` in Persian text, `#سلام` in English text. Brackets, quotes and sentence punctuation work as before.
 - Split mode: a link to a heading of the same document, such as `#install`, now scrolls to that heading when clicked in the preview. Before, nothing happened.
 
+## [1.0.1](https://github.com/ahmz1833/raasta/compare/v1.0.0...v1.0.1) (2027-01-01)
+
+
+### Features
+
+* **editor:** add Mermaid styles, fix bidirectional labels and unify code highlighting ([#93](https://github.com/ahmz1833/raasta/issues/93)) ([17f4577](https://github.com/ahmz1833/raasta/commit/17f457748bd1ad0f38e6907750199c621a0d8323))
+* **editor:** share interactive outlines across visual mode and VS Code previews ([#90](https://github.com/ahmz1833/raasta/issues/90)) ([2e0894b](https://github.com/ahmz1833/raasta/commit/2e0894b4f8dbd20a1578d8e910132e009f6f31ec))
+* **vscode:** configure unchanged diff context and expand or collapse all sections ([#88](https://github.com/ahmz1833/raasta/issues/88)) ([2ab7ef3](https://github.com/ahmz1833/raasta/commit/2ab7ef365cf93d9d27cbd2fec87aab8f5bc901f8))
+
+
+### Fixes
+
+* **core:** preserve implicit reference links on paste ([#80](https://github.com/ahmz1833/raasta/issues/80)) ([f76ad64](https://github.com/ahmz1833/raasta/commit/f76ad64fa2795f572c896dd8b07f348e87ff7fa8))
+* **editor:** preserve reference links pasted into the source and visual editors ([#84](https://github.com/ahmz1833/raasta/issues/84)) ([d023454](https://github.com/ahmz1833/raasta/commit/d023454edbec26f703c9b2021b628662dafd8e39))
+* **renderer:** target table rows, improve diff contrast, and add overview markers ([#89](https://github.com/ahmz1833/raasta/issues/89)) ([f3e41b9](https://github.com/ahmz1833/raasta/commit/f3e41b926e43d722412e06ee03e3a5c38fd9e9ee))
+
 ## [1.0.0](https://github.com/ahmz1833/raasta/compare/v0.10.0...v1.0.0) (2026-12-31)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "@raasta/source",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "CodeMirror 6 source engine for the Raasta editor",
   "license": "GPL-3.0-only",
   "author": "Raasta contributors",
