@@ -5,6 +5,23 @@
 - A link to a heading of another file, such as `guide.md#install`, now scrolls to that heading in **Raasta** and **Raasta Preview**. Before, the file opened at the top.
 - Split mode: a link to a heading of the same file now scrolls to it when clicked in the preview pane. Before, nothing happened.
 
+## [1.0.1](https://github.com/ahmz1833/raasta/compare/vscode-v1.0.0...vscode-v1.0.1) (2027-01-01)
+
+
+### Features
+
+* **editor:** add Mermaid styles, fix bidirectional labels and unify code highlighting ([#93](https://github.com/ahmz1833/raasta/issues/93)) ([17f4577](https://github.com/ahmz1833/raasta/commit/17f457748bd1ad0f38e6907750199c621a0d8323))
+* **editor:** share interactive outlines across visual mode and VS Code previews ([#90](https://github.com/ahmz1833/raasta/issues/90)) ([2e0894b](https://github.com/ahmz1833/raasta/commit/2e0894b4f8dbd20a1578d8e910132e009f6f31ec))
+* **vscode:** configure source fonts, paragraph justification and editing preferences ([#87](https://github.com/ahmz1833/raasta/issues/87)) ([3d8aa85](https://github.com/ahmz1833/raasta/commit/3d8aa85c91cd1f47e760c8b9b480ad1034fdc306))
+* **vscode:** configure unchanged diff context and expand or collapse all sections ([#88](https://github.com/ahmz1833/raasta/issues/88)) ([2ab7ef3](https://github.com/ahmz1833/raasta/commit/2ab7ef365cf93d9d27cbd2fec87aab8f5bc901f8))
+
+
+### Fixes
+
+* **renderer:** target table rows, improve diff contrast, and add overview markers ([#89](https://github.com/ahmz1833/raasta/issues/89)) ([f3e41b9](https://github.com/ahmz1833/raasta/commit/f3e41b926e43d722412e06ee03e3a5c38fd9e9ee))
+* **vscode:** keep the same part of the document at the top when the preview look changes ([#78](https://github.com/ahmz1833/raasta/issues/78)) ([cf68671](https://github.com/ahmz1833/raasta/commit/cf68671134a7112c9e2fa8129d9db230b5dc4081))
+* **vscode:** keep your place in the preview when changing the editor font size ([#86](https://github.com/ahmz1833/raasta/issues/86)) ([40bdf34](https://github.com/ahmz1833/raasta/commit/40bdf34c8f9639ec1a6dd44d60ec61f7e005e0eb))
+
 ## [1.0.0](https://github.com/ahmz1833/raasta/compare/vscode-v0.6.0...vscode-v1.0.0) (2026-12-31)
 
 
