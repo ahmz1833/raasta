@@ -11,6 +11,7 @@ export const template = `
   let pos = (left: left, center: center, right: right, outside: if calc.odd(n) { right } else { left })
   let value = numbers.at(n - 1, default: "")
   if value != "" {
+    set text(dir: if s.pageNumbers.language == "persian" and s.pageNumbers.format == "full" { rtl } else { ltr })
     align(pos.at(s.pageNumbers.align), text(size: 9pt, fill: rgb(s.ink), value))
   }
 }
@@ -18,7 +19,8 @@ export const template = `
 #set page(paper: s.paper, flipped: s.landscape, margin: s.margin * 1pt,
   footer: folio, footer-descent: 15%, fill: rgb(s.background),
   background: if s.frame.kind != "none" {
-    layout(size => rect(width: size.width - 24pt, height: size.height - 24pt, stroke: border(s.frame)))
+    let reduction = (2 * s.frame.margin + s.frame.width) * 1pt
+    layout(size => rect(width: size.width - reduction, height: size.height - reduction, stroke: border(s.frame)))
   })
 #let m = s.layout
 #let unit = s.size * 1pt
@@ -67,10 +69,18 @@ export const template = `
     fill: (x,y) => if head and y == 0 { rgb(s.tint) } else if s.stripes and calc.even(y) { rgb(s.tint).transparentize(55%) },
     ..cells))
 }
-#let items(body) = {
-  set list(spacing: m.item.before * unit)
-  set enum(spacing: m.item.before * unit)
-  section(m.list, body)
+#let listrow(rtl-item, marker, digits, body) = {
+  let marker-width = calc.max(1.35em, (digits * 0.7 + 0.35) * 1em)
+  let half = (s.lineHeight - 1) / 2
+  set text(dir: if rtl-item { rtl } else { ltr }, top-edge: (0.8 + half) * 1em, bottom-edge: -(0.2 + half) * 1em)
+  set align(start)
+  set par(leading: 0pt)
+  block(above: m.item.before * unit, below: 0pt, width: 100%, grid(
+    columns: (marker-width, 1fr, marker-width),
+    column-gutter: 0.4em,
+    align: (end, start, start),
+    marker, body, [],
+  ))
 }
 #context metadata(counter(page).final().first())
 `;

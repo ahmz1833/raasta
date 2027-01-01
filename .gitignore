@@ -9,3 +9,5 @@ coverage
 packages/editor/src/styles/
 node_modules/.cache
 packages/export/assets/
+
+apps/workbench/local-fonts/

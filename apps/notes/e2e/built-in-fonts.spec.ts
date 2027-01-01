@@ -1,33 +1,37 @@
 import { expect, test } from "@playwright/test";
 
-test("IRANSansX loads on selection and both weights remain available offline", async ({ page, context }) => {
-  const requests: string[] = [];
-  context.on("request", (request) => {
-    if (request.url().includes("IRANSansX-")) requests.push(request.url());
+for (const name of ["IRANSansX", "Parastoo"]) {
+  test(`${name} loads on selection and both weights remain available offline`, async ({ page, context }) => {
+    const requests: string[] = [];
+    context.on("request", (request) => {
+      if (request.url().includes(name + "-")) requests.push(request.url());
+    });
+    await page.goto("/");
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("tab", { name: "Fonts" }).click();
+    const normal = page.getByRole("region", { name: "Normal text" });
+    expect(requests).toEqual([]);
+    await normal.getByRole("combobox", { name: "Built-in font" }).click();
+    await page.getByRole("option", { name, exact: true }).click();
+    await normal.getByRole("button", { name: "Add built-in" }).click();
+    const weights = () =>
+      page.evaluate(
+        (family) =>
+          Array.from(document.fonts)
+            .filter((face) => face.family === family && face.status === "loaded")
+            .map((face) => face.weight)
+            .sort(),
+        "raasta-font-" + name.toLowerCase(),
+      );
+    await expect.poll(weights).toEqual(["400", "700"]);
+    await context.setOffline(true);
+    await page.reload();
+    await expect.poll(weights).toEqual(["400", "700"]);
   });
-  await page.goto("/");
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-  });
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("tab", { name: "Fonts" }).click();
-  const normal = page.getByRole("region", { name: "Normal text" });
-  expect(requests).toEqual([]);
-  await normal.getByRole("combobox", { name: "Built-in font" }).click();
-  await page.getByRole("option", { name: "IRANSansX", exact: true }).click();
-  await normal.getByRole("button", { name: "Add built-in" }).click();
-  const weights = () =>
-    page.evaluate(() =>
-      Array.from(document.fonts)
-        .filter((face) => face.family === "raasta-font-iransansx" && face.status === "loaded")
-        .map((face) => face.weight)
-        .sort(),
-    );
-  await expect.poll(weights).toEqual(["400", "700"]);
-  await context.setOffline(true);
-  await page.reload();
-  await expect.poll(weights).toEqual(["400", "700"]);
-});
+}
 
 test("Vazir Code is the default monospace and English alternatives load on demand", async ({ page }) => {
   await page.goto("/");

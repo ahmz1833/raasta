@@ -1,3 +1,6 @@
+import { en } from "./i18n/en.js";
+import { fa } from "./i18n/fa.js";
+
 export { capturePreviewStyle } from "./preview.js";
 
 export type ColorMode = "light" | "dark";
@@ -32,33 +35,54 @@ export interface PreviewStyle {
 }
 
 export interface PageNumbers {
-  format: "none" | "plain" | "full" | "fraction" | "persian" | "roman";
+  enabled: boolean;
+  format: "plain" | "fraction" | "full";
+  language: "auto" | "english" | "persian" | "roman";
   align: "left" | "center" | "right" | "outside";
   hideFirst: boolean;
 }
 
 export interface ExportStyle extends PreviewStyle {
-  frame: Border;
+  frame: Border & { margin: number };
   pageNumbers: PageNumbers;
 }
 
 export type StyleOverrides = Partial<
   Omit<ExportStyle, "layout" | "lineHeight" | "lineSpacing" | "mode" | "grid" | "frame" | "pageNumbers">
 > & {
-  mode?: ColorMode | "follow";
+  mode?: ColorMode;
   grid?: Partial<Border>;
-  frame?: Partial<Border>;
+  frame?: Partial<ExportStyle["frame"]>;
   pageNumbers?: Partial<PageNumbers>;
 };
+
+function defaultPalette(mode: ColorMode, preview: PreviewStyle) {
+  const [background, ink, accent, tint, border] =
+    mode === "light"
+      ? (["#ffffff", "#1f2328", "#0b7285", "#f7f7f5", "#e1e0dc"] as const)
+      : (["#1b1c1f", "#e6e6e3", "#3bc9db", "#232428", "#36383e"] as const);
+  return {
+    mode,
+    background,
+    ink,
+    accent,
+    heading: ink,
+    tint,
+    codeBackground: tint,
+    grid: { ...preview.grid, color: border },
+  };
+}
 
 export function resolveExportStyle(
   preview: PreviewStyle,
   options: StyleOverrides = {},
   palettes: Partial<Record<ColorMode, PreviewStyle>> = {},
 ): ExportStyle {
-  const { mode, grid, frame, pageNumbers, ...overrides } = options;
-  const theme = !mode || mode === "follow" || mode === preview.mode ? preview : palettes[mode];
-  if (!theme || (mode && mode !== "follow" && theme.mode !== mode)) throw new Error("Missing export palette");
+  const { mode = "light", grid, frame, pageNumbers, ...overrides } = options;
+  const theme = mode === preview.mode ? preview : (palettes[mode] ?? defaultPalette(mode, preview));
+  if (theme.mode !== mode) throw new Error("Mismatched export palette");
+  if (frame?.margin !== undefined && (!Number.isFinite(frame.margin) || frame.margin < 0 || frame.margin > 100))
+    throw new RangeError("Page border margin must be between 0 and 100 points");
   return {
     ...preview,
     mode: theme.mode,
@@ -70,8 +94,15 @@ export function resolveExportStyle(
     tint: theme.tint,
     ...overrides,
     grid: { ...preview.grid, color: theme.grid.color, ...grid },
-    frame: { kind: "none", color: theme.accent, width: 1, ...frame },
-    pageNumbers: { format: "none", align: "center", hideFirst: false, ...pageNumbers },
+    frame: { kind: "none", color: theme.accent, width: 1, margin: 12, ...frame },
+    pageNumbers: {
+      enabled: true,
+      format: "full",
+      language: "auto",
+      align: "center",
+      hideFirst: false,
+      ...pageNumbers,
+    },
   };
 }
 
@@ -102,21 +133,18 @@ function roman(n: number) {
 export function pageLabel(page: number, total: number, options: PageNumbers) {
   if (!Number.isSafeInteger(page) || !Number.isSafeInteger(total) || page < 1 || page > total)
     throw new RangeError("Page must be between 1 and the page count");
-  if (options.hideFirst && page === 1) return "";
-  switch (options.format) {
-    case "none":
-      return "";
-    case "plain":
-      return String(page);
-    case "full":
-      return `Page ${page} of ${total}`;
-    case "fraction":
-      return `${page} / ${total}`;
-    case "persian":
-      return new Intl.NumberFormat("fa", { useGrouping: false }).format(page);
-    case "roman":
-      return roman(page);
-  }
+  if (!options.enabled || (options.hideFirst && page === 1)) return "";
+  const persian = options.language === "persian";
+  const number = persian
+    ? new Intl.NumberFormat("fa", { useGrouping: false }).format
+    : options.language === "roman"
+      ? roman
+      : String;
+  const current = number(page);
+  if (options.format === "plain") return current;
+  const count = number(total);
+  if (options.format === "fraction") return `${current} / ${count}`;
+  return (persian ? fa : en).pageOf(current, count);
 }
 
 import type { EditorController } from "@raasta/core";
@@ -127,11 +155,13 @@ export interface ExportSource {
   preview?: Pick<PreviewHandle, "dom" | "flush">;
   palettes?: Partial<Record<ColorMode, PreviewStyle>>;
   filename?: string;
+  fonts?: readonly { family: string; urls: readonly string[] }[];
   resolveImage?: (src: string) => Promise<Uint8Array | undefined>;
 }
 
 export interface PdfOptions extends StyleOverrides {
   lineSpacing?: number;
+  justifyParagraphs?: boolean | "follow";
   paper?: "a4" | "a5" | "us-letter";
   landscape?: boolean;
   margin?: number;

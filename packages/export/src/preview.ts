@@ -21,7 +21,7 @@ export function capturePreviewStyle(
   };
   const points = (value: string) => parseFloat(value) * 0.75;
   const size = points(body.fontSize);
-  const paint = root.ownerDocument.createElement("canvas").getContext("2d")!;
+  const paint = root.ownerDocument.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const theme = mode ?? (body.colorScheme === "dark" ? "dark" : "light");
   const token = (key: string, fallback: string) => body.getPropertyValue("--rst-" + key).trim() || fallback;
   function color(value: string) {
@@ -58,7 +58,7 @@ export function capturePreviewStyle(
   return {
     layout,
     mode: theme,
-    font: fonts.find((name) => /^(Vazirmatn|Estedad|Parastoo)$/.test(name)) ?? fonts[0]!,
+    font: fonts.find((name) => /^(Vazirmatn|Estedad|Parastoo|IRANSansX|IRANSansWeb|Peyda)$/.test(name)) ?? fonts[0]!,
     latinFont: fonts.find((name) => /^(Inter|Roboto|Open Sans|Source Serif 4)$/.test(name)) ?? "Inter",
     size,
     lineHeight: layout.lineHeight,

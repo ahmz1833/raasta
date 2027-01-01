@@ -188,9 +188,11 @@ export function writeState(s: WorkbenchState): void {
     p.set(`c.${k}`, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
   }
   for (const [k, v] of Object.entries(s.layout)) if (v !== undefined) p.set(`l.${k}`, String(v));
-  // Preserve the harness implementation switch across rewrites.
-  const impl = new URLSearchParams(location.search).get("impl");
+  // Preserve workbench-only switches across rewrites.
+  const current = new URLSearchParams(location.search);
+  const impl = current.get("impl");
   if (impl) p.set("impl", impl);
+  if (current.get("export") === "download") p.set("export", "download");
   const qs = p.toString();
   history.replaceState(null, "", qs ? `${location.pathname}?${qs}` : location.pathname);
 }

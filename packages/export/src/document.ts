@@ -13,6 +13,7 @@ function plain(node: Node): string {
 
 export async function prepareDocument(
   source: ExportSource,
+  value: string,
   options: PdfOptions,
   style: ExportStyle,
   warnings: Set<string>,
@@ -20,7 +21,9 @@ export async function prepareDocument(
   const { editor } = source;
   const settings = editor.getOptions();
   const { locale, dir, components, features, contentLanguage } = settings;
-  const tree = toHast(editor.getValue(), {
+  const justify =
+    options.justifyParagraphs === "follow" ? features.justifyParagraphs : (options.justifyParagraphs ?? true);
+  const tree = toHast(value, {
     pipeline: pipelineOptionsFrom(settings),
     theme: style.mode,
     locale,
@@ -154,7 +157,7 @@ export async function prepareDocument(
     }
     switch (tag) {
       case "p":
-        return directed(`#prose[\n${features.justifyParagraphs ? "#set par(justify:true)\n" : ""}${content()}]`);
+        return directed(`#prose[\n${justify ? "#set par(justify:true)\n" : ""}${content()}]`);
       case "em":
         return `#emph[${content()}]`;
       case "strong":
@@ -172,13 +175,21 @@ export async function prepareDocument(
       case "code":
         return `#mono(${literal(plain(node))})`;
       case "ol":
-      case "ul":
-        return directed(
-          `#items[#${tag === "ol" ? "enum" : "list"}(${children
-            .filter((c) => c.type === "element" && c.tagName === "li")
-            .map((c) => `[${render(c)}]`)
-            .join(",")})]`,
-        );
+      case "ul": {
+        const items = children.filter((child): child is Element => child.type === "element" && child.tagName === "li");
+        const start = Number(p.start ?? 1);
+        const persian = /^fa(?:-|$)/i.test(contentLanguage || locale);
+        const digits = new Intl.NumberFormat("fa", { useGrouping: false });
+        const width = tag === "ol" ? Math.max(String(start).length, String(start + items.length - 1).length) : 1;
+        const rows = items.map((item, index) => {
+          const rtl = item.properties.dir === "rtl";
+          const number = start + index;
+          const text = rtl && persian ? digits.format(number) : String(number);
+          const marker = tag === "ol" ? text + "." : "•";
+          return `#listrow(${rtl}, ${literal(marker)}, ${width})[${render(item)}]`;
+        });
+        return `#section(m.list)[${rows.join("\n")}]\n`;
+      }
       case "img":
         warnings.add("Images are represented by alternative text.");
         return `#text(${literal(String(p.alt || "[Image]"))})`;

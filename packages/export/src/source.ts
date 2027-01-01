@@ -32,27 +32,5 @@ function readStyle({ editor, preview }: ExportSource, spacing: number): PreviewS
 
 export function sourceStyle(source: ExportSource, options: PdfOptions) {
   const snapshot = readStyle(source, options.lineSpacing ?? source.editor.getOptions().layout.lineSpacing);
-  const palette = (
-    mode: "light" | "dark",
-    background: string,
-    ink: string,
-    accent: string,
-    tint: string,
-    border: string,
-  ) => ({
-    ...snapshot,
-    mode,
-    background,
-    ink,
-    heading: ink,
-    accent,
-    tint,
-    codeBackground: tint,
-    grid: { ...snapshot.grid, color: border },
-  });
-  return resolveExportStyle(snapshot, options, {
-    light: palette("light", "#ffffff", "#1f2328", "#0b7285", "#f7f7f5", "#e1e0dc"),
-    dark: palette("dark", "#1b1c1f", "#e6e6e3", "#3bc9db", "#232428", "#36383e"),
-    ...source.palettes,
-  });
+  return resolveExportStyle(snapshot, options, source.palettes);
 }

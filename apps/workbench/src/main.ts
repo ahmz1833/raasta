@@ -15,6 +15,7 @@ import type {
   ToolbarVariant,
 } from "@raasta/core";
 import { mountExportButton } from "@raasta/export";
+import { exportFonts } from "./export-fonts";
 import { createMockAssets } from "./assets";
 import { sampleComponents } from "./components";
 import { fixtureFormat, fixtureList, fixtureSources } from "./fixtures";
@@ -245,7 +246,8 @@ function mountEditor(value: string): EditorController {
   errorBox.hidden = true;
   const instance = createEditor(editorHost, buildOptions(value));
   editor = instance;
-  exportButton = mountExportButton(header, { editor: instance });
+  const action = new URLSearchParams(location.search).get("export") === "download" ? "download" : "preview";
+  exportButton = mountExportButton(header, { editor: instance, fonts: exportFonts }, { action });
   exportButton.button.classList.add("wb-btn", "wb-btn--primary");
   inspector.attach(instance);
   inspector.log("ready", { preset: state.preset, mode: instance.getMode() });

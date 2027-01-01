@@ -147,9 +147,9 @@ for (const type of [chromium, firefox]) {
           latinFont: "Source Serif 4",
           size: 14,
           paper: "a5",
-          frame: { kind: "solid" },
+          frame: { kind: "solid", margin: 20 },
           grid: { kind: "dashed" },
-          pageNumbers: { format: "fraction", align: "outside", hideFirst: true },
+          pageNumbers: { format: "fraction", language: "english", align: "outside", hideFirst: true },
         },
       ]) {
         const file = await api.exportPdf(source, options);
@@ -178,8 +178,8 @@ for (const type of [chromium, firefox]) {
     console.log(await page.locator(".rst-export output, .rst-export p").allTextContents());
     const save = page.getByRole("button", { name: "Save PDF" });
     await page.locator(".rst-export canvas").first().waitFor({ timeout: 5000 });
-    await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
-    await page.getByRole("combobox", { name: "Format" }).selectOption("full");
+    await page.getByRole("button", { name: "Dark", exact: true }).click();
+    await page.getByRole("combobox", { name: "Language" }).selectOption("english");
     const [download] = await Promise.all([page.waitForEvent("download"), save.click()]);
     await download.saveAs(output + "/" + type.name() + "-download.pdf");
     const saved = await inspectPdf(await readFile(output + "/" + type.name() + "-download.pdf"));
@@ -205,6 +205,7 @@ for (const type of [chromium, firefox]) {
     assert.equal(await spacing.inputValue(), "1");
     await page.evaluate(() => window.test.embed.destroy());
     assert.equal(await page.locator(".rst-export").count(), 0);
+    await checkListMarkers(page, type.name());
     await checkSpacing(page, "split");
     await checkSpacing(page, "wysiwyg");
     for (const name of ["math-heavy", "kitchen-sink", "xss-expressions", "xss-vectors"]) {
@@ -221,7 +222,6 @@ for (const type of [chromium, firefox]) {
             {
               font: "Estedad",
               frame: { kind: "dotted" },
-              pageNumbers: { format: "persian" },
             },
           );
           const { renderToHtml } = await import("/renderer.js");
@@ -324,5 +324,55 @@ async function checkSpacing(page, mode) {
     } finally {
       await task.destroy();
     }
+  }
+}
+
+async function checkListMarkers(page, browser) {
+  const input = await readFile("fixtures/export/lists.md", "utf8");
+  const data = await page.evaluate(async (value) => {
+    const { api } = window.test;
+    const { createEditor } = await import("/editor.js");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createEditor(host, { format: "md", mode: "source", contentLanguage: "fa", value });
+    try {
+      return (await api.exportPdf({ editor })).bytes.toBase64();
+    } finally {
+      editor.destroy();
+      host.remove();
+    }
+  }, input);
+  const bytes = Buffer.from(data, "base64");
+  await writeFile(output + "/" + browser + "-lists.pdf", bytes);
+  const task = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const pdf = await task.promise;
+    const sheet = await pdf.getPage(1);
+    const { items } = await sheet.getTextContent();
+    const words = items.filter((i) => i.str?.trim() && i.str !== ".");
+
+    const digits = new Intl.NumberFormat("fa", { useGrouping: false });
+    for (const [number, rtl] of [
+      [8, false],
+      [9, true],
+      [1, false],
+      [2, true],
+      [10, false],
+      [11, true],
+      [3, true],
+      [4, false],
+    ]) {
+      const label = rtl ? digits.format(number) : String(number);
+      const marker = words.find((i) => i.str.replaceAll(".", "").trim() === label);
+      assert.ok(marker, "Missing list marker " + label);
+      const x = marker.transform[4];
+      assert.equal(x > sheet.view[2] / 2, rtl);
+      const line = words.find((i) => i !== marker && Math.abs(i.transform[5] - marker.transform[5]) < 1);
+      assert.ok(line, "Marker must share the first line's baseline");
+      const gap = rtl ? x - (line.transform[4] + line.width) : line.transform[4] - (x + marker.width);
+      assert.ok(gap > 0 && gap < 14, "Unexpected marker gap " + gap);
+    }
+  } finally {
+    await task.destroy();
   }
 }

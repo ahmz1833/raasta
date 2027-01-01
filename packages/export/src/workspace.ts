@@ -1,9 +1,17 @@
 import { exportPdf, type ExportSource, type PdfOptions, type PdfArtifact } from "./index.js";
+import { savePdf } from "./save.js";
 import { fontChoices } from "./fonts.js";
 import { sourceStyle } from "./source.js";
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import type { getDocument } from "pdfjs-dist";
+import { icon, type Icon } from "./icons.js";
+import { navigation } from "./navigation.js";
+import { workspaceCss } from "./styles.js";
 
-GlobalWorkerOptions.workerSrc = new URL("../assets/pdf.worker.mjs", import.meta.url).href;
+async function loadViewer() {
+  const viewer = await import("pdfjs-dist");
+  viewer.GlobalWorkerOptions.workerSrc = new URL("../assets/pdf.worker.mjs", import.meta.url).href;
+  return viewer;
+}
 
 export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptions, signal: AbortSignal) {
   const doc = root.ownerDocument;
@@ -15,32 +23,41 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
   };
   root.replaceChildren();
   const css = el("style", root);
-  css.textContent = `
-    .rst-export{height:100%;min-height:360px;background:#fff;color:#202628;font:14px/1.45 system-ui;display:grid;grid-template-rows:auto minmax(0,1fr);direction:ltr;color-scheme:light;container-type:inline-size}
-    .rst-export header{display:flex;align-items:center;gap:16px;padding:12px 56px 12px 20px;border-bottom:1px solid #dae2e3}
-    .rst-export header strong{font-size:17px}.rst-export output{font-size:13px;color:#536567;flex:1}
-    .rst-export button{background:#086960;color:white;border:0;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit}
-    .rst-export button:disabled{opacity:.55;cursor:wait}
-    .rst-export main{display:grid;grid-template-columns:290px 1fr;min-height:0}
-    .rst-export aside{overflow:auto;padding:4px 18px 18px}
-    .rst-export h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;margin:18px 0 10px;color:#526063}
-    .rst-export label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:13px}
-    .rst-export :is(select,input){font:inherit;accent-color:#086960}
-    .rst-export :is(select,input:not([type=checkbox])){width:140px;border:1px solid #d1d9da;padding:5px;border-radius:5px;box-sizing:border-box;background:white;color:inherit}
-    .rst-export article{background:#e7ebec;overflow:auto;padding:20px}
-    .rst-export canvas{display:block;max-width:100%;height:auto;margin:0 auto 20px;box-shadow:0 2px 8px #24333825}
-    .rst-export p{font-size:12px;color:#874200}
-    @container(max-width:620px){.rst-export main{grid-template-columns:1fr;grid-template-rows:42% 58%}.rst-export header{gap:6px;padding-left:10px}.rst-export header strong{display:none}}
-  `;
+  css.textContent = workspaceCss;
   const head = el("header", root);
-  el("strong", head, "Export PDF");
+  head.className = "rst-dialog-header";
+  const mark = el("span", head);
+  mark.className = "rst-dialog-symbol";
+  mark.append(icon(doc, "file"));
+  const title = el("div", head);
+  title.className = "rst-export-title";
+  el("strong", title, "Export PDF").className = "rst-dialog-title";
+  el("small", title, source.filename ?? "document.pdf");
   const status = el("output", head);
+  status.className = "rst-dialog-status";
+  const reset = el("button", head, "Reset");
+  reset.className = "rst-btn rst-export-reset";
+  reset.setAttribute("aria-label", "Reset to defaults");
+  reset.title = "Reset to defaults";
+  reset.prepend(icon(doc, "reset"));
+  reset.type = "button";
+  reset.onclick = () => {
+    options = {};
+    controls();
+    schedule();
+  };
   const save = el("button", head, "Save PDF");
+  save.className = "rst-btn rst-btn-primary";
+  save.prepend(icon(doc, "save"));
   save.type = "button";
   const main = el("main", root);
   const settings = el("aside", main);
-  const preview = el("article", main);
+  const stage = el("div", main);
+  stage.className = "rst-export-stage";
+  const preview = el("article", stage);
+  preview.tabIndex = 0;
   preview.setAttribute("aria-label", "PDF pages");
+  const nav = navigation(preview, signal);
   let options = structuredClone(initial);
   let artifact: PdfArtifact | undefined;
   let revision = 0;
@@ -49,97 +66,176 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
   let observer: IntersectionObserver | undefined;
   let warnings: HTMLElement;
   const win = doc.defaultView!;
+  function state(value: "loading" | "ready" | "error", message: string) {
+    root.dataset.state = value;
+    status.textContent = message;
+    preview.setAttribute("aria-busy", String(value === "loading"));
+    save.disabled = value !== "ready";
+  }
+  function paper(width: number, height: number) {
+    const sheet = doc.createElement("div");
+    sheet.className = "rst-export-paper";
+    sheet.dataset.pending = "";
+
+    sheet.style.aspectRatio = width + " / " + height;
+    return sheet;
+  }
+  function placeholder() {
+    const width = options.paper === "a5" ? 672 : options.paper === "us-letter" ? 980 : 953;
+    const height = options.paper === "a5" ? 953 : options.paper === "us-letter" ? 1267 : 1347;
+    const sheet = options.landscape ? paper(height, width) : paper(width, height);
+    sheet.setAttribute("aria-hidden", "true");
+    preview.replaceChildren(sheet);
+  }
+  function fail(message: string, details: string) {
+    state("error", message);
+    artifact = undefined;
+    warnings.textContent = details;
+    if (!preview.hasAttribute("data-rendered")) {
+      preview.replaceChildren();
+      const problem = el("div", preview);
+      problem.className = "rst-export-problem";
+      el("strong", problem, message);
+      el("p", problem, details);
+      const retry = el("button", problem, "Retry");
+      retry.className = "rst-btn";
+      retry.type = "button";
+      retry.onclick = schedule;
+    }
+  }
   function schedule() {
     const token = ++revision;
-    save.disabled = true;
     artifact = undefined;
     observer?.disconnect();
+    win.clearTimeout(timer);
     if (settings.querySelector(":invalid")) {
-      win.clearTimeout(timer);
-      status.textContent = "Check settings";
+      state("error", "Check settings");
+      if (!preview.hasAttribute("data-rendered")) preview.replaceChildren();
       return;
     }
-    status.textContent = "Updating…";
-    win.clearTimeout(timer);
+    if (!preview.hasAttribute("data-rendered")) placeholder();
+    state("loading", preview.hasAttribute("data-rendered") ? "Updating preview…" : "Preparing preview…");
     timer = win.setTimeout(() => void render(token), 120);
   }
   async function render(token: number) {
     try {
-      const file = await exportPdf(source, structuredClone(options));
+      const [file, viewer] = await Promise.all([exportPdf(source, structuredClone(options)), loadViewer()]);
       if (token !== revision) return;
+      state("loading", "Rendering pages…");
       void task?.destroy();
-      const loading = (task = getDocument({ data: file.bytes.slice() }));
+      const loading = (task = viewer.getDocument({ data: file.bytes.slice() }));
       const pdf = await loading.promise;
       if (token !== revision) return;
+      const anchor = Math.min(pdf.numPages, nav.page);
+      const page = await pdf.getPage(anchor);
+      if (token !== revision) return;
+      const viewport = page.getViewport({ scale: 1.6 });
+      const width = Math.ceil(viewport.width);
+      const height = Math.ceil(viewport.height);
       const pages = doc.createDocumentFragment();
-      const current = (observer = new IntersectionObserver(
+      async function paint(canvas: HTMLCanvasElement) {
+        const n = Number(canvas.dataset.page);
+        const target = n === anchor ? page : await pdf.getPage(n);
+        if (token !== revision) return;
+        await target.render({ canvas, viewport }).promise;
+        if (token === revision) delete canvas.parentElement!.dataset.pending;
+      }
+      const current = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
-            if (!entry.isIntersecting) continue;
+            if (!entry.isIntersecting || token !== revision) continue;
             current.unobserve(entry.target);
             const canvas = entry.target as HTMLCanvasElement;
-            void pdf
-              .getPage(Number(canvas.dataset.page))
-              .then((page) => {
-                if (token === revision)
-                  return page.render({ canvas, viewport: page.getViewport({ scale: 1.6 }) }).promise;
-              })
-              .catch(() => {
-                if (token !== revision) return;
-                status.textContent = "Page preview unavailable";
-                save.disabled = true;
-                artifact = undefined;
-              });
+            void paint(canvas).catch((error) => {
+              if (token !== revision) return;
+              delete canvas.parentElement!.dataset.pending;
+              fail("Page preview unavailable", String(error));
+            });
           }
         },
         { root: preview, rootMargin: "600px" },
-      ));
-
-      const first = await pdf.getPage(1);
-      if (token !== revision) return;
-      const viewport = first.getViewport({ scale: 1.6 });
+      );
+      observer = current;
       for (let i = 1; i <= pdf.numPages; i++) {
-        const canvas = doc.createElement("canvas");
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
+        const sheet = paper(width, height);
+        const canvas = el("canvas", sheet);
+        canvas.width = width;
+        canvas.height = height;
         canvas.dataset.page = String(i);
         canvas.setAttribute("aria-label", "Page " + i);
-        pages.append(canvas);
-        if (i === 1) {
-          await first.render({ canvas, viewport }).promise;
+        pages.append(sheet);
+        if (i === anchor) {
+          await paint(canvas);
           if (token !== revision) return;
-        } else current.observe(canvas);
+        }
       }
-      preview.replaceChildren(pages);
+      nav.preserve(() => {
+        preview.replaceChildren(pages);
+        preview.dataset.rendered = "";
+      });
+      for (const sheet of preview.querySelectorAll("[data-pending] canvas")) current.observe(sheet);
       warnings.textContent = file.warnings.join(" ");
-      status.textContent = pdf.numPages + (pdf.numPages === 1 ? " page" : " pages");
       artifact = file;
-      save.disabled = false;
+      state("ready", pdf.numPages + (pdf.numPages === 1 ? " page" : " pages"));
     } catch (error) {
-      if (token === revision) {
-        status.textContent = "Export failed";
-        warnings.textContent = String(error);
-      }
+      if (token === revision) fail("Export failed", String(error));
     }
   }
   save.onclick = () => {
-    if (!artifact) return;
-    const url = URL.createObjectURL(new Blob([artifact.bytes], { type: "application/pdf" }));
-    const a = doc.createElement("a");
-    a.download = source.filename ?? "document.pdf";
-    a.href = url;
-    a.click();
-    win.setTimeout(() => URL.revokeObjectURL(url), 30000);
+    if (artifact) savePdf(doc, artifact, source.filename);
   };
+  let group: HTMLElement = settings;
+  const collapsed = new Set<string>();
+  function section(name: string, symbol: Icon) {
+    const details = el("details", settings);
+    details.open = !collapsed.has(name);
+    const summary = el("summary", details, name);
+    summary.prepend(icon(doc, symbol));
+    summary.append(icon(doc, "down"));
+    details.ontoggle = () => {
+      if (!details.isConnected) return;
+      if (details.open) collapsed.delete(name);
+      else collapsed.add(name);
+    };
+    group = el("div", details);
+  }
+  function segments<T extends Icon>(name: string, value: T, choices: readonly T[], change: (value: T) => void) {
+    const row = el("div", group);
+    row.className = "rst-mode-switch";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", name);
+    for (const key of choices) {
+      const label = key[0]!.toUpperCase() + key.slice(1);
+      const button = el("button", row, label);
+      button.type = "button";
+      button.className = "rst-mode-btn";
+      button.title = label;
+      button.dataset.choice = key;
+      button.prepend(icon(doc, key));
+      button.setAttribute("aria-pressed", String(key === value));
+      button.onclick = () => {
+        change(key);
+        controls();
+        settings.querySelector<HTMLButtonElement>(`[data-choice="${key}"]`)?.focus({ preventScroll: true });
+        schedule();
+      };
+    }
+  }
   function control(name: string) {
-    const label = el("label", settings, name);
-    return label;
+    return el("label", group, name);
   }
   function select(name: string, value: string, values: readonly string[], change: (value: string) => void) {
-    const input = el("select", control(name));
-    for (const v of values)
-      el("option", input, v === "follow" ? "Follow preview" : v[0]!.toUpperCase() + v.slice(1)).value = v;
-    input.value = value;
+    const wrapper = el("span", control(name));
+    wrapper.className = "rst-export-select";
+    const input = el("select", wrapper);
+    input.className = "rst-input";
+    wrapper.append(icon(doc, "down"));
+    for (const v of values) {
+      const label =
+        v === "us-letter" ? "US Letter" : v === "IRANSansWeb" ? "IRANSans" : v[0]!.toUpperCase() + v.slice(1);
+      el("option", input, label).value = v;
+    }
+    if (values.includes(value)) input.value = value;
     input.onchange = () => {
       change(input.value);
       schedule();
@@ -151,8 +247,11 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
     change: (v: T) => void,
     min = 0,
     max = 100,
+    step?: number,
   ) {
-    const input = el("input", control(name));
+    const label = control(name);
+    const input = el("input", label);
+    let hex: HTMLElement | undefined;
     if (typeof value === "boolean") {
       input.type = "checkbox";
       input.checked = value;
@@ -161,17 +260,35 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
       input.required = true;
       input.min = String(min);
       input.max = String(max);
+      input.className = "rst-input";
       input.step = "any";
       input.value = String(value);
+      syncStep();
     } else {
       input.type = "color";
       input.value = String(value).slice(0, 7);
+      const picker = el("span", label);
+      picker.className = "rst-input rst-export-color";
+      picker.append(input);
+      input.setAttribute("aria-label", name);
+      hex = el("span", picker, input.value);
+      hex.setAttribute("aria-hidden", "true");
+    }
+    function syncStep() {
+      if (step === undefined) return;
+      input.step = String(step);
+      if (input.validity.stepMismatch) {
+        const decimals = input.value.split(".")[1]?.length ?? 0;
+        input.step = "1e-" + decimals;
+      }
     }
     input.oninput = () => {
+      syncStep();
       if (!input.validity.valid || input.value === "") {
         schedule();
         return;
       }
+      if (hex) hex.textContent = input.value;
       change(
         (input.type === "checkbox" ? input.checked : input.type === "number" ? input.valueAsNumber : input.value) as T,
       );
@@ -179,19 +296,27 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
     };
   }
   function controls() {
+    const top = settings.scrollTop;
+    const active = settings.contains(doc.activeElement)
+      ? doc.activeElement?.closest("label")?.firstChild?.textContent
+      : null;
     settings.replaceChildren();
     const s = sourceStyle(source, options);
-    el("h3", settings, "Appearance");
-    select("Theme", options.mode ?? "follow", ["follow", "light", "dark"], (v) => {
-      options.mode = v as PdfOptions["mode"];
-      controls();
-    });
+    section("Appearance", "appearance");
+    segments("Theme", s.mode, ["light", "dark"] as const, (v) => (options.mode = v));
+    group = el("div", group);
+    group.className = "rst-export-colors";
+    field("Text", s.ink, (v) => (options.ink = v));
+    field("Headings", s.heading, (v) => (options.heading = v));
+    field("Paper", s.background, (v) => (options.background = v));
+    section("Typography", "type");
+    const choices = fontChoices(source);
     for (const [key, label] of [
       ["font", "Persian"],
       ["latinFont", "Latin"],
       ["codeFont", "Code"],
     ] as const)
-      select(label, s[key], fontChoices[key], (v) => (options[key] = v));
+      select(label, s[key], choices[key], (v) => (options[key] = v));
     field("Size (pt)", s.size, (v) => (options.size = v), 6, 48);
     field(
       "Line spacing",
@@ -202,8 +327,11 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
       },
       0.7,
       1.5,
+      0.1,
     );
-    const follow = el("button", settings, "Use editor spacing");
+    const follow = el("button", group, "Use editor spacing");
+    follow.className = "rst-btn";
+    follow.prepend(icon(doc, "reset"));
     follow.type = "button";
     follow.disabled = options.lineSpacing === undefined;
     follow.onclick = () => {
@@ -211,38 +339,66 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
       controls();
       schedule();
     };
-    field("Text", s.ink, (v) => (options.ink = v));
-    field("Paper color", s.background, (v) => (options.background = v));
-    field("Headings", s.heading, (v) => (options.heading = v));
-    el("h3", settings, "Page");
+    select(
+      "Justify paragraphs",
+      options.justifyParagraphs === "follow" ? "Follow editor" : options.justifyParagraphs === false ? "Off" : "On",
+      ["On", "Off", "Follow editor"],
+      (value) => {
+        options.justifyParagraphs = value === "Follow editor" ? "follow" : value === "On";
+      },
+    );
+    section("Page setup", "page");
+    segments(
+      "Orientation",
+      options.landscape ? "landscape" : "portrait",
+      ["portrait", "landscape"] as const,
+      (v) => (options.landscape = v === "landscape"),
+    );
     select(
       "Paper",
       options.paper ?? "a4",
       ["a4", "a5", "us-letter"],
       (v) => (options.paper = v as PdfOptions["paper"]),
     );
-    field("Landscape", options.landscape ?? false, (v) => (options.landscape = v));
     field("Margins (pt)", options.margin ?? 48, (v) => (options.margin = v), 24, 100);
     field("New page for chapters", options.breakBeforeHeadings ?? false, (v) => (options.breakBeforeHeadings = v));
     for (const key of ["frame", "grid"] as const) {
-      el("h3", settings, key === "frame" ? "Page border" : "Table borders");
-      select(
-        "Style",
-        s[key].kind,
-        ["none", "solid", "dashed", "dotted"],
-        (v) => (options[key] = { ...options[key], kind: v as typeof s.grid.kind }),
-      );
-      field("Width (pt)", s[key].width, (v) => (options[key] = { ...options[key], width: v }), 0.1, 6);
+      section(key === "frame" ? "Page border" : "Tables", key === "frame" ? "border" : "table");
+      select("Style", s[key].kind, ["none", "solid", "dashed", "dotted"], (v) => {
+        options[key] = { ...options[key], kind: v as typeof s.grid.kind };
+        border.disabled = v === "none";
+      });
+      const border = el("fieldset", group);
+      border.disabled = s[key].kind === "none";
+      const parent = group;
+      group = border;
+      field("Width (pt)", s[key].width, (v) => (options[key] = { ...options[key], width: v }), 0.1, 6, 0.1);
+      if (key === "frame")
+        field("Edge margin (pt)", s.frame.margin, (margin) => (options.frame = { ...options.frame, margin }));
       field("Color", s[key].color, (v) => (options[key] = { ...options[key], color: v }));
+      group = parent;
     }
     field("Striped rows", s.stripes, (v) => (options.stripes = v));
     field("Table header", s.tint, (v) => (options.tint = v));
-    el("h3", settings, "Page numbers");
+    section("Page numbers", "numbers");
+    field("Show page numbers", s.pageNumbers.enabled, (enabled) => {
+      options.pageNumbers = { ...options.pageNumbers, enabled };
+      numbering.disabled = !enabled;
+    });
+    const numbering = el("fieldset", group);
+    numbering.disabled = !s.pageNumbers.enabled;
+    group = numbering;
     select(
       "Format",
       s.pageNumbers.format,
-      ["none", "plain", "fraction", "full", "roman", "persian"],
+      ["plain", "fraction", "full"],
       (v) => (options.pageNumbers = { ...options.pageNumbers, format: v as typeof s.pageNumbers.format }),
+    );
+    select(
+      "Language",
+      s.pageNumbers.language,
+      ["auto", "english", "persian", "roman"],
+      (v) => (options.pageNumbers = { ...options.pageNumbers, language: v as typeof s.pageNumbers.language }),
     );
     select(
       "Position",
@@ -255,14 +411,15 @@ export function mount(root: HTMLElement, source: ExportSource, initial: PdfOptio
       s.pageNumbers.hideFirst,
       (v) => (options.pageNumbers = { ...options.pageNumbers, hideFirst: v }),
     );
-    const reset = el("button", settings, "Reset to preview");
-    reset.type = "button";
-    reset.onclick = () => {
-      options = {};
-      controls();
-      schedule();
-    };
+    group = settings;
     warnings = el("p", settings);
+    if (active) {
+      const label = Array.from(settings.querySelectorAll("label")).find(
+        (label) => label.firstChild?.textContent === active,
+      );
+      label?.control?.focus({ preventScroll: true });
+    }
+    settings.scrollTop = top;
   }
   signal.addEventListener("abort", () => {
     revision++;
